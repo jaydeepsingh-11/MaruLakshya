@@ -24,6 +24,11 @@ export interface UserProfile {
   rank: number | null;
   streakDays: number;
   joinedAt: string;
+  referralCode: string;
+  referredByCode?: string;
+  walletBalance: number;
+  rewardPoints: number;
+  referralClicks: number;
   isSample?: boolean;
 }
 
@@ -231,13 +236,64 @@ export interface BannerItem {
 export interface CouponItem {
   id: string;
   code: string;
-  discountPercent: number;
+  discountType: 'flat' | 'percentage';
+  discountValue: number;
   applicablePlan: string;
-  uses: number;
-  maxUses: number;
-  expiry: string;
+  creatorUserId?: string;
+  creatorName?: string;
+  usedCount: number;
+  maxRedemptions: number;
+  expiresAt?: string;
   active: boolean;
   isSample?: boolean;
+}
+
+export interface OrderRecord {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  planId: PricingPlan['id'];
+  planName: string;
+  idempotencyKey: string;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  originalAmount: number;
+  discountAmount: number;
+  walletApplied: number;
+  finalAmount: number;
+  couponCode?: string;
+  status: 'created' | 'paid' | 'failed' | 'refunded';
+  paymentMethod: string;
+  receiptNumber?: string;
+  createdAt: string;
+  paidAt?: string;
+}
+
+export interface WalletTransaction {
+  id: string;
+  userId: string;
+  type: 'credit' | 'debit';
+  amount: number;
+  points: number;
+  reason: string;
+  referenceId?: string;
+  createdAt: string;
+}
+
+export interface CreatorCommission {
+  id: string;
+  creatorUserId?: string;
+  creatorName: string;
+  couponCode: string;
+  orderId: string;
+  buyerUserId: string;
+  buyerName: string;
+  orderAmount: number;
+  commissionRate: number;
+  commissionAmount: number;
+  status: 'pending' | 'paid' | 'void';
+  createdAt: string;
 }
 
 export interface EmailOfferItem {

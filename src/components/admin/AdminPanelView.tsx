@@ -44,6 +44,7 @@ import {
   CampaignItem,
   ContentRegisterItem,
   CouponItem,
+  CreatorCommission,
   CurrentAffairsArticle,
   EmailOfferItem,
   ExamAttemptMode,
@@ -52,6 +53,7 @@ import {
   ExamItem,
   ExamStatusBadge,
   MockTestItem,
+  OrderRecord,
   PricingPlan,
   QualityAuditItem,
   QuestionItem,
@@ -78,6 +80,8 @@ interface AdminPanelViewProps {
   mockTests: MockTestItem[];
   audits: QualityAuditItem[];
   referrals: ReferralRecord[];
+  commissions: CreatorCommission[];
+  orders: OrderRecord[];
   contentRegister: ContentRegisterItem[];
   pricingPlans: PricingPlan[];
   coupons: CouponItem[];
@@ -101,11 +105,15 @@ interface AdminPanelViewProps {
   onToggleTestPublish: (id: string) => void;
   onAddTest: (t: MockTestItem) => void;
   onToggleReferralPayout: (id: string) => void;
+  onUpdateCommissionStatus: (id: string, status: CreatorCommission['status']) => void;
   onToggleRegisterStatus: (id: string) => void;
   onAddSyllabusTopic: (examId: string, topic: string) => void;
   onUpdateExamSyllabusPdf: (examId: string, url: string) => void;
   onUpdatePlanPrice: (id: PricingPlan['id'], price: number) => void;
+  onAddCoupon: (coupon: CouponItem) => void;
   onToggleCoupon: (id: string) => void;
+  onAdminMarkOrderPaid: (order: OrderRecord) => void;
+  onAdminRefundOrder: (orderId: string) => void;
   onToggleBanner: (id: string) => void;
   onAddBanner: (title: string, subtitle: string) => void;
   onSendEmailOffer: (subject: string, segment: string) => void;
@@ -146,6 +154,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   mockTests,
   audits,
   referrals,
+  commissions,
+  orders,
   contentRegister,
   pricingPlans,
   coupons,
@@ -169,11 +179,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   onToggleTestPublish,
   onAddTest,
   onToggleReferralPayout,
+  onUpdateCommissionStatus,
   onToggleRegisterStatus,
   onAddSyllabusTopic,
   onUpdateExamSyllabusPdf,
   onUpdatePlanPrice,
+  onAddCoupon,
   onToggleCoupon,
+  onAdminMarkOrderPaid,
+  onAdminRefundOrder,
   onToggleBanner,
   onAddBanner,
   onSendEmailOffer,
@@ -1349,7 +1363,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   <div className="space-y-1">
                     <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C2410C]">
                       <Sparkles className="w-4 h-4 text-[#D97706]" />
-                      <span>AI Automation &amp; Draft Queue (Groq AI · Llama 3.3)</span>
+                      <span>AI Automation &amp; Draft Queue (Groq AI · Auto Model)</span>
                     </div>
                     <h2 className="text-lg font-bold text-[#29150B]">
                       Daily Rajasthan Current Affairs &amp; 3-MCQ Generator
@@ -1930,7 +1944,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             <AdminExtrasBundle
               module={activeModule}
               exams={exams}
+              students={students}
               referrals={referrals}
+              commissions={commissions}
+              orders={orders}
               contentRegister={contentRegister}
               pricingPlans={pricingPlans}
               coupons={coupons}
@@ -1939,11 +1956,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               tickets={tickets}
               campaigns={campaigns}
               onToggleReferralPayout={onToggleReferralPayout}
+              onUpdateCommissionStatus={onUpdateCommissionStatus}
               onToggleRegisterStatus={onToggleRegisterStatus}
               onAddSyllabusTopic={onAddSyllabusTopic}
               onUpdateExamSyllabusPdf={onUpdateExamSyllabusPdf}
               onUpdatePlanPrice={onUpdatePlanPrice}
+              onAddCoupon={onAddCoupon}
               onToggleCoupon={onToggleCoupon}
+              onAdminMarkOrderPaid={onAdminMarkOrderPaid}
+              onAdminRefundOrder={onAdminRefundOrder}
               onToggleBanner={onToggleBanner}
               onAddBanner={onAddBanner}
               onSendEmailOffer={onSendEmailOffer}

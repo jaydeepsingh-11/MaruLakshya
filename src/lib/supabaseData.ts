@@ -1,5 +1,7 @@
 import { supabase, isSupabaseConfigured } from './supabase.js';
 import {
+  CouponItem,
+  CreatorCommission,
   CurrentAffairsArticle,
   CurrentAffairsMcq,
   ExamAttemptMode,
@@ -7,12 +9,23 @@ import {
   ExamItem,
   ExamStatusBadge,
   LeaderboardEntry,
+  OrderRecord,
+  PricingPlan,
   SiteSettings,
   SyllabusUnit,
   TestAttemptRecord,
   UserProfile,
+  WalletTransaction,
 } from '../types';
 import { DEFAULT_SITE_SETTINGS } from '../data/mockData';
+
+// -------------------- HELPERS --------------------
+
+export function generateReferralCode(name: string, userId: string): string {
+  const cleanAlpha = name.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4) || 'ASP';
+  const suffix = userId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4) || '2026';
+  return `ML${cleanAlpha}${suffix}`;
+}
 
 // -------------------- MAPPERS --------------------
 
@@ -25,6 +38,11 @@ interface ProfileRow {
   target_exam: string | null;
   role: string | null;
   plan: string | null;
+  referral_code?: string | null;
+  referred_by_code?: string | null;
+  wallet_balance?: number | null;
+  reward_points?: number | null;
+  referral_clicks?: number | null;
   created_at?: string | null;
 }
 
@@ -116,9 +134,10 @@ interface SiteSettingsRow {
 }
 
 function mapProfileRow(row: ProfileRow): UserProfile {
+  const resolvedName = row.full_name || row.email.split('@')[0] || 'Aspirant';
   return {
     id: row.id,
-    name: row.full_name || row.email.split('@')[0] || 'Aspirant',
+    name: resolvedName,
     email: row.email,
     city: row.city || 'Jaipur',
     activeExamId: row.active_exam_id || 'rpsc-ras',
@@ -129,6 +148,11 @@ function mapProfileRow(row: ProfileRow): UserProfile {
     averageScore: 0,
     rank: null,
     streakDays: 1,
+    referralCode: row.referral_code || generateReferralCode(resolvedName, row.id),
+    referredByCode: row.referred_by_code || undefined,
+    walletBalance: Number(row.wallet_balance || 0),
+    rewardPoints: Number(row.reward_points || 0),
+    referralClicks: Number(row.referral_clicks || 0),
     joinedAt: row.created_at
       ? new Date(row.created_at).toLocaleDateString('en-IN', {
           day: '2-digit',
@@ -323,6 +347,7 @@ export async function registerWithSupabase(params: {
   city: string;
   activeExamId: string;
   targetExam: string;
+  referredByCode?: string;
 }): Promise<{ user: UserProfile | null; token: string | null; requiresEmailConfirm?: boolean; error?: string }> {
   if (!supabase || !isSupabaseConfigured) {
     return {
@@ -341,6 +366,7 @@ export async function registerWithSupabase(params: {
         full_name: params.fullName,
         city: params.city,
         active_exam_id: params.activeExamId,
+        referred_by_code: params.referredByCode || null,
       },
     },
   });
@@ -354,7 +380,13 @@ export async function registerWithSupabase(params: {
     return { user: null, token: null, error: 'Registration did not return a user account.' };
   }
 
-  const profilePayload = {
+  const referralCode = generateReferralCode(params.fullName, authUser.id);
+  const cleanReferredBy =
+    params.referredByCode && params.referredByCode.trim().toUpperCase() !== referralCode
+      ? params.referredByCode.trim().toUpperCase()
+      : null;
+
+  const profilePayload: ProfileRow = {
     id: authUser.id,
     full_name: params.fullName,
     email: params.email,
@@ -363,6 +395,11 @@ export async function registerWithSupabase(params: {
     target_exam: params.targetExam,
     role: 'student',
     plan: 'free',
+    referral_code: referralCode,
+    referred_by_code: cleanReferredBy,
+    wallet_balance: 0,
+    reward_points: 0,
+    referral_clicks: 0,
   };
 
   const { error: insertError } = await supabase
@@ -416,18 +453,28 @@ export async function loginWithSupabase(params: {
   let profile = await fetchProfileById(data.user.id);
   if (!profile) {
     const meta = (data.user.user_metadata || {}) as Record<string, string | undefined>;
-    const fallbackRow = {
+    const fallbackName = meta.full_name || data.user.email?.split('@')[0] || 'Aspirant';
+    const fallbackRow: ProfileRow = {
       id: data.user.id,
-      full_name: meta.full_name || data.user.email?.split('@')[0] || 'Aspirant',
+      full_name: fallbackName,
       email: data.user.email || params.email,
       city: meta.city || 'Jaipur',
       active_exam_id: meta.active_exam_id || 'rpsc-ras',
       target_exam: 'RAS',
       role: 'student',
       plan: 'free',
+      referral_code: generateReferralCode(fallbackName, data.user.id),
+      referred_by_code: meta.referred_by_code || null,
+      wallet_balance: 0,
+      reward_points: 0,
+      referral_clicks: 0,
     };
     await supabase.from('profiles').upsert(fallbackRow, { onConflict: 'id' });
     profile = mapProfileRow(fallbackRow);
+  } else if (!profile.referralCode) {
+    const nextCode = generateReferralCode(profile.name, profile.id);
+    await supabase.from('profiles').update({ referral_code: nextCode }).eq('id', profile.id);
+    profile = { ...profile, referralCode: nextCode };
   }
 
   return { user: profile, token: data.session.access_token };
@@ -691,3 +738,602 @@ export async function saveSiteSettingsToSupabase(
   }
   return { ok: true };
 }
+
+// -------------------- PHASE 6: REFERRALS, PLANS, COUPONS, ORDERS, WALLET & COMMISSIONS --------------------
+
+export async function incrementReferralClickInSupabase(refCode: string): Promise<void> {
+  if (!supabase || !refCode.trim()) return;
+  const { error } = await supabase.rpc('increment_referral_click', {
+    ref_code: refCode.trim().toUpperCase(),
+  });
+  if (error) {
+    console.warn('[Supabase] Referral click increment skipped:', error.message);
+  }
+}
+
+interface PlanRow {
+  id: string;
+  name: string;
+  audience: string | null;
+  price_inr: number;
+  cadence: string | null;
+  description: string | null;
+  highlights: string[] | null;
+  cta_label: string | null;
+  featured: boolean | null;
+}
+
+export async function fetchPlansFromSupabase(): Promise<PricingPlan[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.from('plans').select('*');
+  if (error) {
+    console.warn('[Supabase] Error loading plans:', error.message);
+    return null;
+  }
+  const rows = (data || []) as PlanRow[];
+  const orderMap: Record<string, number> = { free: 0, single: 1, bundle: 2 };
+  return rows
+    .filter((r) => r.id === 'free' || r.id === 'single' || r.id === 'bundle')
+    .map((r) => ({
+      id: r.id as PricingPlan['id'],
+      name: r.name,
+      audience: r.audience || '',
+      priceInr: Number(r.price_inr) || 0,
+      cadence: r.cadence || '',
+      description: r.description || '',
+      highlights: Array.isArray(r.highlights) ? r.highlights : [],
+      ctaLabel: r.cta_label || 'Select Plan',
+      featured: Boolean(r.featured),
+    }))
+    .sort((a, b) => (orderMap[a.id] ?? 9) - (orderMap[b.id] ?? 9));
+}
+
+export async function upsertPlanInSupabase(plan: PricingPlan): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from('plans').upsert(
+    {
+      id: plan.id,
+      name: plan.name,
+      audience: plan.audience,
+      price_inr: plan.priceInr,
+      cadence: plan.cadence,
+      description: plan.description,
+      highlights: plan.highlights,
+      cta_label: plan.ctaLabel,
+      featured: Boolean(plan.featured),
+    },
+    { onConflict: 'id' }
+  );
+  if (error) {
+    console.warn('[Supabase] Error saving plan:', error.message);
+  }
+}
+
+interface CouponRow {
+  id: string;
+  code: string;
+  discount_type: string;
+  discount_value: number;
+  applicable_plan: string | null;
+  creator_user_id: string | null;
+  creator_name: string | null;
+  used_count: number | null;
+  max_redemptions: number | null;
+  expires_at: string | null;
+  active: boolean;
+  is_sample: boolean | null;
+}
+
+function mapCouponRow(row: CouponRow): CouponItem {
+  return {
+    id: row.id,
+    code: row.code,
+    discountType: row.discount_type === 'flat' ? 'flat' : 'percentage',
+    discountValue: Number(row.discount_value) || 0,
+    applicablePlan: row.applicable_plan || 'All Plans',
+    creatorUserId: row.creator_user_id || undefined,
+    creatorName: row.creator_name || undefined,
+    usedCount: Number(row.used_count || 0),
+    maxRedemptions: Number(row.max_redemptions || 100),
+    expiresAt: row.expires_at || '',
+    active: Boolean(row.active),
+    isSample: Boolean(row.is_sample),
+  };
+}
+
+export async function fetchCouponsFromSupabase(): Promise<CouponItem[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('coupons')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) {
+    console.warn('[Supabase] Error loading coupons:', error.message);
+    return null;
+  }
+  return (data as CouponRow[]).map(mapCouponRow);
+}
+
+export async function upsertCouponInSupabase(
+  coupon: CouponItem
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false };
+  const payload = {
+    id: coupon.id,
+    code: coupon.code.trim().toUpperCase(),
+    discount_type: coupon.discountType,
+    discount_value: Math.max(0, Math.round(coupon.discountValue)),
+    applicable_plan: coupon.applicablePlan || 'All Plans',
+    creator_user_id: coupon.creatorUserId || null,
+    creator_name: coupon.creatorName || '',
+    used_count: coupon.usedCount || 0,
+    max_redemptions: Math.max(1, coupon.maxRedemptions || 100),
+    expires_at: coupon.expiresAt ? new Date(coupon.expiresAt).toISOString() : null,
+    active: coupon.active,
+    is_sample: Boolean(coupon.isSample),
+  };
+  const { error } = await supabase.from('coupons').upsert(payload, { onConflict: 'id' });
+  if (error) {
+    console.warn('[Supabase] Error saving coupon:', error.message);
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
+export async function validateCouponForCheckout(params: {
+  code: string;
+  plan: PricingPlan;
+  user: UserProfile;
+  localCoupons: CouponItem[];
+}): Promise<{
+  valid: boolean;
+  coupon?: CouponItem;
+  discountAmount: number;
+  error?: string;
+}> {
+  const normalized = params.code.trim().toUpperCase();
+  if (!normalized) {
+    return { valid: false, discountAmount: 0, error: 'Please enter a promo or coupon code.' };
+  }
+
+  let matched: CouponItem | undefined;
+  if (supabase && isSupabaseConfigured) {
+    const { data, error } = await supabase
+      .from('coupons')
+      .select('*')
+      .ilike('code', normalized)
+      .maybeSingle();
+    if (!error && data) {
+      matched = mapCouponRow(data as CouponRow);
+    }
+  }
+
+  if (!matched) {
+    matched = params.localCoupons.find((c) => c.code.trim().toUpperCase() === normalized);
+  }
+
+  if (!matched) {
+    return { valid: false, discountAmount: 0, error: `Coupon "${normalized}" was not found.` };
+  }
+
+  if (!matched.active) {
+    return { valid: false, discountAmount: 0, error: 'This coupon is currently inactive.' };
+  }
+
+  if (matched.expiresAt) {
+    const expiryMs = new Date(matched.expiresAt).getTime();
+    if (!Number.isNaN(expiryMs) && expiryMs < Date.now()) {
+      return { valid: false, discountAmount: 0, error: 'This coupon has expired.' };
+    }
+  }
+
+  if (matched.usedCount >= matched.maxRedemptions) {
+    return {
+      valid: false,
+      discountAmount: 0,
+      error: 'Maximum redemption limit reached for this coupon.',
+    };
+  }
+
+  const planMatch =
+    matched.applicablePlan === 'All Plans' ||
+    matched.applicablePlan.toLowerCase() === params.plan.name.toLowerCase() ||
+    matched.applicablePlan.toLowerCase() === params.plan.id.toLowerCase();
+
+  if (!planMatch) {
+    return {
+      valid: false,
+      discountAmount: 0,
+      error: `This coupon is only valid for ${matched.applicablePlan}.`,
+    };
+  }
+
+  // Block self-referrals (creator cannot apply their own promo code)
+  if (
+    (matched.creatorUserId && matched.creatorUserId === params.user.id) ||
+    (params.user.referralCode && normalized === params.user.referralCode.toUpperCase())
+  ) {
+    return {
+      valid: false,
+      discountAmount: 0,
+      error: 'Self-referral is not allowed: You cannot apply your own creator promo code.',
+    };
+  }
+
+  const discountAmount =
+    matched.discountType === 'flat'
+      ? Math.min(params.plan.priceInr, Math.max(0, Math.round(matched.discountValue)))
+      : Math.min(
+          params.plan.priceInr,
+          Math.max(0, Math.round((params.plan.priceInr * matched.discountValue) / 100))
+        );
+
+  return { valid: true, coupon: matched, discountAmount };
+}
+
+interface OrderRow {
+  id: string;
+  user_id: string;
+  user_name: string | null;
+  user_email: string | null;
+  plan_id: string;
+  plan_name: string;
+  idempotency_key: string;
+  razorpay_order_id: string | null;
+  razorpay_payment_id: string | null;
+  original_amount: number;
+  discount_amount: number;
+  wallet_applied: number;
+  final_amount: number;
+  coupon_code: string | null;
+  status: string;
+  payment_method: string | null;
+  receipt_number: string | null;
+  created_at: string;
+  paid_at: string | null;
+}
+
+function mapOrderRow(row: OrderRow): OrderRecord {
+  const status: OrderRecord['status'] =
+    row.status === 'paid' || row.status === 'failed' || row.status === 'refunded'
+      ? row.status
+      : 'created';
+  const planId: PricingPlan['id'] =
+    row.plan_id === 'single' || row.plan_id === 'bundle' ? row.plan_id : 'free';
+  return {
+    id: row.id,
+    userId: row.user_id,
+    userName: row.user_name || 'Aspirant',
+    userEmail: row.user_email || '',
+    planId,
+    planName: row.plan_name,
+    idempotencyKey: row.idempotency_key,
+    razorpayOrderId: row.razorpay_order_id || undefined,
+    razorpayPaymentId: row.razorpay_payment_id || undefined,
+    originalAmount: Number(row.original_amount) || 0,
+    discountAmount: Number(row.discount_amount) || 0,
+    walletApplied: Number(row.wallet_applied) || 0,
+    finalAmount: Number(row.final_amount) || 0,
+    couponCode: row.coupon_code || undefined,
+    status,
+    paymentMethod: row.payment_method || 'razorpay',
+    receiptNumber: row.receipt_number || undefined,
+    createdAt: row.created_at,
+    paidAt: row.paid_at || undefined,
+  };
+}
+
+export async function createOrderInSupabase(params: {
+  user: UserProfile;
+  plan: PricingPlan;
+  idempotencyKey: string;
+  originalAmount: number;
+  discountAmount: number;
+  walletApplied: number;
+  finalAmount: number;
+  couponCode?: string;
+}): Promise<{ order: OrderRecord | null; error?: string }> {
+  if (!supabase || !isSupabaseConfigured) {
+    return { order: null, error: 'Supabase is not configured.' };
+  }
+
+  // Idempotency check: reuse existing order if the same idempotency key was already created
+  const { data: existing } = await supabase
+    .from('orders')
+    .select('*')
+    .eq('idempotency_key', params.idempotencyKey)
+    .maybeSingle();
+
+  if (existing) {
+    return { order: mapOrderRow(existing as OrderRow) };
+  }
+
+  const receiptNumber = `ML-${new Date().getFullYear()}-${params.idempotencyKey
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .slice(-8)
+    .toUpperCase()}`;
+
+  const { data, error } = await supabase
+    .from('orders')
+    .insert({
+      user_id: params.user.id,
+      user_name: params.user.name,
+      user_email: params.user.email,
+      plan_id: params.plan.id,
+      plan_name: params.plan.name,
+      idempotency_key: params.idempotencyKey,
+      original_amount: params.originalAmount,
+      discount_amount: params.discountAmount,
+      wallet_applied: params.walletApplied,
+      final_amount: params.finalAmount,
+      coupon_code: params.couponCode ? params.couponCode.trim().toUpperCase() : null,
+      status: 'created',
+      payment_method: params.finalAmount === 0 ? 'wallet_coupon' : 'razorpay',
+      receipt_number: receiptNumber,
+    })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    return { order: null, error: error?.message || 'Failed to create order.' };
+  }
+
+  return { order: mapOrderRow(data as OrderRow) };
+}
+
+export async function fulfillZeroRupeeOrderInSupabase(params: {
+  order: OrderRecord;
+  user: UserProfile;
+  coupon?: CouponItem;
+}): Promise<{ ok: boolean; updatedOrder?: OrderRecord; nextWalletBalance: number; error?: string }> {
+  if (!supabase || params.order.finalAmount !== 0) {
+    return {
+      ok: false,
+      nextWalletBalance: params.user.walletBalance,
+      error: 'Zero-rupee fulfillment only applies when Final Payable is ₹0.',
+    };
+  }
+
+  const paidAt = new Date().toISOString();
+  const { data: orderData, error: orderErr } = await supabase
+    .from('orders')
+    .update({
+      status: 'paid',
+      razorpay_payment_id: 'ZERO_PAY_WALLET_COUPON',
+      paid_at: paidAt,
+    })
+    .eq('id', params.order.id)
+    .eq('user_id', params.user.id)
+    .select('*')
+    .single();
+
+  if (orderErr || !orderData) {
+    return {
+      ok: false,
+      nextWalletBalance: params.user.walletBalance,
+      error: orderErr?.message || 'Unable to complete ₹0 checkout.',
+    };
+  }
+
+  const nextWallet = Math.max(0, params.user.walletBalance - params.order.walletApplied);
+  await supabase
+    .from('profiles')
+    .update({
+      plan: params.order.planId,
+      wallet_balance: nextWallet,
+    })
+    .eq('id', params.user.id);
+
+  if (params.order.walletApplied > 0) {
+    await supabase.from('wallet_transactions').insert({
+      user_id: params.user.id,
+      type: 'debit',
+      amount: params.order.walletApplied,
+      points: 0,
+      reason: `Applied toward ${params.order.planName} (${params.order.receiptNumber || params.order.id})`,
+      reference_id: params.order.id,
+    });
+  }
+
+  // Note: Per business rule, free grants (finalAmount === 0) NEVER earn creator commissions.
+  return {
+    ok: true,
+    updatedOrder: mapOrderRow(orderData as OrderRow),
+    nextWalletBalance: nextWallet,
+  };
+}
+
+export async function fetchUserOrdersFromSupabase(userId: string): Promise<OrderRecord[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+  if (error) {
+    console.warn('[Supabase] Error loading user orders:', error.message);
+    return null;
+  }
+  return (data as OrderRow[]).map(mapOrderRow);
+}
+
+export async function fetchAllOrdersFromSupabase(): Promise<OrderRecord[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) {
+    console.warn('[Supabase] Error loading all orders:', error.message);
+    return null;
+  }
+  return (data as OrderRow[]).map(mapOrderRow);
+}
+
+export async function adminMarkOrderPaidInSupabase(
+  order: OrderRecord,
+  coupons: CouponItem[]
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false };
+  const paidAt = new Date().toISOString();
+  const { error } = await supabase
+    .from('orders')
+    .update({ status: 'paid', paid_at: paidAt })
+    .eq('id', order.id);
+
+  if (error) return { ok: false, error: error.message };
+
+  await supabase.from('profiles').update({ plan: order.planId }).eq('id', order.userId);
+
+  if (order.couponCode && order.finalAmount > 0) {
+    const matchedCoupon = coupons.find(
+      (c) => c.code.toUpperCase() === order.couponCode?.toUpperCase()
+    );
+    if (
+      matchedCoupon &&
+      matchedCoupon.creatorUserId &&
+      matchedCoupon.creatorUserId !== order.userId
+    ) {
+      const commissionAmount = Math.round(order.finalAmount * 0.15);
+      if (commissionAmount > 0) {
+        await supabase.from('creator_commissions').upsert(
+          {
+            creator_user_id: matchedCoupon.creatorUserId,
+            creator_name: matchedCoupon.creatorName || 'Creator Partner',
+            coupon_code: matchedCoupon.code,
+            order_id: order.id,
+            buyer_user_id: order.userId,
+            buyer_name: order.userName,
+            order_amount: order.finalAmount,
+            commission_rate: 0.15,
+            commission_amount: commissionAmount,
+            status: 'pending',
+          },
+          { onConflict: 'order_id' }
+        );
+      }
+    }
+  }
+  return { ok: true };
+}
+
+export async function refundOrderInSupabase(
+  orderId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false };
+  const { error: orderErr } = await supabase
+    .from('orders')
+    .update({ status: 'refunded' })
+    .eq('id', orderId);
+
+  if (orderErr) return { ok: false, error: orderErr.message };
+
+  // Mark any linked creator commissions as 'void'
+  const { error: commErr } = await supabase
+    .from('creator_commissions')
+    .update({ status: 'void' })
+    .eq('order_id', orderId);
+
+  if (commErr) {
+    console.warn('[Supabase] Error voiding commission on refund:', commErr.message);
+  }
+
+  return { ok: true };
+}
+
+interface WalletTxRow {
+  id: string;
+  user_id: string;
+  type: string;
+  amount: number;
+  points: number;
+  reason: string;
+  reference_id: string | null;
+  created_at: string;
+}
+
+export async function fetchWalletTransactionsFromSupabase(
+  userId: string
+): Promise<WalletTransaction[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('wallet_transactions')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+  if (error) {
+    console.warn('[Supabase] Error loading wallet transactions:', error.message);
+    return null;
+  }
+  return (data as WalletTxRow[]).map((r) => ({
+    id: r.id,
+    userId: r.user_id,
+    type: r.type === 'debit' ? 'debit' : 'credit',
+    amount: Number(r.amount) || 0,
+    points: Number(r.points) || 0,
+    reason: r.reason,
+    referenceId: r.reference_id || undefined,
+    createdAt: r.created_at,
+  }));
+}
+
+interface CommissionRow {
+  id: string;
+  creator_user_id: string | null;
+  creator_name: string | null;
+  coupon_code: string;
+  order_id: string;
+  buyer_user_id: string;
+  buyer_name: string | null;
+  order_amount: number;
+  commission_rate: number;
+  commission_amount: number;
+  status: string;
+  created_at: string;
+}
+
+export async function fetchCreatorCommissionsFromSupabase(
+  creatorUserId?: string
+): Promise<CreatorCommission[] | null> {
+  if (!supabase) return null;
+  let query = supabase
+    .from('creator_commissions')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (creatorUserId) {
+    query = query.eq('creator_user_id', creatorUserId);
+  }
+  const { data, error } = await query;
+  if (error) {
+    console.warn('[Supabase] Error loading creator commissions:', error.message);
+    return null;
+  }
+  return (data as CommissionRow[]).map((r) => ({
+    id: r.id,
+    creatorUserId: r.creator_user_id || undefined,
+    creatorName: r.creator_name || 'Creator Partner',
+    couponCode: r.coupon_code,
+    orderId: r.order_id,
+    buyerUserId: r.buyer_user_id,
+    buyerName: r.buyer_name || 'Aspirant',
+    orderAmount: Number(r.order_amount) || 0,
+    commissionRate: Number(r.commission_rate) || 0.15,
+    commissionAmount: Number(r.commission_amount) || 0,
+    status: r.status === 'paid' || r.status === 'void' ? r.status : 'pending',
+    createdAt: r.created_at,
+  }));
+}
+
+export async function updateCommissionStatusInSupabase(
+  commissionId: string,
+  status: CreatorCommission['status']
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false };
+  const { error } = await supabase
+    .from('creator_commissions')
+    .update({ status })
+    .eq('id', commissionId);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+

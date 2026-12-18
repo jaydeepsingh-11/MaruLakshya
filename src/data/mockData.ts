@@ -561,7 +561,18 @@ export const INITIAL_QUALITY_AUDITS: QualityAuditItem[] = [
 ];
 
 export const INITIAL_COUPONS: CouponItem[] = [
-  { id: 'cpn-1', code: 'SAMPLE25', discountPercent: 25, applicablePlan: 'All Exams Bundle', uses: 0, maxUses: 100, expiry: 'TBA', active: false, isSample: true },
+  {
+    id: 'cpn-1',
+    code: 'SAMPLE25',
+    discountType: 'percentage',
+    discountValue: 25,
+    applicablePlan: 'All Plans',
+    usedCount: 0,
+    maxRedemptions: 100,
+    expiresAt: '',
+    active: false,
+    isSample: true,
+  },
 ];
 
 export const INITIAL_BANNERS: BannerItem[] = [

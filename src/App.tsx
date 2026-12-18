@@ -6,6 +6,7 @@ import {
   CampaignItem,
   ContentRegisterItem,
   CouponItem,
+  CreatorCommission,
   CurrentAffairsArticle,
   EmailOfferItem,
   ExamAttemptMode,
@@ -14,6 +15,7 @@ import {
   LanguageMode,
   LeaderboardEntry,
   MockTestItem,
+  OrderRecord,
   PricingPlan,
   QualityAuditItem,
   QuestionItem,
@@ -22,6 +24,7 @@ import {
   SupportTicket,
   TestAttemptRecord,
   UserProfile,
+  WalletTransaction,
 } from './types';
 import {
   DEFAULT_SITE_SETTINGS,
@@ -42,27 +45,40 @@ import {
 } from './data/mockData';
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import {
+  adminMarkOrderPaidInSupabase,
   deleteCurrentAffairsInSupabase,
+  fetchAllOrdersFromSupabase,
   fetchAllStudentProfiles,
+  fetchCouponsFromSupabase,
+  fetchCreatorCommissionsFromSupabase,
   fetchCurrentAffairsFromSupabase,
   fetchExamsFromSupabase,
   fetchLeaderboardFromSupabase,
+  fetchPlansFromSupabase,
   fetchProfileById,
   fetchSiteSettingsFromSupabase,
   fetchUserAttemptsFromSupabase,
+  fetchUserOrdersFromSupabase,
+  fetchWalletTransactionsFromSupabase,
+  incrementReferralClickInSupabase,
+  refundOrderInSupabase,
   saveSiteSettingsToSupabase,
   saveTestAttemptToSupabase,
   seedExamsIfEmptyInSupabase,
   signOutFromSupabase,
+  updateCommissionStatusInSupabase,
   updateProfileInSupabase,
+  upsertCouponInSupabase,
   upsertCurrentAffairsInSupabase,
   upsertExamInSupabase,
+  upsertPlanInSupabase,
 } from './lib/supabaseData';
 import { sanitizeBrandUrl } from './components/ui/JharokhaMotif';
 import { GuestHomeView } from './components/landing/GuestHomeView';
 import { StudentPortalView } from './components/student/StudentPortalView';
 import { AdminPanelView } from './components/admin/AdminPanelView';
 import { AuthModal } from './components/modals/AuthModal';
+import { CheckoutModal } from './components/modals/CheckoutModal';
 import { CurrentAffairsModal } from './components/modals/CurrentAffairsModal';
 import { SyllabusModal } from './components/modals/SyllabusModal';
 import { CbtTestModal } from './components/test/CbtTestModal';
@@ -103,6 +119,16 @@ export default function App() {
   const [campaigns, setCampaigns] = useState<CampaignItem[]>(INITIAL_CAMPAIGNS);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
+  // Phase 6: Orders, Wallet, Creator Commissions & Referral Capture
+  const [userOrders, setUserOrders] = useState<OrderRecord[]>([]);
+  const [allOrders, setAllOrders] = useState<OrderRecord[]>([]);
+  const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
+  const [userCommissions, setUserCommissions] = useState<CreatorCommission[]>([]);
+  const [allCommissions, setAllCommissions] = useState<CreatorCommission[]>([]);
+  const [pendingRefCode, setPendingRefCode] = useState<string>('');
+  const [checkoutPlan, setCheckoutPlan] = useState<PricingPlan | null>(null);
+  const refTrackedRef = useRef(false);
+
   // Modals
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
@@ -124,6 +150,25 @@ export default function App() {
   const isAdminAuthenticated = Boolean(currentUser && currentUser.role === 'admin' && authToken);
   const isStudentAuthenticated = Boolean(currentUser && authToken);
 
+  const refreshUserWalletAndOrders = useCallback(async (userId: string, isAdmin = false) => {
+    const [freshProfile, ordersRes, txRes, userCommsRes, adminOrdersRes, adminCommsRes] =
+      await Promise.all([
+        fetchProfileById(userId),
+        fetchUserOrdersFromSupabase(userId),
+        fetchWalletTransactionsFromSupabase(userId),
+        fetchCreatorCommissionsFromSupabase(userId),
+        isAdmin ? fetchAllOrdersFromSupabase() : Promise.resolve(null),
+        isAdmin ? fetchCreatorCommissionsFromSupabase() : Promise.resolve(null),
+      ]);
+
+    if (freshProfile) setCurrentUser(freshProfile);
+    if (ordersRes) setUserOrders(ordersRes);
+    if (txRes) setWalletTransactions(txRes);
+    if (userCommsRes) setUserCommissions(userCommsRes);
+    if (adminOrdersRes) setAllOrders(adminOrdersRes);
+    if (adminCommsRes) setAllCommissions(adminCommsRes);
+  }, []);
+
   const hydrateUserSession = useCallback(
     async (user: UserProfile, token: string, shouldRedirect: boolean) => {
       setCurrentUser(user);
@@ -139,21 +184,35 @@ export default function App() {
         setView(user.role === 'admin' ? 'admin' : 'student');
       }
 
-      const [userAttempts, adminNews, allProfiles] = await Promise.all([
+      const [
+        userAttempts,
+        ordersRes,
+        txRes,
+        userCommsRes,
+        adminNews,
+        allProfiles,
+        adminOrdersRes,
+        adminCommsRes,
+      ] = await Promise.all([
         fetchUserAttemptsFromSupabase(user.id),
+        fetchUserOrdersFromSupabase(user.id),
+        fetchWalletTransactionsFromSupabase(user.id),
+        fetchCreatorCommissionsFromSupabase(user.id),
         user.role === 'admin' ? fetchCurrentAffairsFromSupabase(true) : Promise.resolve(null),
         user.role === 'admin' ? fetchAllStudentProfiles() : Promise.resolve(null),
+        user.role === 'admin' ? fetchAllOrdersFromSupabase() : Promise.resolve(null),
+        user.role === 'admin' ? fetchCreatorCommissionsFromSupabase() : Promise.resolve(null),
       ]);
 
-      if (userAttempts) {
-        setAttempts(userAttempts);
-      }
-      if (adminNews && adminNews.length > 0) {
-        setCurrentAffairs(adminNews);
-      }
-      if (allProfiles) {
-        setStudents(allProfiles.filter((p) => p.role !== 'admin'));
-      }
+      if (userAttempts) setAttempts(userAttempts);
+      if (ordersRes) setUserOrders(ordersRes);
+      if (txRes) setWalletTransactions(txRes);
+      if (userCommsRes) setUserCommissions(userCommsRes);
+      if (adminNews && adminNews.length > 0) setCurrentAffairs(adminNews);
+      if (allProfiles) setStudents(allProfiles.filter((p) => p.role !== 'admin'));
+      if (adminOrdersRes) setAllOrders(adminOrdersRes);
+      if (adminCommsRes) setAllCommissions(adminCommsRes);
+
       if (user.role === 'admin' && isSupabaseConfigured) {
         await seedExamsIfEmptyInSupabase(INITIAL_EXAMS);
         const refreshedExams = await fetchExamsFromSupabase();
@@ -165,6 +224,23 @@ export default function App() {
     []
   );
 
+  // Capture ?ref=CODE query param once on visit and record referral click in Supabase
+  useEffect(() => {
+    if (refTrackedRef.current || typeof window === 'undefined') return;
+    refTrackedRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const urlRef = params.get('ref')?.trim().toUpperCase() || '';
+    const storedRef = window.localStorage.getItem('marulakshya_ref_code') || '';
+    const resolvedRef = urlRef || storedRef;
+    if (resolvedRef) {
+      setPendingRefCode(resolvedRef);
+    }
+    if (urlRef) {
+      window.localStorage.setItem('marulakshya_ref_code', urlRef);
+      void incrementReferralClickInSupabase(urlRef);
+    }
+  }, []);
+
   // Bootstrap public Supabase data + Auth session listener
   useEffect(() => {
     let mounted = true;
@@ -172,23 +248,21 @@ export default function App() {
     const loadPublicData = async () => {
       if (!isSupabaseConfigured) return;
 
-      const [dbSettings, dbExams, dbNews] = await Promise.all([
+      const [dbSettings, dbExams, dbNews, dbPlans, dbCoupons] = await Promise.all([
         fetchSiteSettingsFromSupabase(),
         fetchExamsFromSupabase(),
         fetchCurrentAffairsFromSupabase(false),
+        fetchPlansFromSupabase(),
+        fetchCouponsFromSupabase(),
       ]);
 
       if (!mounted) return;
 
-      if (dbSettings) {
-        setSiteSettings(dbSettings);
-      }
-      if (dbExams && dbExams.length > 0) {
-        setExams(dbExams);
-      }
-      if (dbNews && dbNews.length > 0) {
-        setCurrentAffairs(dbNews);
-      }
+      if (dbSettings) setSiteSettings(dbSettings);
+      if (dbExams && dbExams.length > 0) setExams(dbExams);
+      if (dbNews && dbNews.length > 0) setCurrentAffairs(dbNews);
+      if (dbPlans && dbPlans.length > 0) setPricingPlans(dbPlans);
+      if (dbCoupons && dbCoupons.length > 0) setCoupons(dbCoupons);
     };
 
     void loadPublicData();
@@ -217,6 +291,11 @@ export default function App() {
         setCurrentUser(null);
         setAuthToken(null);
         setAttempts([]);
+        setUserOrders([]);
+        setAllOrders([]);
+        setWalletTransactions([]);
+        setUserCommissions([]);
+        setAllCommissions([]);
         setAdminPreviewTarget('none');
         setView('guest');
         return;
@@ -324,6 +403,12 @@ export default function App() {
     setCurrentUser(null);
     setAuthToken(null);
     setAttempts([]);
+    setUserOrders([]);
+    setAllOrders([]);
+    setWalletTransactions([]);
+    setUserCommissions([]);
+    setAllCommissions([]);
+    setCheckoutPlan(null);
     setAdminPreviewTarget('none');
     setView('guest');
   };
@@ -464,6 +549,9 @@ export default function App() {
           currentAffairs={currentAffairs}
           leaderboard={leaderboard}
           pricingPlans={pricingPlans}
+          orders={userOrders}
+          walletTransactions={walletTransactions}
+          creatorCommissions={userCommissions}
           bookmarkedArticleIds={bookmarkedIds}
           siteSettings={siteSettings}
           onChangeActiveExam={handleChangeActiveExam}
@@ -474,6 +562,10 @@ export default function App() {
           onUpgradePlan={(planId) => {
             setCurrentUser({ ...currentUser, plan: planId });
             void updateProfileInSupabase(currentUser.id, { plan: planId });
+          }}
+          onSelectPaidPlanForCheckout={(plan) => setCheckoutPlan(plan)}
+          onRefreshWalletData={() => {
+            void refreshUserWalletAndOrders(currentUser.id, false);
           }}
           onSwitchView={(target) => setView(target)}
           onLogout={() => {
@@ -553,6 +645,9 @@ export default function App() {
               currentAffairs={currentAffairs}
               leaderboard={leaderboard}
               pricingPlans={pricingPlans}
+              orders={userOrders}
+              walletTransactions={walletTransactions}
+              creatorCommissions={userCommissions}
               bookmarkedArticleIds={bookmarkedIds}
               siteSettings={siteSettings}
               onChangeActiveExam={handleChangeActiveExam}
@@ -563,6 +658,10 @@ export default function App() {
               onUpgradePlan={(planId) => {
                 setCurrentUser({ ...currentUser, plan: planId });
                 void updateProfileInSupabase(currentUser.id, { plan: planId });
+              }}
+              onSelectPaidPlanForCheckout={(plan) => setCheckoutPlan(plan)}
+              onRefreshWalletData={() => {
+                void refreshUserWalletAndOrders(currentUser.id, true);
               }}
               onSwitchView={(target) => {
                 if (target === 'admin') {
@@ -588,6 +687,8 @@ export default function App() {
           mockTests={mockTests}
           audits={audits}
           referrals={referrals}
+          commissions={allCommissions}
+          orders={allOrders}
           contentRegister={contentRegister}
           pricingPlans={pricingPlans}
           coupons={coupons}
@@ -670,6 +771,12 @@ export default function App() {
               )
             )
           }
+          onUpdateCommissionStatus={(id, status) => {
+            setAllCommissions((prev) =>
+              prev.map((c) => (c.id === id ? { ...c, status } : c))
+            );
+            void updateCommissionStatusInSupabase(id, status);
+          }}
           onToggleRegisterStatus={(id) =>
             setContentRegister((prev) =>
               prev.map((c) =>
@@ -698,16 +805,51 @@ export default function App() {
             setExams((prev) => prev.map((ex) => (ex.id === examId ? updatedExam : ex)));
             void upsertExamInSupabase(updatedExam);
           }}
-          onUpdatePlanPrice={(id, price) =>
+          onUpdatePlanPrice={(id, price) => {
+            const target = pricingPlans.find((p) => p.id === id);
             setPricingPlans((prev) =>
               prev.map((p) => (p.id === id ? { ...p, priceInr: price } : p))
-            )
-          }
-          onToggleCoupon={(id) =>
-            setCoupons((prev) =>
-              prev.map((c) => (c.id === id ? { ...c, active: !c.active } : c))
-            )
-          }
+            );
+            if (target) {
+              void upsertPlanInSupabase({ ...target, priceInr: price });
+            }
+          }}
+          onAddCoupon={(coupon) => {
+            setCoupons((prev) => [coupon, ...prev]);
+            void upsertCouponInSupabase(coupon);
+          }}
+          onToggleCoupon={(id) => {
+            const target = coupons.find((c) => c.id === id);
+            if (!target) return;
+            const updated = { ...target, active: !target.active };
+            setCoupons((prev) => prev.map((c) => (c.id === id ? updated : c)));
+            void upsertCouponInSupabase(updated);
+          }}
+          onAdminMarkOrderPaid={(order) => {
+            void (async () => {
+              await adminMarkOrderPaidInSupabase(order, coupons);
+              const [freshOrders, freshComms] = await Promise.all([
+                fetchAllOrdersFromSupabase(),
+                fetchCreatorCommissionsFromSupabase(),
+              ]);
+              if (freshOrders) setAllOrders(freshOrders);
+              if (freshComms) setAllCommissions(freshComms);
+              setStudents((prev) =>
+                prev.map((s) => (s.id === order.userId ? { ...s, plan: order.planId } : s))
+              );
+            })();
+          }}
+          onAdminRefundOrder={(orderId) => {
+            void (async () => {
+              await refundOrderInSupabase(orderId);
+              setAllOrders((prev) =>
+                prev.map((o) => (o.id === orderId ? { ...o, status: 'refunded' } : o))
+              );
+              setAllCommissions((prev) =>
+                prev.map((c) => (c.orderId === orderId ? { ...c, status: 'void' } : c))
+              );
+            })();
+          }}
           onToggleBanner={(id) =>
             setBanners((prev) =>
               prev.map((b) => (b.id === id ? { ...b, active: !b.active } : b))
@@ -785,11 +927,46 @@ export default function App() {
         isOpen={authModalOpen}
         initialMode={authMode}
         defaultTargetExam={authDefaultExam}
+        referralCodeHint={pendingRefCode}
         exams={exams}
         siteSettings={siteSettings}
         onClose={() => setAuthModalOpen(false)}
         onAuthSuccess={handleAuthSuccess}
       />
+
+      {currentUser && (
+        <CheckoutModal
+          isOpen={Boolean(checkoutPlan)}
+          plan={checkoutPlan}
+          user={currentUser}
+          authToken={authToken}
+          coupons={coupons}
+          siteSettings={siteSettings}
+          onClose={() => setCheckoutPlan(null)}
+          onOrderSuccess={({ order, activatedPlan, nextWalletBalance }) => {
+            setCurrentUser((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    plan: activatedPlan || prev.plan,
+                    walletBalance:
+                      typeof nextWalletBalance === 'number'
+                        ? nextWalletBalance
+                        : prev.walletBalance,
+                  }
+                : prev
+            );
+            setUserOrders((prev) => [
+              order,
+              ...prev.filter((o) => o.id !== order.id),
+            ]);
+            void refreshUserWalletAndOrders(currentUser.id, currentUser.role === 'admin');
+            void fetchCouponsFromSupabase().then((fresh) => {
+              if (fresh && fresh.length > 0) setCoupons(fresh);
+            });
+          }}
+        />
+      )}
 
       <SyllabusModal
         exam={activeSyllabusExam}

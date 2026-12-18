@@ -32,9 +32,11 @@ import {
   Sparkles,
   Target,
   Trophy,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
+  CreatorCommission,
   CurrentAffairsArticle,
   ExamBoardCategory,
   ExamItem,
@@ -42,14 +44,17 @@ import {
   LanguageMode,
   LeaderboardEntry,
   MockTestItem,
+  OrderRecord,
   PricingPlan,
   QuestionItem,
   SiteSettings,
   TestAttemptRecord,
   UserProfile,
+  WalletTransaction,
 } from '../../types';
 import { askGroqDoubt } from '../../lib/groq';
 import { BrandLogoMark, SafeImage } from '../ui/JharokhaMotif';
+import { StudentWalletTab } from './StudentWalletTab';
 
 export type StudentTabId =
   | 'overview'
@@ -59,6 +64,7 @@ export type StudentTabId =
   | 'leaderboard'
   | 'doubt-solver'
   | 'error-notebook'
+  | 'wallet'
   | 'pricing';
 
 interface StudentPortalViewProps {
@@ -71,6 +77,9 @@ interface StudentPortalViewProps {
   currentAffairs: CurrentAffairsArticle[];
   leaderboard: LeaderboardEntry[];
   pricingPlans: PricingPlan[];
+  orders: OrderRecord[];
+  walletTransactions: WalletTransaction[];
+  creatorCommissions: CreatorCommission[];
   bookmarkedArticleIds: string[];
   siteSettings: SiteSettings;
   onChangeActiveExam: (examId: string) => void;
@@ -79,6 +88,8 @@ interface StudentPortalViewProps {
   onViewSyllabus: (exam: ExamItem) => void;
   onLaunchTest: (test: MockTestItem, lang: LanguageMode, exam: ExamItem) => void;
   onUpgradePlan: (planId: PricingPlan['id']) => void;
+  onSelectPaidPlanForCheckout: (plan: PricingPlan) => void;
+  onRefreshWalletData: () => void;
   onSwitchView: (view: 'guest' | 'admin') => void;
   onLogout: () => void;
 }
@@ -130,6 +141,9 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   currentAffairs,
   leaderboard,
   pricingPlans,
+  orders,
+  walletTransactions,
+  creatorCommissions,
   bookmarkedArticleIds,
   siteSettings,
   onChangeActiveExam,
@@ -138,6 +152,8 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   onViewSyllabus,
   onLaunchTest,
   onUpgradePlan,
+  onSelectPaidPlanForCheckout,
+  onRefreshWalletData,
   onSwitchView,
   onLogout,
 }) => {
@@ -384,6 +400,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     { id: 'leaderboard', label: 'Leaderboard', shortLabel: 'Ranks', icon: Trophy },
     { id: 'doubt-solver', label: 'AI Doubt Solver', shortLabel: 'Doubts', icon: MessageSquare },
     { id: 'error-notebook', label: 'Error Notebook', shortLabel: 'Mistakes', icon: BookMarked },
+    { id: 'wallet', label: 'Account / Wallet', shortLabel: 'Wallet', icon: Wallet },
     { id: 'pricing', label: 'Pricing / Plan', shortLabel: 'Plan', icon: CreditCard },
   ];
 
@@ -708,16 +725,10 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
           <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                if (window.innerWidth < 768) {
-                  setDrawerOpen(true);
-                } else {
-                  setActiveTab('overview');
-                }
-              }}
+              onClick={() => setActiveTab('wallet')}
               className="w-9 h-9 rounded-full bg-[#7C2D12] hover:bg-[#C2410C] text-[#FFFBEB] text-xs font-bold flex items-center justify-center transition-colors cursor-pointer shrink-0"
-              aria-label={`${user.name} profile`}
-              title={`${user.name} · ${planLabel}`}
+              aria-label={`${user.name} account and wallet`}
+              title={`${user.name} · Wallet ₹${user.walletBalance}`}
             >
               {userInitials}
             </button>
@@ -1587,6 +1598,19 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
             </div>
           )}
 
+          {activeTab === 'wallet' && (
+            <StudentWalletTab
+              user={user}
+              pricingPlans={pricingPlans}
+              orders={orders}
+              walletTransactions={walletTransactions}
+              creatorCommissions={creatorCommissions}
+              siteSettings={siteSettings}
+              onUpgradePlanClick={(plan) => onSelectPaidPlanForCheckout(plan)}
+              onRefreshWalletData={onRefreshWalletData}
+            />
+          )}
+
           {activeTab === 'pricing' && (
             <div className="space-y-5 sm:space-y-6">
               <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1599,9 +1623,14 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     <strong className="text-[#C2410C]">{planLabel}</strong>
                   </p>
                 </div>
-                <span className="text-xs text-[#7C2D12]/80">
-                  Plan pricing is configured from the Admin Panel
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('wallet')}
+                  className="text-xs font-semibold text-[#C2410C] hover:underline inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                >
+                  <Wallet className="w-3.5 h-3.5" />
+                  <span>Wallet Balance: ₹{user.walletBalance} · Payment History</span>
+                </button>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
@@ -1642,7 +1671,13 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                       <button
                         type="button"
                         disabled={isCurrent}
-                        onClick={() => onUpgradePlan(plan.id)}
+                        onClick={() => {
+                          if (plan.priceInr > 0) {
+                            onSelectPaidPlanForCheckout(plan);
+                          } else {
+                            onUpgradePlan(plan.id);
+                          }
+                        }}
                         className={`w-full min-h-[42px] py-2.5 px-4 text-sm font-semibold rounded-xl transition-colors cursor-pointer ${
                           isCurrent
                             ? 'bg-white/20 text-current opacity-80 cursor-default'

@@ -9,6 +9,7 @@ interface AuthModalProps {
   isOpen: boolean;
   initialMode?: 'login' | 'register';
   defaultTargetExam?: ExamCode;
+  referralCodeHint?: string;
   exams: ExamItem[];
   siteSettings: SiteSettings;
   onClose: () => void;
@@ -19,6 +20,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   initialMode = 'register',
   defaultTargetExam = 'RAS',
+  referralCodeHint,
   exams,
   siteSettings,
   onClose,
@@ -85,6 +87,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           city,
           activeExamId: chosenExam.id,
           targetExam: chosenExam.code,
+          referredByCode: referralCodeHint,
         });
 
         if (result.requiresEmailConfirm) {
