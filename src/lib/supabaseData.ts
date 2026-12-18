@@ -18,6 +18,7 @@ import {
   WalletTransaction,
 } from '../types';
 import { DEFAULT_SITE_SETTINGS } from '../data/mockData';
+import { CET_GRADUATE_2026_EXAM } from '../data/examsData';
 
 // -------------------- HELPERS --------------------
 
@@ -48,14 +49,28 @@ interface ProfileRow {
 
 interface ExamRow {
   id: string;
+  slug?: string | null;
   code: string;
   title: string;
   title_hi: string | null;
+  name_en?: string | null;
+  name_hi?: string | null;
   board_category: string | null;
   conducting_body: string | null;
   official_website_url: string | null;
+  official_portal?: string | null;
+  sso_portal?: string | null;
   category: string | null;
   mode: string | null;
+  advt_no?: string | null;
+  advt_date?: string | null;
+  latest_notice_date?: string | null;
+  last_verified_at?: string | null;
+  qualification?: string | null;
+  score_validity?: string | null;
+  is_priority?: boolean | null;
+  countdown_target?: string | null;
+  status_badge?: string | null;
   dates_summary: string | null;
   form_release_date: string | null;
   application_deadline: string | null;
@@ -164,6 +179,7 @@ function mapProfileRow(row: ProfileRow): UserProfile {
 }
 
 function mapExamRow(row: ExamRow): ExamItem {
+  const isCetGrad = row.id === 'cet-graduate-2026' || row.code === 'CET-Grad';
   const board: ExamBoardCategory =
     row.board_category === 'RPSC' || row.board_category === 'RSSB / RSMSSB'
       ? row.board_category
@@ -172,16 +188,31 @@ function mapExamRow(row: ExamRow): ExamItem {
     row.status === 'Upcoming' || row.status === 'Completed' ? row.status : 'TBA';
   const mode: ExamAttemptMode = row.mode === 'CBT' ? 'CBT' : 'OMR';
 
-  return {
+  const base: ExamItem = {
     id: row.id,
+    slug: row.slug || (isCetGrad ? CET_GRADUATE_2026_EXAM.slug : undefined),
     code: row.code,
-    title: row.title,
-    titleHi: row.title_hi || row.title,
+    title: row.name_en || row.title,
+    titleHi: row.name_hi || row.title_hi || row.title,
     boardCategory: board,
     conductingBody: row.conducting_body || '',
-    officialWebsiteUrl: row.official_website_url || 'https://rpsc.rajasthan.gov.in',
+    officialWebsiteUrl:
+      row.official_portal || row.official_website_url || 'https://rpsc.rajasthan.gov.in',
+    ssoPortalUrl: row.sso_portal || (isCetGrad ? CET_GRADUATE_2026_EXAM.ssoPortalUrl : undefined),
     category: row.category || board,
     mode,
+    advtNo: row.advt_no || (isCetGrad ? CET_GRADUATE_2026_EXAM.advtNo : undefined),
+    advtDate: row.advt_date || (isCetGrad ? CET_GRADUATE_2026_EXAM.advtDate : undefined),
+    latestNoticeDate:
+      row.latest_notice_date || (isCetGrad ? CET_GRADUATE_2026_EXAM.latestNoticeDate : undefined),
+    qualification:
+      row.qualification || (isCetGrad ? CET_GRADUATE_2026_EXAM.qualification : undefined),
+    scoreValidity:
+      row.score_validity || (isCetGrad ? CET_GRADUATE_2026_EXAM.scoreValidity : undefined),
+    isPriority: Boolean(row.is_priority) || isCetGrad,
+    countdownTargetDate:
+      row.countdown_target ||
+      (isCetGrad ? CET_GRADUATE_2026_EXAM.countdownTargetDate : undefined),
     datesSummary: row.dates_summary || 'TBA',
     formReleaseDate: row.form_release_date || 'TBA',
     applicationDeadline: row.application_deadline || 'TBA',
@@ -192,12 +223,29 @@ function mapExamRow(row: ExamRow): ExamItem {
     syllabusSummary: row.syllabus_summary || '',
     syllabusPdfUrl: row.syllabus_pdf_url || '',
     status,
-    statusDetail: row.status_detail || status,
-    lastVerifiedDate: row.last_verified_date || 'Verified',
+    statusDetail: row.status_badge || row.status_detail || status,
+    lastVerifiedDate: row.last_verified_date || (isCetGrad ? '18 Dec 2026' : 'Verified'),
     durationMinutes: typeof row.duration_minutes === 'number' ? row.duration_minutes : 150,
     pyqYears: row.pyq_years || '',
     syllabus: Array.isArray(row.syllabus) ? row.syllabus : [],
   };
+
+  if (isCetGrad) {
+    return {
+      ...CET_GRADUATE_2026_EXAM,
+      ...base,
+      syllabus: base.syllabus.length >= 9 ? base.syllabus : CET_GRADUATE_2026_EXAM.syllabus,
+      patternDetails: CET_GRADUATE_2026_EXAM.patternDetails,
+      scheduleShifts: CET_GRADUATE_2026_EXAM.scheduleShifts,
+      admitCardNote: CET_GRADUATE_2026_EXAM.admitCardNote,
+      answerKeyNote: CET_GRADUATE_2026_EXAM.answerKeyNote,
+      resultNote: CET_GRADUATE_2026_EXAM.resultNote,
+      linkedRecruitments: CET_GRADUATE_2026_EXAM.linkedRecruitments,
+      sprintRoadmap: CET_GRADUATE_2026_EXAM.sprintRoadmap,
+    };
+  }
+
+  return base;
 }
 
 function toExamRow(exam: ExamItem): ExamRow {
@@ -515,7 +563,105 @@ export async function fetchExamsFromSupabase(): Promise<ExamItem[] | null> {
     console.warn('[Supabase] Error loading exams:', error.message);
     return null;
   }
-  return (data as ExamRow[]).map(mapExamRow);
+
+  let mapped = (data as ExamRow[]).map(mapExamRow);
+
+  // If DB had older placeholder row or missed cet-graduate-2026, keep priority CET visible at top
+  if (!mapped.some((ex) => ex.id === 'cet-graduate-2026' || ex.code === 'CET-Grad')) {
+    mapped = [CET_GRADUATE_2026_EXAM, ...mapped];
+  }
+
+  // Optional hydration from normalized CET 2026 sub-tables (safe if seed SQL hasn't been run yet)
+  try {
+    const [modulesRes, patternRes, scheduleRes, recruitRes] = await Promise.all([
+      supabase.from('syllabus_modules').select('*').order('sort_order', { ascending: true }),
+      supabase.from('exam_pattern').select('*'),
+      supabase.from('exam_schedule').select('*').order('sort_order', { ascending: true }),
+      supabase.from('linked_recruitments').select('*').order('sort_order', { ascending: true }),
+    ]);
+
+    mapped = mapped.map((exam) => {
+      let next = { ...exam };
+
+      if (!modulesRes.error && Array.isArray(modulesRes.data)) {
+        const examMods = modulesRes.data.filter(
+          (m: Record<string, unknown>) => m.exam_id === exam.id
+        );
+        if (examMods.length > 0) {
+          next.syllabus = examMods.map((m: Record<string, unknown>) => ({
+            moduleCode: String(m.module_code || ''),
+            unitTitle: String(m.title_en || ''),
+            unitTitleHi: String(m.title_hi || m.title_en || ''),
+            expectedQuestions: String(m.expected_questions || ''),
+            weightage: String(m.expected_questions || ''),
+            priority: String(m.priority || 'Medium'),
+            topics: Array.isArray(m.sub_topics) ? (m.sub_topics as string[]) : [],
+          }));
+        }
+      }
+
+      if (!patternRes.error && Array.isArray(patternRes.data)) {
+        const pat = patternRes.data.find(
+          (p: Record<string, unknown>) => p.exam_id === exam.id
+        ) as Record<string, unknown> | undefined;
+        if (pat) {
+          next.patternDetails = {
+            modeLabel: String(pat.exam_mode || 'Offline OMR-Based MCQ'),
+            questionsCount: Number(pat.total_questions || 150),
+            totalMarks: Number(pat.total_marks || 300),
+            marksPerQuestion: Number(pat.marks_per_question || 2),
+            durationMinutes: Number(pat.duration_minutes || 180),
+            negativeMarkingLabel: String(pat.negative_marking_label || '1/3 Negative Marking'),
+            negativeMarkingRatio: String(pat.negative_marking_ratio || '0.333'),
+            fifthOptionEnabled: Boolean(pat.fifth_option_enabled),
+            fifthOptionExtraMinutes: Number(pat.fifth_option_extra_minutes || 10),
+            blankDisqualificationPercent: Number(pat.blank_disqualification_percent || 10),
+            notes: pat.notes ? String(pat.notes) : next.patternDetails?.notes,
+          };
+        }
+      }
+
+      if (!scheduleRes.error && Array.isArray(scheduleRes.data)) {
+        const rows = scheduleRes.data.filter(
+          (s: Record<string, unknown>) => s.exam_id === exam.id
+        );
+        const shiftRows = rows.filter((s: Record<string, unknown>) => s.event_type === 'shift');
+        if (shiftRows.length > 0) {
+          next.scheduleShifts = shiftRows.map((s: Record<string, unknown>) => ({
+            id: String(s.id || ''),
+            date: String(s.exam_date || ''),
+            dateLabel: String(s.date_label || ''),
+            shiftLabel: String(s.shift_label || ''),
+            timeSlot: String(s.time_slot || 'TBA'),
+            status: (String(s.status || 'Scheduled') as 'Scheduled' | 'Upcoming' | 'TBA' | 'Completed'),
+            notes: s.notes ? String(s.notes) : undefined,
+          }));
+        }
+      }
+
+      if (!recruitRes.error && Array.isArray(recruitRes.data)) {
+        const recRows = recruitRes.data.filter(
+          (r: Record<string, unknown>) => r.exam_id === exam.id
+        );
+        if (recRows.length > 0) {
+          next.linkedRecruitments = recRows.map((r: Record<string, unknown>) => ({
+            id: String(r.id || ''),
+            title: String(r.post_title || ''),
+            titleHi: String(r.post_title_hi || r.post_title || ''),
+            department: String(r.department || ''),
+            qualification: String(r.qualification || 'Graduation'),
+            notes: r.notes ? String(r.notes) : undefined,
+          }));
+        }
+      }
+
+      return next;
+    });
+  } catch {
+    // Sub-tables optional until supabase/seed_cet_graduate_2026.sql is executed
+  }
+
+  return mapped.sort((a, b) => Number(Boolean(b.isPriority)) - Number(Boolean(a.isPriority)));
 }
 
 export async function upsertExamInSupabase(exam: ExamItem): Promise<{ ok: boolean; error?: string }> {

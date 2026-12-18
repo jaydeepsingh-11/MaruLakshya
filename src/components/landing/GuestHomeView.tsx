@@ -41,6 +41,7 @@ import {
   SafeImage,
   sanitizeBrandUrl,
 } from '../ui/JharokhaMotif';
+import { FeaturedCetCard } from '../exams/FeaturedCetCard';
 
 interface GuestHomeViewProps {
   exams: ExamItem[];
@@ -83,6 +84,12 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
   const [examSearch, setExamSearch] = useState('');
   const [activeLegalModal, setActiveLegalModal] = useState<'privacy' | 'terms' | 'refund' | null>(null);
 
+  const priorityExam = useMemo(
+    () =>
+      exams.find((ex) => ex.isPriority || ex.id === 'cet-graduate-2026') || null,
+    [exams]
+  );
+
   const filteredExams = useMemo(() => {
     return exams.filter((exam) => {
       if (examBoardFilter !== 'All' && exam.boardCategory !== examBoardFilter) {
@@ -98,9 +105,18 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
           exam.syllabusSummary.toLowerCase().includes(q)
         );
       }
+      // Show priority exam in the featured hero card above when browsing unfiltered by search
+      if (
+        priorityExam &&
+        !examSearch.trim() &&
+        exam.id === priorityExam.id &&
+        (examBoardFilter === 'All' || priorityExam.boardCategory === examBoardFilter)
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [exams, examBoardFilter, examSearch]);
+  }, [exams, examBoardFilter, examSearch, priorityExam]);
 
   const publishedNews = currentAffairs.filter((a) => a.status === 'published').slice(0, 3);
   const teaserTests = mockTests.filter((t) => t.type === teaserTab && t.status === 'Published').slice(0, 3);
@@ -425,6 +441,19 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
             </div>
           </div>
         </div>
+
+        {/* #1 Priority Featured Exam Card */}
+        {priorityExam &&
+          !examSearch.trim() &&
+          (examBoardFilter === 'All' || priorityExam.boardCategory === examBoardFilter) && (
+            <div className="mb-8">
+              <FeaturedCetCard
+                exam={priorityExam}
+                onReadMore={onViewSyllabus}
+                onStartFreeTest={handleStartExamTest}
+              />
+            </div>
+          )}
 
         {filteredExams.length === 0 ? (
           <div className="bg-white border border-[#FED7AA] rounded-2xl p-10 text-center space-y-2">

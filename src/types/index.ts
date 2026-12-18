@@ -45,22 +45,75 @@ export interface TestAttemptRecord {
 }
 
 export interface SyllabusUnit {
+  moduleCode?: string;
   unitTitle: string;
   unitTitleHi: string;
   topics: string[];
   weightage: string;
+  expectedQuestions?: string;
+  priority?: 'High' | 'Medium-High' | 'Medium' | 'Scoring' | string;
+}
+
+export interface ExamShiftItem {
+  id: string;
+  date: string;
+  dateLabel: string;
+  shiftLabel: string;
+  timeSlot: string;
+  status: 'Scheduled' | 'Upcoming' | 'TBA' | 'Completed';
+  notes?: string;
+}
+
+export interface LinkedRecruitmentItem {
+  id: string;
+  title: string;
+  titleHi: string;
+  department: string;
+  qualification: string;
+  notes?: string;
+}
+
+export interface ExamSprintWeek {
+  weekLabel: string;
+  dateRange: string;
+  focusTitle: string;
+  tasks: string[];
+  milestone: string;
+}
+
+export interface ExamPatternDetails {
+  modeLabel: string;
+  questionsCount: number;
+  totalMarks: number;
+  marksPerQuestion: number;
+  durationMinutes: number;
+  negativeMarkingLabel: string;
+  negativeMarkingRatio: string;
+  fifthOptionEnabled: boolean;
+  fifthOptionExtraMinutes: number;
+  blankDisqualificationPercent: number;
+  notes?: string;
 }
 
 export interface ExamItem {
   id: string;
+  slug?: string;
   code: ExamCode;
   title: string;
   titleHi: string;
   boardCategory: ExamBoardCategory;
   conductingBody: string;
   officialWebsiteUrl: string;
+  ssoPortalUrl?: string;
   category: string;
   mode: ExamAttemptMode;
+  advtNo?: string;
+  advtDate?: string;
+  latestNoticeDate?: string;
+  qualification?: string;
+  scoreValidity?: string;
+  isPriority?: boolean;
+  countdownTargetDate?: string;
   datesSummary: string;
   formReleaseDate: string;
   applicationDeadline: string;
@@ -76,6 +129,13 @@ export interface ExamItem {
   durationMinutes: number;
   pyqYears: string;
   syllabus: SyllabusUnit[];
+  patternDetails?: ExamPatternDetails;
+  scheduleShifts?: ExamShiftItem[];
+  admitCardNote?: string;
+  answerKeyNote?: string;
+  resultNote?: string;
+  linkedRecruitments?: LinkedRecruitmentItem[];
+  sprintRoadmap?: ExamSprintWeek[];
 }
 
 export interface CurrentAffairsMcq {
@@ -127,10 +187,11 @@ export interface QuestionItem {
 
 export interface MockTestItem {
   id: string;
+  examId?: string;
   title: string;
   titleHi: string;
   examCode: ExamCode;
-  type: 'mock' | 'pyq';
+  type: 'mock' | 'pyq' | 'sectional' | 'remedial';
   year?: number;
   questionsCount: number;
   durationMinutes: number;
@@ -140,6 +201,7 @@ export interface MockTestItem {
   difficulty: 'Easy' | 'Moderate' | 'Hard';
   status: 'Published' | 'Draft';
   questionIds: string[];
+  description?: string;
   isSample?: boolean;
 }
 

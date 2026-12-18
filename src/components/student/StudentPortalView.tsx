@@ -55,6 +55,7 @@ import {
 import { askGroqDoubt } from '../../lib/groq';
 import { BrandLogoMark, SafeImage } from '../ui/JharokhaMotif';
 import { StudentWalletTab } from './StudentWalletTab';
+import { FeaturedCetCard } from '../exams/FeaturedCetCard';
 
 export type StudentTabId =
   | 'overview'
@@ -163,7 +164,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
 
   const [examBoardFilter, setExamBoardFilter] = useState<'All' | ExamBoardCategory>('All');
   const [examSearch, setExamSearch] = useState('');
-  const [testTypeFilter, setTestTypeFilter] = useState<'all' | 'mock' | 'pyq'>('all');
+  const [testTypeFilter, setTestTypeFilter] = useState<'all' | 'mock' | 'pyq' | 'sectional' | 'remedial'>('all');
   const [testLang, setTestLang] = useState<LanguageMode>('en');
   const [newsSearch, setNewsSearch] = useState('');
   const [newsCategory, setNewsCategory] = useState('All');
@@ -205,6 +206,11 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
           : 3
       : null;
 
+  const priorityExam = useMemo(
+    () => exams.find((ex) => ex.isPriority || ex.id === 'cet-graduate-2026') || null,
+    [exams]
+  );
+
   const filteredCatalogExams = useMemo(() => {
     return exams.filter((exam) => {
       if (examBoardFilter !== 'All' && exam.boardCategory !== examBoardFilter) {
@@ -219,14 +225,23 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
           exam.category.toLowerCase().includes(q)
         );
       }
+      if (
+        priorityExam &&
+        exam.id === priorityExam.id &&
+        (examBoardFilter === 'All' || priorityExam.boardCategory === examBoardFilter)
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [exams, examBoardFilter, examSearch]);
+  }, [exams, examBoardFilter, examSearch, priorityExam]);
 
-  // Always ensure the active exam has playable mock & PYQ sets
+  // Strict single-exam isolation: active exam only sees its own mocks, PYQs, sectionals & drills
   const activeExamTests = useMemo(() => {
     const publishedForExam = mockTests.filter(
-      (t) => t.status === 'Published' && t.examCode === activeExam.code
+      (t) =>
+        t.status === 'Published' &&
+        (t.examCode === activeExam.code || (t.examId && t.examId === activeExam.id))
     );
     const list: MockTestItem[] = [...publishedForExam];
 
@@ -760,6 +775,16 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
 
           {activeTab === 'overview' && (
             <>
+              {/* Featured #1 Priority Exam Card when focused on CET Graduate 2026 */}
+              {(activeExam.isPriority || activeExam.id === 'cet-graduate-2026') && (
+                <FeaturedCetCard
+                  exam={activeExam}
+                  onReadMore={onViewSyllabus}
+                  onStartFreeTest={() => launchPrimaryMock()}
+                  isActiveExam
+                />
+              )}
+
               {/* Redesigned Compact & Balanced 2x2 / 4-col Stats Grid */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <div className="bg-white border border-[#FED7AA] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2">
@@ -1064,6 +1089,24 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 </div>
               </div>
 
+              {priorityExam &&
+                !examSearch.trim() &&
+                (examBoardFilter === 'All' || priorityExam.boardCategory === examBoardFilter) && (
+                  <FeaturedCetCard
+                    exam={priorityExam}
+                    onReadMore={onViewSyllabus}
+                    onStartFreeTest={() => {
+                      onChangeActiveExam(priorityExam.id);
+                      setActiveTab('tests');
+                    }}
+                    onSetActive={(id) => {
+                      onChangeActiveExam(id);
+                      setActiveTab('overview');
+                    }}
+                    isActiveExam={activeExam.id === priorityExam.id}
+                  />
+                )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 {filteredCatalogExams.map((exam) => {
                   const isCurrentActive = exam.id === activeExam.id;
@@ -1149,10 +1192,12 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-1 p-1 bg-[#FFFBEB] border border-[#FED7AA] rounded-xl">
+                  <div className="flex items-center gap-1 p-1 bg-[#FFFBEB] border border-[#FED7AA] rounded-xl overflow-x-auto max-w-full">
                     {([
                       { id: 'all', label: 'All Sets' },
-                      { id: 'mock', label: 'Mock Tests' },
+                      { id: 'mock', label: 'Full Mocks' },
+                      { id: 'sectional', label: 'Sectional' },
+                      { id: 'remedial', label: 'Remedial' },
                       { id: 'pyq', label: 'PYQs' },
                     ] as const).map((tab) => (
                       <button
@@ -1203,18 +1248,37 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2.5">
-                      <div className="flex items-center justify-between text-xs text-[#7C2D12]/80">
+                      <div className="flex items-center justify-between text-xs text-[#7C2D12]/80 gap-2">
                         <span className="font-semibold text-[#C2410C]">
-                          {activeExam.code} · {test.type === 'pyq' ? 'PYQ Set' : 'Mock Test'}
+                          {activeExam.code} ·{' '}
+                          {test.type === 'pyq'
+                            ? 'PYQ Set'
+                            : test.type === 'sectional'
+                              ? 'Sectional Test'
+                              : test.type === 'remedial'
+                                ? 'Remedial Drill'
+                                : 'Full Mock'}
                         </span>
-                        <span className="font-semibold text-[#7C2D12]">
-                          {activeExam.mode === 'OMR' ? 'OMR • 5 Options' : 'CBT • Online'}
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                            test.isFree
+                              ? 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'
+                              : 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]'
+                          }`}
+                        >
+                          {test.isFree ? 'FREE' : 'PRO'} · {activeExam.mode}
                         </span>
                       </div>
 
                       <h3 className="text-base font-bold text-[#29150B]">
                         {testLang === 'hi' ? test.titleHi : test.title}
                       </h3>
+
+                      {test.description && (
+                        <p className="text-[11px] text-[#5C3A28] leading-relaxed">
+                          {test.description}
+                        </p>
+                      )}
 
                       <div className="flex items-center gap-4 text-xs text-[#5C3A28] tabular-nums pt-1">
                         <span className="flex items-center gap-1">

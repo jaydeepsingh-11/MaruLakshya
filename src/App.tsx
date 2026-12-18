@@ -132,7 +132,7 @@ export default function App() {
   // Modals
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
-  const [authDefaultExam, setAuthDefaultExam] = useState<ExamCode>('RAS');
+  const [authDefaultExam, setAuthDefaultExam] = useState<ExamCode>('CET-Grad');
   const [activeArticle, setActiveArticle] = useState<CurrentAffairsArticle | null>(null);
   const [activeSyllabusExam, setActiveSyllabusExam] = useState<ExamItem | null>(null);
   const [activeTest, setActiveTest] = useState<MockTestItem | null>(null);
@@ -979,6 +979,8 @@ export default function App() {
         onStartFreeTest={(code) => {
           const targetExam = exams.find((ex) => ex.code === code) || activeExam;
           const match =
+            mockTests.find((t) => t.examCode === code && t.isFree && t.type === 'mock') ||
+            mockTests.find((t) => t.examCode === code && t.isFree) ||
             mockTests.find((t) => t.examCode === code) ||
             buildStarterMockForExam(targetExam);
           handleLaunchTest(match, 'en', targetExam);
