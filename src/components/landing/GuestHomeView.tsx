@@ -169,19 +169,19 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
   return (
     <div className="min-h-screen bg-[#FFFBEB] text-[#29150B]">
       {/* Sticky Navbar */}
-      <header className="sticky top-0 z-40 bg-[#FFFBEB]/95 backdrop-blur-sm border-b border-[#FED7AA]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+      <header className="sticky top-0 z-40 w-full max-w-full overflow-x-hidden bg-[#FFFBEB]/95 backdrop-blur-sm border-b border-[#FED7AA]">
+        <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
           <a
             href="#home"
             title={siteSettings.tagline}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0"
+            className="flex items-center gap-2 whitespace-nowrap min-w-0 shrink-0"
           >
             <BrandLogoMark
               logoUrl={siteSettings.logoUrl}
               siteName={siteSettings.siteName}
-              className="w-8 h-8"
+              className="w-8 h-8 shrink-0"
             />
-            <span className="text-xl font-bold tracking-tight text-[#7C2D12] font-display">
+            <span className="text-base sm:text-xl font-bold tracking-tight text-[#7C2D12] font-display whitespace-nowrap">
               {siteSettings.siteName}
             </span>
           </a>
@@ -207,7 +207,7 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
             </a>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <LanguageToggle />
             <button
               type="button"
@@ -219,14 +219,14 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenAuth('register')}
-              className="px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="hidden sm:inline-flex px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {t('navRegister')}
             </button>
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="lg:hidden p-2 rounded-lg border border-[#FED7AA] text-[#7C2D12] bg-white cursor-pointer"
+              className="lg:hidden shrink-0 min-w-[40px] min-h-[40px] p-2 rounded-lg border border-[#FED7AA] text-[#7C2D12] bg-white flex items-center justify-center cursor-pointer"
               aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -235,22 +235,47 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
         </div>
 
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-[#FED7AA] bg-white px-4 py-4 space-y-3">
+          <div className="lg:hidden w-full border-t border-[#FED7AA] bg-white px-3 sm:px-6 py-4 space-y-3">
             <div className="grid grid-cols-2 gap-2 text-sm font-medium text-[#7C2D12]">
-              <a href="#home" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navHome')}</a>
-              <a href="#exams" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navExams')}</a>
-              <a href="#mock-tests" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navMockTests')}</a>
-              <a href="#current-affairs" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navCurrentAffairs')}</a>
-              <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navPricing')}</a>
+              <a href="#home" onClick={() => setMobileMenuOpen(false)} className="min-h-[44px] flex items-center py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navHome')}</a>
+              <a href="#exams" onClick={() => setMobileMenuOpen(false)} className="min-h-[44px] flex items-center py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navExams')}</a>
+              <a href="#mock-tests" onClick={() => setMobileMenuOpen(false)} className="min-h-[44px] flex items-center py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navMockTests')}</a>
+              <a href="#current-affairs" onClick={() => setMobileMenuOpen(false)} className="min-h-[44px] flex items-center py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navCurrentAffairs')}</a>
+              <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="min-h-[44px] flex items-center py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navPricing')}</a>
+              {onOpenCetHub && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenCetHub();
+                  }}
+                  className="min-h-[44px] flex items-center text-left py-2 px-3 rounded-lg bg-[#FDFBF7] border border-[#E5D9C5] text-[#6D1A2B] font-semibold cursor-pointer"
+                >
+                  {isHi ? 'CET 2026 नोट्स' : 'CET 2026 Notes'}
+                </button>
+              )}
+            </div>
+
+            <div className="sm:hidden pt-3 border-t border-[#FED7AA] grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   onOpenAuth('login');
                 }}
-                className="text-left py-2 px-3 rounded-lg hover:bg-[#FFFBEB]"
+                className="min-h-[44px] px-3 py-2 text-sm font-semibold text-[#7C2D12] bg-[#FFFBEB] border border-[#FED7AA] rounded-lg flex items-center justify-center cursor-pointer"
               >
                 {t('navLogin')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenAuth('register');
+                }}
+                className="min-h-[44px] px-3 py-2 text-sm font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-lg flex items-center justify-center cursor-pointer"
+              >
+                {t('navRegister')}
               </button>
             </div>
           </div>
