@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ExamItem } from '../../types';
+import { localizeStatus, useLanguage } from '../../contexts/LanguageContext';
 
 interface FeaturedCetCardProps {
   exam: ExamItem;
@@ -52,6 +53,7 @@ export const FeaturedCetCard: React.FC<FeaturedCetCardProps> = ({
   onSetActive,
   isActiveExam = false,
 }) => {
+  const { t, isHi } = useLanguage();
   const targetIso = exam.countdownTargetDate || DEFAULT_TARGET;
   const [countdown, setCountdown] = useState<CountdownState>(() => computeCountdown(targetIso));
 
@@ -86,25 +88,27 @@ export const FeaturedCetCard: React.FC<FeaturedCetCardProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D97706] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#29150B]">
               <Sparkles className="w-3 h-3" />
-              <span>#1 Priority Exam</span>
+              <span>{t('priorityBadge')}</span>
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-1 text-[11px] font-bold text-[#7C2D12]">
               <Calendar className="w-3 h-3 text-[#C2410C]" />
-              <span>{exam.statusDetail || 'Exam Scheduled'}</span>
+              <span>{localizeStatus(exam.statusDetail || 'Exam Scheduled', isHi)}</span>
             </span>
             <span className="inline-flex items-center rounded-full border border-[#FDE68A]/50 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#FFFBEB]">
               {exam.conductingBody || 'RSSB'}
             </span>
             {exam.advtNo && (
               <span className="inline-flex items-center rounded-full border border-[#FDE68A]/35 bg-black/15 px-2.5 py-1 text-[11px] font-medium text-[#FEF3C7] font-mono-num">
-                Advt {exam.advtNo}
+                {isHi ? 'विज्ञापन' : 'Advt'} {exam.advtNo}
               </span>
             )}
           </div>
 
           <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#FEF3C7]">
             <ShieldCheck className="w-3.5 h-3.5 text-[#FBBF24]" />
-            <span>Last Verified: {exam.lastVerifiedDate || '18 Dec 2026'}</span>
+            <span>
+              {t('lastVerified')}: {exam.lastVerifiedDate || '18 Dec 2026'}
+            </span>
           </span>
         </div>
 
@@ -112,23 +116,33 @@ export const FeaturedCetCard: React.FC<FeaturedCetCardProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
           <div className="lg:col-span-7 space-y-2.5">
             <h3 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight text-white leading-snug">
-              {exam.title}
+              {isHi ? exam.titleHi : exam.title}
             </h3>
             <p className="text-xs sm:text-sm font-medium text-[#FEF3C7]/95">
-              {exam.titleHi}
+              {isHi ? exam.title : exam.titleHi}
             </p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-[#FFFBEB]/90">
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-[#FBBF24]" />
-                <span>16, 17 &amp; 18 Jan 2027 ({shiftsCount} Shifts)</span>
+                <span>
+                  {isHi
+                    ? `16, 17 एवं 18 जनवरी 2027 (${shiftsCount} शिफ्ट)`
+                    : `16, 17 & 18 Jan 2027 (${shiftsCount} Shifts)`}
+                </span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-[#FBBF24]" />
-                <span>{modulesCount} Modules · {linkedCount} Linked Posts</span>
+                <span>
+                  {isHi
+                    ? `${modulesCount} मॉड्यूल · ${linkedCount} संबंधित भर्तियां`
+                    : `${modulesCount} Modules · ${linkedCount} Linked Posts`}
+                </span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#FBBF24]" />
-                <span>Validity: {exam.scoreValidity || '1 Year'}</span>
+                <span>
+                  {isHi ? 'वैधता' : 'Validity'}: {isHi ? '1 वर्ष' : exam.scoreValidity || '1 Year'}
+                </span>
               </span>
             </div>
           </div>
@@ -139,19 +153,19 @@ export const FeaturedCetCard: React.FC<FeaturedCetCardProps> = ({
               <div className="flex items-center justify-between text-[11px] font-semibold text-[#FDE68A]">
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-[#FBBF24]" />
-                  <span>{countdown.expired ? 'Exam Window Started' : 'Live Countdown to 16 Jan 2027'}</span>
+                  <span>{countdown.expired ? t('examWindowStarted') : t('liveCountdownTitle')}</span>
                 </span>
                 <span className="font-mono-num uppercase tracking-wider text-[10px] text-[#FEF3C7]/80">
-                  Shift 1 • 9 AM
+                  {isHi ? 'शिफ्ट 1 • सुबह 9' : 'Shift 1 • 9 AM'}
                 </span>
               </div>
 
               <div className="grid grid-cols-4 gap-2 text-center">
                 {[
-                  { label: 'Days', value: pad(countdown.days) },
-                  { label: 'Hours', value: pad(countdown.hours) },
-                  { label: 'Mins', value: pad(countdown.minutes) },
-                  { label: 'Secs', value: pad(countdown.seconds) },
+                  { label: t('days'), value: pad(countdown.days) },
+                  { label: t('hours'), value: pad(countdown.hours) },
+                  { label: t('mins'), value: pad(countdown.minutes) },
+                  { label: t('secs'), value: pad(countdown.seconds) },
                 ].map((unit) => (
                   <div
                     key={unit.label}
@@ -173,10 +187,10 @@ export const FeaturedCetCard: React.FC<FeaturedCetCardProps> = ({
         {/* Key Pattern & OMR 5th Option Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {[
-            { label: 'Questions', value: '150 MCQs' },
-            { label: 'Total Marks', value: '300 (2/Q)' },
-            { label: 'Duration', value: '180 + 10 min' },
-            { label: 'Negative', value: '1/3 (0.333)' },
+            { label: t('questionsLabel'), value: '150 MCQs' },
+            { label: t('totalMarksLabel'), value: '300 (2/Q)' },
+            { label: t('durationLabel'), value: isHi ? '180 + 10 मि.' : '180 + 10 min' },
+            { label: t('negativeLabel'), value: '1/3 (0.333)' },
           ].map((stat) => (
             <div
               key={stat.label}
@@ -194,8 +208,8 @@ export const FeaturedCetCard: React.FC<FeaturedCetCardProps> = ({
           <div className="flex items-start sm:items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-[#FBBF24] shrink-0 mt-0.5 sm:mt-0" />
             <span>
-              <strong className="text-white">5th Option (E) Mandatory:</strong> +10 extra minutes for
-              OMR verification. Leaving &gt;10% blanks leads to disqualification.
+              <strong className="text-white">{t('fifthOptionAlertTitle')}</strong>{' '}
+              {t('fifthOptionAlertBody')}
             </span>
           </div>
         </div>
@@ -208,7 +222,7 @@ export const FeaturedCetCard: React.FC<FeaturedCetCardProps> = ({
             className="min-h-[42px] px-4 py-2 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#7C2D12] text-xs sm:text-sm font-bold transition-colors inline-flex items-center gap-2 cursor-pointer"
           >
             <BookOpen className="w-4 h-4 text-[#C2410C]" />
-            <span>Read More: Shifts, Syllabus &amp; 28-Day Roadmap</span>
+            <span>{t('readMoreCetBtn')}</span>
           </button>
 
           <button
@@ -217,7 +231,7 @@ export const FeaturedCetCard: React.FC<FeaturedCetCardProps> = ({
             className="min-h-[42px] px-4 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs sm:text-sm font-bold transition-colors inline-flex items-center gap-2 cursor-pointer"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
-            <span>Start Free OMR Mock</span>
+            <span>{t('startFreeOmrBtn')}</span>
           </button>
 
           {onSetActive && (
@@ -230,7 +244,7 @@ export const FeaturedCetCard: React.FC<FeaturedCetCardProps> = ({
                   : 'border-white/35 bg-transparent hover:bg-white/10 text-[#FFFBEB]'
               }`}
             >
-              {isActiveExam ? '✓ Active Exam Workspace' : 'Focus This Exam'}
+              {isActiveExam ? `✓ ${t('activeWorkspaceBtn')}` : t('focusExamBtn')}
             </button>
           )}
 
@@ -240,7 +254,7 @@ export const FeaturedCetCard: React.FC<FeaturedCetCardProps> = ({
             rel="noopener noreferrer"
             className="min-h-[42px] px-3.5 py-2 rounded-xl border border-white/30 bg-black/15 hover:bg-black/25 text-[#FEF3C7] text-xs font-semibold inline-flex items-center gap-1.5 ml-auto"
           >
-            <span>RSSB Portal</span>
+            <span>{t('rssbPortal')}</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>

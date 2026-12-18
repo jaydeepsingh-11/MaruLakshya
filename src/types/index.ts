@@ -15,6 +15,12 @@ export interface UserProfile {
   name: string;
   email: string;
   city: string;
+  phone?: string;
+  gender?: 'Male' | 'Female' | 'Other';
+  location?: string;
+  age?: number;
+  targetExams?: string[];
+  targetYear?: number;
   activeExamId: string;
   targetExam: ExamCode;
   role: 'student' | 'admin';
@@ -113,6 +119,8 @@ export interface ExamItem {
   qualification?: string;
   scoreValidity?: string;
   isPriority?: boolean;
+  isLive?: boolean;
+  isActive?: boolean;
   countdownTargetDate?: string;
   datesSummary: string;
   formReleaseDate: string;

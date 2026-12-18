@@ -13,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ExamAttemptMode, LanguageMode, MockTestItem, QuestionItem } from '../../types';
+import { localizeStatus, useLanguage } from '../../contexts/LanguageContext';
 
 interface CbtTestModalProps {
   test: MockTestItem | null;
@@ -45,7 +46,8 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
   onCompleteTest,
   onPromptRegister,
 }) => {
-  const [lang, setLang] = useState<LanguageMode>(initialLanguage);
+  const { lang: globalLang } = useLanguage();
+  const [lang, setLang] = useState<LanguageMode>(globalLang || initialLanguage);
   const [currentIdx, setCurrentIdx] = useState(0);
   // 0..3 = A..D, 4 = Option E (OMR 5th option)
   const [answers, setAnswers] = useState<Record<number, number>>({});
@@ -53,6 +55,8 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
   const [secondsLeft, setSecondsLeft] = useState(900);
   const [submitted, setSubmitted] = useState(false);
   const [showOptionEWarning, setShowOptionEWarning] = useState(false);
+
+  const isHi = lang === 'hi';
 
   const testQuestions = test
     ? test.questionIds
@@ -62,7 +66,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
 
   useEffect(() => {
     if (test) {
-      setLang(initialLanguage);
+      setLang(globalLang || initialLanguage);
       setCurrentIdx(0);
       setAnswers({});
       setMarked({});
@@ -72,7 +76,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
       setSubmitted(false);
       setShowOptionEWarning(false);
     }
-  }, [test, initialLanguage, examMode]);
+  }, [test, initialLanguage, globalLang, examMode]);
 
   useEffect(() => {
     if (!test || submitted) return;
@@ -236,10 +240,21 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#FDE68A]">
               <span>
-                {test.examCode} · {test.type === 'pyq' ? `PYQ ${test.year || ''}` : 'Practice Mock'}
+                {test.examCode} ·{' '}
+                {test.type === 'pyq'
+                  ? `PYQ ${test.year || ''}`
+                  : isHi
+                    ? 'अभ्यास मॉक'
+                    : 'Practice Mock'}
               </span>
               <span className="px-2 py-0.5 rounded bg-[#5B1F0B] border border-[#D97706]/50 font-semibold text-white">
-                {isOmr ? 'Digital OMR Mode • 5 Options (A–E)' : 'Online CBT Mode'}
+                {isOmr
+                  ? isHi
+                    ? 'डिजिटल OMR मोड • 5 विकल्प (A–E)'
+                    : 'Digital OMR Mode • 5 Options (A–E)'
+                  : isHi
+                    ? 'ऑनलाइन CBT मोड'
+                    : 'Online CBT Mode'}
               </span>
             </div>
             <h2 id="cbt-test-title" className="text-sm sm:text-base font-bold truncate mt-0.5">
@@ -300,10 +315,13 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                 <div className="space-y-5">
                   <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#FDE68A]">
                     <span className="text-xs font-semibold text-[#7C2D12] tabular-nums">
-                      Paper Q{currentIdx + 1} of {testQuestions.length} · {currentQuestion.subject}
+                      {isHi
+                        ? `प्रश्न ${currentIdx + 1} / ${testQuestions.length}`
+                        : `Paper Q${currentIdx + 1} of ${testQuestions.length}`}{' '}
+                      · {currentQuestion.subject}
                     </span>
                     <span className="text-xs font-medium text-[#C2410C]">
-                      {currentQuestion.yearTag || currentQuestion.difficulty}
+                      {currentQuestion.yearTag || localizeStatus(currentQuestion.difficulty, isHi)}
                     </span>
                   </div>
 
@@ -376,7 +394,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                     className="px-3 py-2 text-xs font-semibold rounded-lg border border-[#FED7AA] bg-white text-[#7C2D12] hover:bg-[#FFFBEB] flex items-center gap-1.5 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Erase Bubble</span>
+                    <span>{isHi ? 'गोला हटाएं' : 'Erase Bubble'}</span>
                   </button>
 
                   <div className="flex items-center gap-2">
@@ -386,7 +404,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                       onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
                       className="px-4 py-2 text-xs font-semibold rounded-lg border border-[#FED7AA] bg-white text-[#7C2D12] disabled:opacity-40 cursor-pointer"
                     >
-                      Previous Q
+                      {isHi ? 'पिछला प्रश्न' : 'Previous Q'}
                     </button>
                     {currentIdx < testQuestions.length - 1 ? (
                       <button
@@ -394,7 +412,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                         onClick={() => setCurrentIdx((i) => Math.min(testQuestions.length - 1, i + 1))}
                         className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#C2410C] text-white hover:bg-[#9A3412] cursor-pointer"
                       >
-                        Next Q &rarr;
+                        {isHi ? 'अगला प्रश्न →' : 'Next Q →'}
                       </button>
                     ) : (
                       <button
@@ -402,7 +420,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                         onClick={handleRequestSubmit}
                         className="px-5 py-2 text-xs font-semibold rounded-lg bg-[#7C2D12] text-white hover:bg-[#5B1F0B] cursor-pointer"
                       >
-                        Submit OMR Sheet
+                        {isHi ? 'OMR शीट जमा करें' : 'Submit OMR Sheet'}
                       </button>
                     )}
                   </div>
@@ -415,14 +433,22 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                   <div className="border-b border-[#FED7AA] pb-3">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-bold text-[#7C2D12]">
-                        Interactive OMR Bubble Sheet
+                        {isHi ? 'इंटरएक्टिव OMR बबल शीट' : 'Interactive OMR Bubble Sheet'}
                       </h3>
                       <span className="text-[11px] font-semibold text-[#C2410C]">
-                        RPSC / RSSB 5-Option Pattern
+                        {isHi ? 'RPSC / RSSB 5-विकल्प पैटर्न' : 'RPSC / RSSB 5-Option Pattern'}
                       </span>
                     </div>
                     <p className="text-[11px] text-[#5C3A28] mt-1">
-                      Darken A–D to answer, or bubble <strong>E</strong> if skipping to avoid 1/3 negative marking.
+                      {isHi ? (
+                        <>
+                          उत्तर के लिए A–D भरें, या प्रश्न छोड़ने पर 1/3 नेगेटिव मार्किंग से बचने के लिए <strong>E</strong> चुनें।
+                        </>
+                      ) : (
+                        <>
+                          Darken A–D to answer, or bubble <strong>E</strong> if skipping to avoid 1/3 negative marking.
+                        </>
+                      )}
                     </p>
                   </div>
 
@@ -477,9 +503,9 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
 
                           <span className="text-[11px] font-semibold w-14 text-right">
                             {selected === undefined ? (
-                              <span className="text-[#B91C1C]">Blank</span>
+                              <span className="text-[#B91C1C]">{isHi ? 'खाली' : 'Blank'}</span>
                             ) : selected === OPTION_E_INDEX ? (
-                              <span className="text-[#B45309]">Opt E</span>
+                              <span className="text-[#B45309]">{isHi ? 'विकल्प E' : 'Opt E'}</span>
                             ) : (
                               <span className="text-[#15803D]">
                                 {String.fromCharCode(65 + selected)}
@@ -494,19 +520,23 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                   {/* Live OMR Summary */}
                   <div className="bg-white border border-[#FED7AA] rounded-xl p-3.5 space-y-2 text-xs text-[#3F2417]">
                     <div className="flex items-center justify-between">
-                      <span>Attempted (A–D)</span>
+                      <span>{isHi ? 'हल किए गए (A–D)' : 'Attempted (A–D)'}</span>
                       <span className="font-bold font-mono-num text-[#15803D]">
                         {stats.attemptedAD}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span>Safely Skipped (5th Option E)</span>
+                      <span>
+                        {isHi ? 'सुरक्षित रूप से छोड़े (विकल्प E)' : 'Safely Skipped (5th Option E)'}
+                      </span>
                       <span className="font-bold font-mono-num text-[#D97706]">
                         {stats.optionECount}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span>Blank Rows (1/3 Penalty Risk)</span>
+                      <span>
+                        {isHi ? 'खाली पंक्तियाँ (1/3 कटौती जोखिम)' : 'Blank Rows (1/3 Penalty Risk)'}
+                      </span>
                       <span
                         className={`font-bold font-mono-num ${
                           blankCountNow > 0 ? 'text-[#B91C1C]' : 'text-[#15803D]'
@@ -523,7 +553,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                   onClick={handleRequestSubmit}
                   className="w-full py-2.5 px-4 bg-[#7C2D12] hover:bg-[#5B1F0B] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
                 >
-                  Submit OMR Sheet &amp; Score
+                  {isHi ? 'OMR शीट जमा करें व स्कोर देखें' : 'Submit OMR Sheet & Score'}
                 </button>
               </div>
             </div>
@@ -535,10 +565,13 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                   <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#FDE68A]">
                     <span className="text-xs font-semibold text-[#7C2D12] tabular-nums flex items-center gap-1.5">
                       <Monitor className="w-3.5 h-3.5 text-[#C2410C]" />
-                      Question {currentIdx + 1} of {testQuestions.length} · {currentQuestion.subject}
+                      {isHi
+                        ? `प्रश्न ${currentIdx + 1} / ${testQuestions.length}`
+                        : `Question ${currentIdx + 1} of ${testQuestions.length}`}{' '}
+                      · {currentQuestion.subject}
                     </span>
                     <span className="text-xs font-medium text-[#C2410C]">
-                      {currentQuestion.yearTag || currentQuestion.difficulty}
+                      {currentQuestion.yearTag || localizeStatus(currentQuestion.difficulty, isHi)}
                     </span>
                   </div>
 
@@ -590,7 +623,15 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                       }`}
                     >
                       <Flag className="w-3.5 h-3.5" />
-                      <span>{marked[currentIdx] ? 'Marked' : 'Mark for Review'}</span>
+                      <span>
+                        {marked[currentIdx]
+                          ? isHi
+                            ? 'चिह्नित'
+                            : 'Marked'
+                          : isHi
+                            ? 'समीक्षा हेतु चिह्नित करें'
+                            : 'Mark for Review'}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -598,7 +639,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                       className="px-3 py-2 text-xs font-semibold rounded-lg border border-[#FED7AA] bg-white text-[#7C2D12] hover:bg-[#FFFBEB] flex items-center gap-1.5 cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Clear</span>
+                      <span>{isHi ? 'साफ़ करें' : 'Clear'}</span>
                     </button>
                   </div>
 
@@ -609,7 +650,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                       onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
                       className="px-4 py-2 text-xs font-semibold rounded-lg border border-[#FED7AA] bg-white text-[#7C2D12] disabled:opacity-40 cursor-pointer"
                     >
-                      Previous
+                      {isHi ? 'पिछला' : 'Previous'}
                     </button>
                     {currentIdx < testQuestions.length - 1 ? (
                       <button
@@ -617,7 +658,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                         onClick={() => setCurrentIdx((i) => Math.min(testQuestions.length - 1, i + 1))}
                         className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#C2410C] text-white hover:bg-[#9A3412] cursor-pointer"
                       >
-                        Save &amp; Next
+                        {isHi ? 'सहेजें व अगला' : 'Save & Next'}
                       </button>
                     ) : (
                       <button
@@ -625,7 +666,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                         onClick={handleRequestSubmit}
                         className="px-5 py-2 text-xs font-semibold rounded-lg bg-[#7C2D12] text-white hover:bg-[#5B1F0B] cursor-pointer"
                       >
-                        Submit CBT Test
+                        {isHi ? 'CBT टेस्ट जमा करें' : 'Submit CBT Test'}
                       </button>
                     )}
                   </div>
@@ -636,9 +677,12 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
               <div className="lg:col-span-4 p-5 bg-[#FFFBEB] flex flex-col justify-between gap-6">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-[#7C2D12]">CBT Question Palette</h3>
+                    <h3 className="text-sm font-bold text-[#7C2D12]">
+                      {isHi ? 'CBT प्रश्न पैलेट' : 'CBT Question Palette'}
+                    </h3>
                     <span className="text-xs text-[#7C2D12]/80 tabular-nums">
-                      {Object.keys(answers).length}/{testQuestions.length} Answered
+                      {Object.keys(answers).length}/{testQuestions.length}{' '}
+                      {isHi ? 'उत्तरित' : 'Answered'}
                     </span>
                   </div>
 
@@ -672,14 +716,14 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-2">
                         <span className="w-3 h-3 rounded bg-[#C2410C]" />
-                        <span>Answered</span>
+                        <span>{isHi ? 'उत्तरित' : 'Answered'}</span>
                       </span>
                       <span className="font-bold tabular-nums">{Object.keys(answers).length}</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-2">
                         <span className="w-3 h-3 rounded bg-[#FEF3C7] border border-[#D97706]" />
-                        <span>Marked for Review</span>
+                        <span>{isHi ? 'समीक्षा हेतु चिह्नित' : 'Marked for Review'}</span>
                       </span>
                       <span className="font-bold tabular-nums">
                         {Object.values(marked).filter(Boolean).length}
@@ -688,7 +732,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-2">
                         <span className="w-3 h-3 rounded bg-white border border-[#FED7AA]" />
-                        <span>Not Answered</span>
+                        <span>{isHi ? 'अनुत्तरित' : 'Not Answered'}</span>
                       </span>
                       <span className="font-bold tabular-nums">
                         {testQuestions.length - Object.keys(answers).length}
@@ -702,7 +746,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                   onClick={handleRequestSubmit}
                   className="w-full py-2.5 px-4 bg-[#7C2D12] hover:bg-[#5B1F0B] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
                 >
-                  Finish &amp; View Scorecard
+                  {isHi ? 'पूर्ण करें व स्कोरकार्ड देखें' : 'Finish & View Scorecard'}
                 </button>
               </div>
             </div>
@@ -714,20 +758,35 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#C2410C]">
                   <Award className="w-4 h-4" />
-                  <span>{isOmr ? 'OMR Evaluation Complete' : 'Online CBT Evaluation Complete'}</span>
+                  <span>
+                    {isOmr
+                      ? isHi
+                        ? 'OMR मूल्यांकन पूर्ण'
+                        : 'OMR Evaluation Complete'
+                      : isHi
+                        ? 'ऑनलाइन CBT मूल्यांकन पूर्ण'
+                        : 'Online CBT Evaluation Complete'}
+                  </span>
                 </div>
                 <h3 className="text-2xl font-bold text-[#29150B]">
-                  Score: <span className="tabular-nums">{stats.score}</span> /{' '}
+                  {isHi ? 'स्कोर:' : 'Score:'} <span className="tabular-nums">{stats.score}</span> /{' '}
                   <span className="tabular-nums">{test.totalMarks}</span>
                 </h3>
                 <p className="text-sm text-[#7C2D12]/85">
-                  {stats.correct} Correct · {stats.wrong} Incorrect · {stats.accuracy}% Accuracy
+                  {isHi
+                    ? `${stats.correct} सही · ${stats.wrong} गलत · ${stats.accuracy}% सटीकता`
+                    : `${stats.correct} Correct · ${stats.wrong} Incorrect · ${stats.accuracy}% Accuracy`}
                   {isOmr && (
                     <span>
                       {' '}
-                      · {stats.optionECount} Option E (Safe) ·{' '}
+                      · {stats.optionECount} {isHi ? 'विकल्प E (सुरक्षित)' : 'Option E (Safe)'} ·{' '}
                       <strong className={stats.blankCount > 0 ? 'text-[#B91C1C]' : 'text-[#15803D]'}>
-                        {stats.blankCount} Blank{stats.blankCount > 0 ? ' (-1/3 Penalty)' : ''}
+                        {stats.blankCount} {isHi ? 'खाली' : 'Blank'}
+                        {stats.blankCount > 0
+                          ? isHi
+                            ? ' (-1/3 कटौती)'
+                            : ' (-1/3 Penalty)'
+                          : ''}
                       </strong>
                     </span>
                   )}
@@ -744,7 +803,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                     }}
                     className="px-4 py-2.5 text-sm font-semibold bg-[#C2410C] text-white rounded-lg hover:bg-[#9A3412] transition-colors cursor-pointer"
                   >
-                    Save Score &amp; Unlock Rank
+                    {isHi ? 'स्कोर सहेजें व रैंक देखें' : 'Save Score & Unlock Rank'}
                   </button>
                 )}
                 <button
@@ -752,7 +811,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                   onClick={onClose}
                   className="px-4 py-2.5 text-sm font-semibold border border-[#FED7AA] bg-white text-[#7C2D12] rounded-lg hover:bg-[#FFFBEB] cursor-pointer"
                 >
-                  Close Scorecard
+                  {isHi ? 'स्कोरकार्ड बंद करें' : 'Close Scorecard'}
                 </button>
               </div>
             </div>
@@ -760,11 +819,13 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h4 className="text-base font-bold text-[#29150B]">
-                  Detailed Bilingual Solutions
+                  {isHi ? 'विस्तृत द्विभाषी समाधान' : 'Detailed Bilingual Solutions'}
                 </h4>
                 <span className="text-xs text-[#7C2D12] flex items-center gap-1.5">
                   <Languages className="w-3.5 h-3.5" />
-                  <span>Toggle EN / हिंदी above anytime</span>
+                  <span>
+                    {isHi ? 'ऊपर से कभी भी EN / हिंदी बदलें' : 'Toggle EN / हिंदी above anytime'}
+                  </span>
                 </span>
               </div>
 
@@ -780,7 +841,9 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                   >
                     <div className="flex items-start justify-between gap-4">
                       <p className="text-sm font-semibold text-[#29150B]">
-                        <span className="tabular-nums mr-1.5">Q{idx + 1}.</span>
+                        <span className="tabular-nums mr-1.5">
+                          {isHi ? `प्र.${idx + 1}` : `Q${idx + 1}.`}
+                        </span>
                         {lang === 'hi' ? q.questionHi : q.questionEn}
                       </p>
                       <span
@@ -797,18 +860,24 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                         }`}
                       >
                         {chosen === undefined ? (
-                          isOmr ? 'Blank (-1/3 Penalty)' : 'Skipped'
+                          isOmr
+                            ? isHi
+                              ? 'खाली (-1/3 कटौती)'
+                              : 'Blank (-1/3 Penalty)'
+                            : isHi
+                              ? 'छोड़ा गया'
+                              : 'Skipped'
                         ) : isOptionE ? (
-                          'Option E (No Penalty)'
+                          isHi ? 'विकल्प E (कोई कटौती नहीं)' : 'Option E (No Penalty)'
                         ) : isCorrect ? (
                           <>
                             <CheckCircle2 className="w-4 h-4" />
-                            <span>Correct</span>
+                            <span>{isHi ? 'सही' : 'Correct'}</span>
                           </>
                         ) : (
                           <>
                             <XCircle className="w-4 h-4" />
-                            <span>Incorrect</span>
+                            <span>{isHi ? 'गलत' : 'Incorrect'}</span>
                           </>
                         )}
                       </span>
@@ -816,19 +885,23 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
 
                     <div className="text-xs space-y-1 text-[#3F2417]">
                       <p>
-                        <strong className="text-[#15803D]">Correct Answer:</strong>{' '}
+                        <strong className="text-[#15803D]">
+                          {isHi ? 'सही उत्तर:' : 'Correct Answer:'}
+                        </strong>{' '}
                         {String.fromCharCode(65 + q.correctIndex)}. {opts[q.correctIndex]}
                       </p>
                       {chosen !== undefined && !isOptionE && !isCorrect && (
                         <p>
-                          <strong className="text-[#B91C1C]">Your Selection:</strong>{' '}
+                          <strong className="text-[#B91C1C]">
+                            {isHi ? 'आपका चयन:' : 'Your Selection:'}
+                          </strong>{' '}
                           {String.fromCharCode(65 + chosen)}. {opts[chosen]}
                         </p>
                       )}
                     </div>
 
                     <p className="text-xs leading-relaxed text-[#3F2417] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg p-3">
-                      <strong>Explanation:</strong>{' '}
+                      <strong>{isHi ? 'व्याख्या:' : 'Explanation:'}</strong>{' '}
                       {lang === 'hi' ? q.explanationHi : q.explanationEn}
                     </p>
                   </div>
@@ -853,10 +926,12 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs font-bold text-[#C2410C] uppercase tracking-wide">
-                    5th Option (E) OMR Rule Warning
+                    {isHi ? '5वां विकल्प (E) OMR नियम चेतावनी' : '5th Option (E) OMR Rule Warning'}
                   </p>
                   <h3 id="option-e-warning-title" className="text-base font-bold text-[#29150B]">
-                    {blankCountNow} blank question{blankCountNow > 1 ? 's' : ''} left!
+                    {isHi
+                      ? `${blankCountNow} प्रश्न खाली छोड़े गए हैं!`
+                      : `${blankCountNow} blank question${blankCountNow > 1 ? 's' : ''} left!`}
                   </h3>
                 </div>
               </div>
@@ -864,8 +939,9 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
               <p className="text-sm text-[#3F2417] leading-relaxed bg-[#FFFBEB] border border-[#FED7AA] rounded-xl p-3.5">
                 <AlertTriangle className="w-4 h-4 text-[#D97706] inline mr-1.5 -mt-0.5" />
                 <strong>
-                  {blankCountNow} blank question{blankCountNow > 1 ? 's' : ''} left — in the real exam,
-                  leaving a question blank without filling Option E attracts 1/3 negative marking!
+                  {isHi
+                    ? `${blankCountNow} प्रश्न खाली हैं — वास्तविक परीक्षा में विकल्प E भरे बिना प्रश्न खाली छोड़ने पर 1/3 नेगेटिव मार्किंग लगती है!`
+                    : `${blankCountNow} blank question${blankCountNow > 1 ? 's' : ''} left — in the real exam, leaving a question blank without filling Option E attracts 1/3 negative marking!`}
                 </strong>
               </p>
 
@@ -879,21 +955,27 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                   }}
                   className="w-full py-2.5 px-4 text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-xl cursor-pointer"
                 >
-                  Go Back &amp; Fill Option E Manually
+                  {isHi
+                    ? 'वापस जाएं और विकल्प E स्वयं भरें'
+                    : 'Go Back & Fill Option E Manually'}
                 </button>
                 <button
                   type="button"
                   onClick={handleAutoFillOptionE}
                   className="w-full py-2.5 px-4 text-xs font-semibold bg-[#FFFBEB] border border-[#D97706] text-[#7C2D12] hover:bg-[#FEF3C7] rounded-xl cursor-pointer"
                 >
-                  Auto-Fill {blankCountNow} Blank Row{blankCountNow > 1 ? 's' : ''} with Option E &amp; Review
+                  {isHi
+                    ? `सभी ${blankCountNow} खाली पंक्तियों में विकल्प E स्वतः भरें`
+                    : `Auto-Fill ${blankCountNow} Blank Row${blankCountNow > 1 ? 's' : ''} with Option E & Review`}
                 </button>
                 <button
                   type="button"
                   onClick={finalizeSubmit}
                   className="w-full py-2 px-4 text-xs font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] rounded-xl cursor-pointer"
                 >
-                  Submit Anyway (Apply 1/3 Negative Penalty)
+                  {isHi
+                    ? 'फिर भी जमा करें (1/3 नेगेटिव कटौती लागू करें)'
+                    : 'Submit Anyway (Apply 1/3 Negative Penalty)'}
                 </button>
               </div>
             </div>

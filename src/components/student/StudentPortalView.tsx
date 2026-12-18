@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -56,9 +56,21 @@ import { askGroqDoubt } from '../../lib/groq';
 import { BrandLogoMark, SafeImage } from '../ui/JharokhaMotif';
 import { StudentWalletTab } from './StudentWalletTab';
 import { FeaturedCetCard } from '../exams/FeaturedCetCard';
+import {
+  LanguageToggle,
+  localizeCategory,
+  localizeCommonText,
+  localizePlan,
+  localizePlanTierLabel,
+  localizeStatus,
+  useLanguage,
+} from '../../contexts/LanguageContext';
+
+import { CetStudyHub } from '../cet/CetStudyHub';
 
 export type StudentTabId =
   | 'overview'
+  | 'cet-study'
   | 'exams'
   | 'tests'
   | 'current-affairs'
@@ -102,11 +114,18 @@ interface ChatMessage {
   isError?: boolean;
 }
 
-const DOUBT_STARTERS = [
+const DOUBT_STARTERS_EN = [
   'Explain RAS Mains GS Paper I-III & Prelims negative marking pattern',
   'Explain BNSS Section 173 (FIR) & BNS highlights for RPSC APO',
-  'रीट / ग्रेड-II शिक्षा मनोविज्ञान के प्रमुख सिद्धांत समझाएं',
+  'Explain key Educational Psychology theories for REET / Grade-II',
   'Compare CET 12th Level & CET Graduation Level syllabus pattern',
+];
+
+const DOUBT_STARTERS_HI = [
+  'RAS मुख्य परीक्षा GS पेपर I-III एवं प्री नेगेटिव मार्किंग पैटर्न समझाएं',
+  'RPSC APO के लिए BNSS धारा 173 (FIR) और BNS के मुख्य बिंदु बताएं',
+  'रीट / ग्रेड-II शिक्षा मनोविज्ञान के प्रमुख सिद्धांत समझाएं',
+  'CET 12वीं स्तर और स्नातक स्तर के सिलेबस की तुलना करें',
 ];
 
 const getStatusBadgeClasses = (status: ExamStatusBadge) => {
@@ -126,11 +145,8 @@ const getUserInitials = (name: string) => {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 };
 
-const getPlanLabel = (plan: UserProfile['plan']) => {
-  if (plan === 'bundle') return 'All Exams Plan';
-  if (plan === 'single') return 'Single Exam Plan';
-  return 'Free Plan';
-};
+const getPlanLabel = (plan: UserProfile['plan'], isHi: boolean) =>
+  localizePlanTierLabel(plan, isHi);
 
 export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   user,
@@ -158,6 +174,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   onSwitchView,
   onLogout,
 }) => {
+  const { lang: globalLang, t, isHi } = useLanguage();
   const [activeTab, setActiveTab] = useState<StudentTabId>('overview');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -165,22 +182,44 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   const [examBoardFilter, setExamBoardFilter] = useState<'All' | ExamBoardCategory>('All');
   const [examSearch, setExamSearch] = useState('');
   const [testTypeFilter, setTestTypeFilter] = useState<'all' | 'mock' | 'pyq' | 'sectional' | 'remedial'>('all');
-  const [testLang, setTestLang] = useState<LanguageMode>('en');
+  const [testLang, setTestLang] = useState<LanguageMode>(globalLang);
   const [newsSearch, setNewsSearch] = useState('');
   const [newsCategory, setNewsCategory] = useState('All');
   const [masteredQuestionIds, setMasteredQuestionIds] = useState<string[]>([]);
 
+  useEffect(() => {
+    setTestLang(globalLang);
+  }, [globalLang]);
+
   // AI Doubt Solver state
-  const [doubtLang, setDoubtLang] = useState<'bilingual' | 'en' | 'hi'>('bilingual');
+  const [doubtLang, setDoubtLang] = useState<'bilingual' | 'en' | 'hi'>(isHi ? 'hi' : 'bilingual');
   const [doubtInput, setDoubtInput] = useState('');
   const [doubtLoading, setDoubtLoading] = useState(false);
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([
     {
       id: 'welcome-1',
       role: 'assistant',
-      content: `Namaste ${user.name}! I am your ${siteSettings.siteName} Subject Mentor. Switch your active exam anytime in the top bar—ask any doubt from Rajasthan GK, History, Polity, Law (BNS/BNSS), Economy, Pedagogy, or Technical subjects in Hindi or English.`,
+      content: isHi
+        ? `नमस्ते ${user.name}! मैं आपका ${siteSettings.siteName} विषय मेंटर हूँ। ऊपर दिए गए बार से अपनी सक्रिय परीक्षा कभी भी बदलें — राजस्थान GK, इतिहास, राजव्यवस्था, विधि (BNS/BNSS), अर्थव्यवस्था, शिक्षा मनोविज्ञान या तकनीकी विषयों से संबंधित कोई भी डाउट हिंदी या अंग्रेज़ी में पूछें।`
+        : `Namaste ${user.name}! I am your ${siteSettings.siteName} Subject Mentor. Switch your active exam anytime in the top bar—ask any doubt from Rajasthan GK, History, Polity, Law (BNS/BNSS), Economy, Pedagogy, or Technical subjects in Hindi or English.`,
     },
   ]);
+
+  useEffect(() => {
+    setDoubtLang(isHi ? 'hi' : 'bilingual');
+    setChatHistory((prev) =>
+      prev.map((msg) =>
+        msg.id === 'welcome-1'
+          ? {
+              ...msg,
+              content: isHi
+                ? `नमस्ते ${user.name}! मैं आपका ${siteSettings.siteName} विषय मेंटर हूँ। ऊपर दिए गए बार से अपनी सक्रिय परीक्षा कभी भी बदलें — राजस्थान GK, इतिहास, राजव्यवस्था, विधि (BNS/BNSS), अर्थव्यवस्था, शिक्षा मनोविज्ञान या तकनीकी विषयों से संबंधित कोई भी डाउट हिंदी या अंग्रेज़ी में पूछें।`
+                : `Namaste ${user.name}! I am your ${siteSettings.siteName} Subject Mentor. Switch your active exam anytime in the top bar—ask any doubt from Rajasthan GK, History, Polity, Law (BNS/BNSS), Economy, Pedagogy, or Technical subjects in Hindi or English.`,
+            }
+          : msg
+      )
+    );
+  }, [isHi, user.name, siteSettings.siteName]);
 
   // Strictly single active exam context
   const activeAttempts = useMemo(
@@ -318,7 +357,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
 
     const userRow: LeaderboardEntry = {
       rank: dbRows.length + 1,
-      name: `${user.name} (You)`,
+      name: isHi ? `${user.name} (आप)` : `${user.name} (You)`,
       city: user.city,
       targetExam: activeExam.code,
       score: Number((activeAverageScore / 10).toFixed(1)),
@@ -331,7 +370,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     return [...dbRows, userRow]
       .sort((a, b) => b.accuracy - a.accuracy || b.testsCompleted - a.testsCompleted)
       .map((item, idx) => ({ ...item, rank: idx + 1 }));
-  }, [leaderboard, user, activeExam, activeTestsAttempted, activeAverageScore]);
+  }, [leaderboard, user, activeExam, activeTestsAttempted, activeAverageScore, isHi]);
 
   const missedQuestions = useMemo(() => {
     const ids = new Set<string>();
@@ -387,7 +426,9 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
           content:
             err instanceof Error
               ? err.message
-              : 'Unable to get an answer from Groq AI right now. Please try again.',
+              : isHi
+                ? 'अभी AI से उत्तर प्राप्त नहीं हो सका। कृपया पुनः प्रयास करें।'
+                : 'Unable to get an answer from Groq AI right now. Please try again.',
           isError: true,
         },
       ]);
@@ -408,21 +449,27 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     shortLabel: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
-    { id: 'overview', label: 'Overview / Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
-    { id: 'exams', label: 'RPSC & RSSB Exams', shortLabel: 'Exams', icon: GraduationCap },
-    { id: 'tests', label: 'Mock Tests & PYQs', shortLabel: 'Tests', icon: FileText },
-    { id: 'current-affairs', label: 'Current Affairs', shortLabel: 'Affairs', icon: Newspaper },
-    { id: 'leaderboard', label: 'Leaderboard', shortLabel: 'Ranks', icon: Trophy },
-    { id: 'doubt-solver', label: 'AI Doubt Solver', shortLabel: 'Doubts', icon: MessageSquare },
-    { id: 'error-notebook', label: 'Error Notebook', shortLabel: 'Mistakes', icon: BookMarked },
-    { id: 'wallet', label: 'Account / Wallet', shortLabel: 'Wallet', icon: Wallet },
-    { id: 'pricing', label: 'Pricing / Plan', shortLabel: 'Plan', icon: CreditCard },
+    { id: 'overview', label: t('tabOverview'), shortLabel: t('shortHome'), icon: LayoutDashboard },
+    {
+      id: 'cet-study',
+      label: isHi ? 'CET 2026 नोट्स (280 MCQs)' : 'CET 2026 Study Hub',
+      shortLabel: isHi ? 'नोट्स' : 'Notes',
+      icon: BookOpen,
+    },
+    { id: 'exams', label: t('tabExams'), shortLabel: t('shortExams'), icon: GraduationCap },
+    { id: 'tests', label: t('tabTests'), shortLabel: t('shortTests'), icon: FileText },
+    { id: 'current-affairs', label: t('tabCurrentAffairs'), shortLabel: t('shortAffairs'), icon: Newspaper },
+    { id: 'leaderboard', label: t('tabLeaderboard'), shortLabel: t('shortRanks'), icon: Trophy },
+    { id: 'doubt-solver', label: t('tabDoubtSolver'), shortLabel: t('shortDoubts'), icon: MessageSquare },
+    { id: 'error-notebook', label: t('tabErrorNotebook'), shortLabel: t('shortMistakes'), icon: BookMarked },
+    { id: 'wallet', label: t('tabWallet'), shortLabel: t('shortWallet'), icon: Wallet },
+    { id: 'pricing', label: t('tabPricing'), shortLabel: t('shortPlan'), icon: CreditCard },
   ];
 
   const activeNavMeta = navItems.find((item) => item.id === activeTab) || navItems[0];
   const userInitials = getUserInitials(user.name);
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
-  const planLabel = getPlanLabel(user.plan);
+  const planLabel = getPlanLabel(user.plan, isHi);
 
   const selectTabAndCloseDrawer = (tab: StudentTabId) => {
     setActiveTab(tab);
@@ -457,13 +504,19 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
 
           {!sidebarCollapsed && (
             <div className="p-4 border-b border-[#FDE68A] bg-[#FFFBEB]/80 space-y-1">
-              <p className="text-[11px] font-semibold text-[#C2410C]">Aspirant Profile</p>
+              <p className="text-[11px] font-semibold text-[#C2410C]">{t('aspirantProfile')}</p>
               <p className="text-sm font-bold text-[#29150B] truncate">{user.name}</p>
               <p className="text-xs text-[#7C2D12]/80 truncate">
                 {user.city} · <strong>{activeExam.code}</strong>
               </p>
               <p className="text-[11px] font-semibold text-[#C2410C]">
-                {activeExam.mode === 'OMR' ? 'OMR Mode • 5 Options' : 'CBT Mode • Online'}
+                {activeExam.mode === 'OMR'
+                  ? isHi
+                    ? 'OMR मोड • 5 विकल्प'
+                    : 'OMR Mode • 5 Options'
+                  : isHi
+                    ? 'CBT मोड • ऑनलाइन'
+                    : 'CBT Mode • Online'}
               </p>
             </div>
           )}
@@ -496,40 +549,40 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
         <div className="p-2.5 border-t border-[#FED7AA] space-y-1">
           <button
             type="button"
-            title={sidebarCollapsed ? 'Home Page' : undefined}
+            title={sidebarCollapsed ? t('navHomePage') : undefined}
             onClick={() => onSwitchView('guest')}
             className={`w-full flex items-center rounded-xl text-xs font-semibold text-[#7C2D12] hover:bg-[#FFFBEB] cursor-pointer min-h-[40px] ${
               sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5 py-2'
             }`}
           >
             <Home className="w-4 h-4 text-[#C2410C] shrink-0" />
-            {!sidebarCollapsed && <span>Home Page</span>}
+            {!sidebarCollapsed && <span>{t('navHomePage')}</span>}
           </button>
 
           {user.role === 'admin' && (
             <button
               type="button"
-              title={sidebarCollapsed ? 'Admin View' : undefined}
+              title={sidebarCollapsed ? t('navAdminView') : undefined}
               onClick={() => onSwitchView('admin')}
               className={`w-full flex items-center rounded-xl text-xs font-semibold text-[#7C2D12] bg-[#FFFBEB] border border-[#FDE68A] hover:border-[#C2410C] cursor-pointer min-h-[40px] ${
                 sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5 py-2'
               }`}
             >
               <ShieldCheck className="w-4 h-4 text-[#C2410C] shrink-0" />
-              {!sidebarCollapsed && <span>Admin View</span>}
+              {!sidebarCollapsed && <span>{t('navAdminView')}</span>}
             </button>
           )}
 
           <button
             type="button"
-            title={sidebarCollapsed ? 'Logout' : undefined}
+            title={sidebarCollapsed ? t('navLogout') : undefined}
             onClick={onLogout}
             className={`w-full flex items-center rounded-xl text-xs font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer min-h-[40px] ${
               sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5 py-2'
             }`}
           >
             <LogOut className="w-4 h-4 shrink-0" />
-            {!sidebarCollapsed && <span>Logout</span>}
+            {!sidebarCollapsed && <span>{t('navLogout')}</span>}
           </button>
         </div>
       </aside>
@@ -610,7 +663,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-[#7C2D12] hover:bg-[#FFFBEB] cursor-pointer"
                   >
                     <Home className="w-4 h-4 text-[#C2410C] shrink-0" />
-                    <span>Home Page</span>
+                    <span>{t('navHomePage')}</span>
                   </button>
 
                   {user.role === 'admin' && (
@@ -623,7 +676,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                       className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-semibold text-[#7C2D12] bg-[#FFFBEB] border border-[#FDE68A] cursor-pointer"
                     >
                       <ShieldCheck className="w-4 h-4 text-[#C2410C] shrink-0" />
-                      <span>Admin View</span>
+                      <span>{t('navAdminView')}</span>
                     </button>
                   )}
                 </div>
@@ -640,7 +693,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-semibold text-[#B91C1C] bg-[#FEF2F2]/70 hover:bg-[#FEF2F2] cursor-pointer"
               >
                 <LogOut className="w-4 h-4 shrink-0" />
-                <span>Logout</span>
+                <span>{t('navLogout')}</span>
               </button>
             </div>
           </div>
@@ -708,7 +761,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               {activeExam.code}
             </span>
             <span className="hidden sm:inline text-xs font-bold text-[#29150B] truncate">
-              {activeExam.title}
+              {isHi ? activeExam.titleHi : activeExam.title}
             </span>
             <span
               className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full leading-none shrink-0 ${
@@ -725,19 +778,20 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               id="header-active-exam"
               value={activeExam.id}
               onChange={(e) => onChangeActiveExam(e.target.value)}
-              aria-label="Switch Active Target Exam"
+              aria-label={isHi ? 'सक्रिय लक्ष्य परीक्षा बदलें' : 'Switch Active Target Exam'}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             >
               {exams.map((ex) => (
                 <option key={ex.id} value={ex.id}>
-                  {ex.title} ({ex.mode})
+                  {isHi ? ex.titleHi : ex.title} ({ex.mode})
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Right: User Avatar Initials Circle */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Right: Language Switcher + User Avatar Initials Circle */}
+          <div className="flex items-center gap-2 shrink-0">
+            <LanguageToggle />
             <button
               type="button"
               onClick={() => setActiveTab('wallet')}
@@ -756,22 +810,26 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
           <section className="bg-white border border-[#FED7AA] rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3">
             <div className="min-w-0 flex items-center gap-2">
               <h1 className="text-sm sm:text-base font-bold text-[#29150B] truncate">
-                Namaste, {firstName} 👋
+                {t('greetingNamaste')}, {firstName} 👋
               </h1>
               <span className="hidden sm:inline text-xs text-[#7C2D12]/70 truncate">
-                · {user.city}
+                · {user.location || user.city}
               </span>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
               <span className="px-2.5 py-1 rounded-full bg-[#FFFBEB] border border-[#FDE68A] text-[11px] font-semibold text-[#7C2D12] whitespace-nowrap">
-                {activeExam.code} • {activeExam.mode} Mode
+                {isHi ? activeExam.code : activeExam.code} • {activeExam.mode}
               </span>
               <span className="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-[#FEF3C7]/70 border border-[#FDE68A] text-[11px] font-semibold text-[#B45309] whitespace-nowrap">
                 {planLabel}
               </span>
             </div>
           </section>
+
+          {activeTab === 'cet-study' && (
+            <CetStudyHub embedded />
+          )}
 
           {activeTab === 'overview' && (
             <>
@@ -790,7 +848,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 <div className="bg-white border border-[#FED7AA] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] sm:text-xs font-semibold text-[#7C2D12]/80 truncate">
-                      Tests Taken
+                      {t('statTestsTaken')}
                     </span>
                     <span className="w-7 h-7 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#C2410C] flex items-center justify-center shrink-0">
                       <FileText className="w-3.5 h-3.5" />
@@ -802,8 +860,12 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     </p>
                     <p className="text-[11px] text-[#7C2D12]/70 truncate mt-0.5">
                       {activeTestsAttempted === 0
-                        ? `Ready for ${activeExam.mode}`
-                        : `${activeExam.code} completed`}
+                        ? isHi
+                          ? `${activeExam.mode} के लिए तैयार`
+                          : `Ready for ${activeExam.mode}`
+                        : isHi
+                          ? `${activeExam.code} पूर्ण`
+                          : `${activeExam.code} completed`}
                     </p>
                   </div>
                 </div>
@@ -811,7 +873,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 <div className="bg-white border border-[#FED7AA] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] sm:text-xs font-semibold text-[#7C2D12]/80 truncate">
-                      Avg Score
+                      {t('statAvgScore')}
                     </span>
                     <span className="w-7 h-7 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#C2410C] flex items-center justify-center shrink-0">
                       <Target className="w-3.5 h-3.5" />
@@ -822,7 +884,13 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                       {activeTestsAttempted > 0 ? `${activeAverageScore}%` : '—'}
                     </p>
                     <p className="text-[11px] text-[#7C2D12]/70 truncate mt-0.5">
-                      {activeTestsAttempted > 0 ? 'Across attempts' : 'Attempt to score'}
+                      {activeTestsAttempted > 0
+                        ? isHi
+                          ? 'सभी प्रयासों में'
+                          : 'Across attempts'
+                        : isHi
+                          ? 'स्कोर के लिए टेस्ट दें'
+                          : 'Attempt to score'}
                     </p>
                   </div>
                 </div>
@@ -830,7 +898,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 <div className="bg-white border border-[#FED7AA] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] sm:text-xs font-semibold text-[#7C2D12]/80 truncate">
-                      Current Rank
+                      {isHi ? 'वर्तमान रैंक' : 'Current Rank'}
                     </span>
                     <span className="w-7 h-7 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-[#B45309] flex items-center justify-center shrink-0">
                       <Trophy className="w-3.5 h-3.5" />
@@ -838,10 +906,10 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   </div>
                   <div>
                     <p className="text-xl sm:text-2xl font-bold text-[#29150B] font-mono-num leading-tight truncate">
-                      {activeRank !== null ? `#${activeRank}` : 'Unranked'}
+                      {activeRank !== null ? `#${activeRank}` : isHi ? 'अरैंक' : 'Unranked'}
                     </p>
                     <p className="text-[11px] text-[#7C2D12]/70 truncate mt-0.5">
-                      Updates on submit
+                      {isHi ? 'सबमिट करने पर अपडेट' : 'Updates on submit'}
                     </p>
                   </div>
                 </div>
@@ -849,7 +917,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 <div className="bg-white border border-[#FED7AA] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] sm:text-xs font-semibold text-[#7C2D12]/80 truncate">
-                      Exam Mode
+                      {isHi ? 'परीक्षा मोड' : 'Exam Mode'}
                     </span>
                     <span
                       className={`w-7 h-7 rounded-xl border flex items-center justify-center shrink-0 ${
@@ -866,7 +934,13 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                       {activeExam.mode}
                     </p>
                     <p className="text-[11px] text-[#7C2D12]/70 truncate mt-0.5">
-                      {activeExam.mode === 'OMR' ? '5 Options • +10m' : 'Online CBT Engine'}
+                      {activeExam.mode === 'OMR'
+                        ? isHi
+                          ? '5 विकल्प • +10 मिनट'
+                          : '5 Options • +10m'
+                        : isHi
+                          ? 'ऑनलाइन CBT इंजन'
+                          : 'Online CBT Engine'}
                     </p>
                   </div>
                 </div>
@@ -878,14 +952,18 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="text-sm sm:text-base font-bold text-[#29150B] truncate">
-                        {activeExam.code} {activeExam.mode} Score Progression
+                        {isHi
+                          ? `${activeExam.code} ${activeExam.mode} स्कोर प्रगति`
+                          : `${activeExam.code} ${activeExam.mode} Score Progression`}
                       </h2>
                       <p className="text-xs text-[#7C2D12]/75 truncate">
-                        Live trend from your submitted {activeExam.title} tests
+                        {isHi
+                          ? `आपके सबमिट किए गए ${activeExam.titleHi} टेस्ट का लाइव ट्रेंड`
+                          : `Live trend from your submitted ${activeExam.title} tests`}
                       </p>
                     </div>
                     <span className="text-xs font-semibold text-[#C2410C] font-mono-num whitespace-nowrap shrink-0">
-                      {activeAttempts.length} Recorded
+                      {isHi ? `${activeAttempts.length} रिकॉर्ड` : `${activeAttempts.length} Recorded`}
                     </span>
                   </div>
 
@@ -896,10 +974,18 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                       </div>
                       <div className="space-y-1">
                         <p className="text-sm font-bold text-[#29150B]">
-                          No {activeExam.code} scores recorded yet
+                          {isHi
+                            ? `अभी तक कोई ${activeExam.code} स्कोर रिकॉर्ड नहीं है`
+                            : `No ${activeExam.code} scores recorded yet`}
                         </p>
                         <p className="text-xs text-[#5C3A28] max-w-sm leading-relaxed">
-                          Complete a {activeExam.mode === 'OMR' ? '5-option Digital OMR' : 'Standard Online CBT'} mock test to chart your real accuracy.
+                          {isHi
+                            ? `अपनी वास्तविक सटीकता देखने के लिए ${
+                                activeExam.mode === 'OMR' ? '5-विकल्प डिजिटल OMR' : 'मानक ऑनलाइन CBT'
+                              } मॉक टेस्ट पूरा करें।`
+                            : `Complete a ${
+                                activeExam.mode === 'OMR' ? '5-option Digital OMR' : 'Standard Online CBT'
+                              } mock test to chart your real accuracy.`}
                         </p>
                       </div>
                       <button
@@ -907,7 +993,11 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                         onClick={launchPrimaryMock}
                         className="min-h-[42px] px-4 py-2 text-xs font-bold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-xl inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
-                        <span>Start First {activeExam.mode} Mock Test</span>
+                        <span>
+                          {isHi
+                            ? `पहला ${activeExam.mode} मॉक टेस्ट शुरू करें`
+                            : `Start First ${activeExam.mode} Mock Test`}
+                        </span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -935,34 +1025,34 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-xs gap-2">
                       <span className="font-semibold text-[#C2410C] truncate">
-                        {activeExam.boardCategory} · {activeExam.mode} Mode
+                        {activeExam.boardCategory} · {activeExam.mode} {isHi ? 'मोड' : 'Mode'}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap shrink-0 ${getStatusBadgeClasses(
                           activeExam.status
                         )}`}
                       >
-                        {activeExam.statusDetail || activeExam.status}
+                        {localizeStatus(activeExam.statusDetail || activeExam.status, isHi)}
                       </span>
                     </div>
                     <h2 className="text-base sm:text-lg font-bold text-[#29150B]">
-                      {activeExam.title}
+                      {isHi ? activeExam.titleHi : activeExam.title}
                     </h2>
 
                     <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3 space-y-2 text-xs">
                       <div>
                         <span className="text-[#7C2D12]/75 flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5 text-[#C2410C]" />
-                          Exam Dates
+                          {t('examDates')}
                         </span>
                         <p className="font-bold text-[#29150B] mt-0.5">
-                          {activeExam.datesSummary}
+                          {localizeCommonText(activeExam.datesSummary, isHi)}
                         </p>
                       </div>
                       <div>
-                        <span className="text-[#7C2D12]/75">Pattern: </span>
+                        <span className="text-[#7C2D12]/75">{isHi ? 'पैटर्न: ' : 'Pattern: '}</span>
                         <span className="font-semibold text-[#3F2417]">
-                          {activeExam.patternSummary}
+                          {localizeCommonText(activeExam.patternSummary, isHi)}
                         </span>
                       </div>
                     </div>
@@ -973,7 +1063,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                         onClick={() => onViewSyllabus(activeExam)}
                         className="font-semibold text-[#C2410C] hover:underline cursor-pointer"
                       >
-                        View Syllabus &amp; Pattern
+                        {t('viewSyllabusBtn')}
                       </button>
                       <a
                         href={activeExam.officialWebsiteUrl}
@@ -981,7 +1071,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                         rel="noopener noreferrer"
                         className="font-semibold text-[#7C2D12] hover:underline inline-flex items-center gap-1"
                       >
-                        <span>Official Portal</span>
+                        <span>{t('modalOfficialPortal')}</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     </div>
@@ -993,14 +1083,14 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                       onClick={launchPrimaryMock}
                       className="flex-1 min-h-[42px] py-2 px-4 text-xs font-semibold bg-[#C2410C] text-white rounded-xl hover:bg-[#9A3412] transition-colors cursor-pointer"
                     >
-                      Start {activeExam.mode} Mock
+                      {activeExam.mode === 'OMR' ? t('startMockTest') : t('startCbtTest')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab('doubt-solver')}
                       className="min-h-[42px] py-2 px-3 text-xs font-semibold border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] rounded-xl hover:bg-[#FEF3C7] cursor-pointer whitespace-nowrap"
                     >
-                      Ask AI Mentor
+                      {t('askAiMentor')}
                     </button>
                   </div>
                 </div>
@@ -1009,14 +1099,14 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-6 space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-sm sm:text-base font-bold text-[#29150B]">
-                    Rajasthan Current Affairs Briefs
+                    {isHi ? 'राजस्थान करेंट अफेयर्स संक्षेप' : 'Rajasthan Current Affairs Briefs'}
                   </h2>
                   <button
                     type="button"
                     onClick={() => setActiveTab('current-affairs')}
                     className="text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap"
                   >
-                    View All &rarr;
+                    {t('viewAll')} &rarr;
                   </button>
                 </div>
 
@@ -1031,10 +1121,15 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                       >
                         <div className="space-y-1">
                           <p className="text-[11px] font-medium text-[#C2410C]">
-                            {article.category} · {article.isSample ? '[Sample UI]' : article.date}
+                            {localizeCategory(article.category, isHi)} ·{' '}
+                            {article.isSample
+                              ? isHi
+                                ? '[सैंपल UI]'
+                                : '[Sample UI]'
+                              : localizeCommonText(article.date, isHi)}
                           </p>
                           <h3 className="text-sm font-bold text-[#29150B] line-clamp-2">
-                            {article.title}
+                            {isHi ? article.titleHi || article.title : article.title}
                           </h3>
                         </div>
                         <button
@@ -1042,7 +1137,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                           onClick={() => onReadArticle(article)}
                           className="text-xs font-semibold text-[#7C2D12] hover:text-[#C2410C] inline-flex items-center gap-1 cursor-pointer self-start"
                         >
-                          <span>Read More</span>
+                          <span>{t('readMore')}</span>
                           <ChevronRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -1058,7 +1153,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
                 <div className="flex items-center gap-1 p-1 bg-[#FFFBEB] border border-[#FED7AA] rounded-xl self-start overflow-x-auto max-w-full">
                   {([
-                    { id: 'All', label: 'All Exams' },
+                    { id: 'All', label: t('filterAllExams') },
                     { id: 'RPSC', label: 'RPSC' },
                     { id: 'RSSB / RSMSSB', label: 'RSSB / RSMSSB' },
                   ] as const).map((tab) => (
@@ -1083,7 +1178,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     type="text"
                     value={examSearch}
                     onChange={(e) => setExamSearch(e.target.value)}
-                    placeholder="Search RPSC / RSSB exams..."
+                    placeholder={isHi ? 'RPSC / RSSB परीक्षाएं खोजें...' : 'Search RPSC / RSSB exams...'}
                     className="w-full pl-9 pr-3 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
                   />
                 </div>
@@ -1127,12 +1222,18 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                               exam.status
                             )}`}
                           >
-                            {exam.statusDetail || exam.status}
+                            {localizeStatus(exam.statusDetail || exam.status, isHi)}
                           </span>
                         </div>
-                        <h3 className="text-base font-bold text-[#29150B]">{exam.title}</h3>
-                        <p className="text-xs text-[#3F2417] leading-snug">{exam.datesSummary}</p>
-                        <p className="text-xs text-[#7C2D12]/80 line-clamp-2">{exam.patternSummary}</p>
+                        <h3 className="text-base font-bold text-[#29150B]">
+                          {isHi ? exam.titleHi : exam.title}
+                        </h3>
+                        <p className="text-xs text-[#3F2417] leading-snug">
+                          {localizeCommonText(exam.datesSummary, isHi)}
+                        </p>
+                        <p className="text-xs text-[#7C2D12]/80 line-clamp-2">
+                          {localizeCommonText(exam.patternSummary, isHi)}
+                        </p>
                       </div>
 
                       <div className="space-y-2 pt-2 border-t border-[#FDE68A]">
@@ -1142,7 +1243,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                             onClick={() => onViewSyllabus(exam)}
                             className="flex-1 min-h-[38px] py-2 px-3 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] text-[#7C2D12] rounded-lg hover:bg-[#FEF3C7] cursor-pointer"
                           >
-                            Syllabus &amp; Pattern
+                            {t('viewSyllabusBtn')}
                           </button>
                           <button
                             type="button"
@@ -1156,7 +1257,13 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                                 : 'bg-[#C2410C] text-white hover:bg-[#9A3412]'
                             }`}
                           >
-                            {isCurrentActive ? 'Active Track' : 'Set Active'}
+                            {isCurrentActive
+                              ? isHi
+                                ? 'सक्रिय ट्रैक'
+                                : 'Active Track'
+                              : isHi
+                                ? 'सक्रिय करें'
+                                : 'Set Active'}
                           </button>
                         </div>
                         <a
@@ -1165,7 +1272,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                           rel="noopener noreferrer"
                           className="w-full py-1.5 px-3 text-xs font-semibold border border-[#FDE68A] bg-white hover:bg-[#FFFBEB] text-[#7C2D12] rounded-lg flex items-center justify-center gap-1.5"
                         >
-                          <span>Official Website</span>
+                          <span>{t('officialWebsite')}</span>
                           <ExternalLink className="w-3 h-3 text-[#C2410C]" />
                         </a>
                       </div>
@@ -1182,23 +1289,29 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-[#C2410C]">
-                    Active Exam Context: {activeExam.title} ({activeExam.mode} Mode)
+                    {isHi ? 'सक्रिय परीक्षा संदर्भ: ' : 'Active Exam Context: '}
+                    {isHi ? activeExam.titleHi : activeExam.title} ({activeExam.mode}{' '}
+                    {isHi ? 'मोड' : 'Mode'})
                   </p>
                   <p className="text-xs text-[#5C3A28]">
                     {activeExam.mode === 'OMR'
-                      ? 'Auto-configured for Digital OMR Practice Mode: Split-screen paper + 5-option (A–E) bubble sheet with +10m OMR time.'
-                      : 'Auto-configured for Standard Online CBT Mode: Full-width question viewer, 4 options, and Question Palette.'}
+                      ? isHi
+                        ? 'डिजिटल OMR अभ्यास मोड के लिए स्वतः सेट: स्प्लिट-स्क्रीन पेपर + 5-विकल्प (A–E) बबल शीट एवं +10 मिनट अतिरिक्त समय।'
+                        : 'Auto-configured for Digital OMR Practice Mode: Split-screen paper + 5-option (A–E) bubble sheet with +10m OMR time.'
+                      : isHi
+                        ? 'मानक ऑनलाइन CBT मोड के लिए स्वतः सेट: पूर्ण-चौड़ाई प्रश्न स्क्रीन, 4 विकल्प और प्रश्न पैलेट।'
+                        : 'Auto-configured for Standard Online CBT Mode: Full-width question viewer, 4 options, and Question Palette.'}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-1 p-1 bg-[#FFFBEB] border border-[#FED7AA] rounded-xl overflow-x-auto max-w-full">
                     {([
-                      { id: 'all', label: 'All Sets' },
-                      { id: 'mock', label: 'Full Mocks' },
-                      { id: 'sectional', label: 'Sectional' },
-                      { id: 'remedial', label: 'Remedial' },
-                      { id: 'pyq', label: 'PYQs' },
+                      { id: 'all', label: t('allSets') },
+                      { id: 'mock', label: t('fullMocks') },
+                      { id: 'sectional', label: t('sectional') },
+                      { id: 'remedial', label: t('remedial') },
+                      { id: 'pyq', label: t('pyqs') },
                     ] as const).map((tab) => (
                       <button
                         key={tab.id}
@@ -1252,12 +1365,20 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                         <span className="font-semibold text-[#C2410C]">
                           {activeExam.code} ·{' '}
                           {test.type === 'pyq'
-                            ? 'PYQ Set'
+                            ? isHi
+                              ? 'PYQ सेट'
+                              : 'PYQ Set'
                             : test.type === 'sectional'
-                              ? 'Sectional Test'
+                              ? isHi
+                                ? 'विषयवार टेस्ट'
+                                : 'Sectional Test'
                               : test.type === 'remedial'
-                                ? 'Remedial Drill'
-                                : 'Full Mock'}
+                                ? isHi
+                                  ? 'सुधार ड्रिल'
+                                  : 'Remedial Drill'
+                                : isHi
+                                  ? 'पूर्ण मॉक'
+                                  : 'Full Mock'}
                         </span>
                         <span
                           className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
@@ -1266,34 +1387,38 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                               : 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]'
                           }`}
                         >
-                          {test.isFree ? 'FREE' : 'PRO'} · {activeExam.mode}
+                          {test.isFree ? t('free') : t('pro')} · {activeExam.mode}
                         </span>
                       </div>
 
                       <h3 className="text-base font-bold text-[#29150B]">
-                        {testLang === 'hi' ? test.titleHi : test.title}
+                        {localizeCommonText(testLang === 'hi' ? test.titleHi : test.title, testLang === 'hi')}
                       </h3>
 
                       {test.description && (
                         <p className="text-[11px] text-[#5C3A28] leading-relaxed">
-                          {test.description}
+                          {localizeCommonText(test.description, isHi)}
                         </p>
                       )}
 
                       <div className="flex items-center gap-4 text-xs text-[#5C3A28] tabular-nums pt-1">
                         <span className="flex items-center gap-1">
                           <BookOpen className="w-3.5 h-3.5 text-[#C2410C]" />
-                          {test.questionsCount} Qs
+                          {test.questionsCount} {isHi ? 'प्रश्न' : 'Qs'}
                         </span>
                         <span className="flex items-center gap-1">
                           <Clock className="w-3.5 h-3.5 text-[#C2410C]" />
                           {activeExam.mode === 'OMR'
-                            ? `${test.durationMinutes}m (+10m OMR)`
-                            : `${test.durationMinutes}m`}
+                            ? isHi
+                              ? `${test.durationMinutes} मि (+10 मि OMR)`
+                              : `${test.durationMinutes}m (+10m OMR)`
+                            : isHi
+                              ? `${test.durationMinutes} मि`
+                              : `${test.durationMinutes}m`}
                         </span>
                         <span className="flex items-center gap-1">
                           <Award className="w-3.5 h-3.5 text-[#C2410C]" />
-                          {test.totalMarks} Marks
+                          {test.totalMarks} {isHi ? 'अंक' : 'Marks'}
                         </span>
                       </div>
                     </div>
@@ -1305,7 +1430,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     >
                       <Play className="w-3.5 h-3.5" />
                       <span>
-                        Start {activeExam.mode === 'OMR' ? 'OMR Mock Test' : 'Online CBT Test'} (
+                        {activeExam.mode === 'OMR' ? t('startMockTest') : t('startCbtTest')} (
                         {testLang === 'hi' ? 'हिंदी' : 'EN'})
                       </span>
                     </button>
@@ -1324,7 +1449,11 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     type="text"
                     value={newsSearch}
                     onChange={(e) => setNewsSearch(e.target.value)}
-                    placeholder="Search Rajasthan Current Affairs (EN / हिंदी)..."
+                    placeholder={
+                      isHi
+                        ? 'राजस्थान करेंट अफेयर्स खोजें (हिंदी / EN)...'
+                        : 'Search Rajasthan Current Affairs (EN / हिंदी)...'
+                    }
                     className="w-full pl-10 pr-4 py-2 text-sm bg-[#FFFBEB] border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
                   />
                 </div>
@@ -1341,7 +1470,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                           : 'bg-[#FFFBEB] border border-[#FED7AA] text-[#7C2D12]'
                       }`}
                     >
-                      {cat}
+                      {localizeCategory(cat, isHi)}
                     </button>
                   ))}
                 </div>
@@ -1359,21 +1488,31 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                         <div className="h-44 overflow-hidden border-b border-[#FDE68A]">
                           <SafeImage
                             src={article.imageUrl}
-                            alt={article.title}
-                            fallbackLabel={article.category}
+                            alt={isHi ? article.titleHi || article.title : article.title}
+                            fallbackLabel={localizeCategory(article.category, isHi)}
                             className="w-full h-full object-cover"
                           />
                         </div>
                         <div className="p-4 sm:p-5 space-y-2">
                           <div className="text-xs text-[#7C2D12]/80 flex items-center gap-2">
-                            <span className="font-semibold text-[#C2410C]">{article.category}</span>
+                            <span className="font-semibold text-[#C2410C]">
+                              {localizeCategory(article.category, isHi)}
+                            </span>
                             <span>·</span>
-                            <span>{article.isSample ? '[Sample UI]' : article.date}</span>
+                            <span>
+                              {article.isSample
+                                ? isHi
+                                  ? '[सैंपल UI]'
+                                  : '[Sample UI]'
+                                : localizeCommonText(article.date, isHi)}
+                            </span>
                           </div>
                           <h3 className="text-base font-bold text-[#29150B] line-clamp-2">
-                            {article.title}
+                            {isHi ? article.titleHi || article.title : article.title}
                           </h3>
-                          <p className="text-sm text-[#5C3A28] line-clamp-3">{article.summary}</p>
+                          <p className="text-sm text-[#5C3A28] line-clamp-3">
+                            {isHi ? article.summaryHi || article.summary : article.summary}
+                          </p>
                         </div>
                       </div>
 
@@ -1383,7 +1522,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                           onClick={() => onReadArticle(article)}
                           className="text-sm font-semibold text-[#C2410C] hover:text-[#7C2D12] inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <span>Read More</span>
+                          <span>{t('readMore')}</span>
                           <ChevronRight className="w-4 h-4" />
                         </button>
                         <button
@@ -1391,7 +1530,11 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                           onClick={() => onToggleBookmark(article.id)}
                           className="text-xs font-semibold text-[#7C2D12] hover:text-[#C2410C] cursor-pointer"
                         >
-                          {bookmarked ? 'Saved' : 'Save'}
+                          {bookmarked
+                            ? isHi
+                              ? 'सहेजा गया'
+                              : 'Saved'
+                            : t('save')}
                         </button>
                       </div>
                     </article>
@@ -1406,23 +1549,39 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-[#FED7AA] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base sm:text-lg font-bold text-[#29150B]">
-                    {activeExam.code} Leaderboard ({activeExam.mode} Mode)
+                    {isHi
+                      ? `${activeExam.code} लीडरबोर्ड (${activeExam.mode} मोड)`
+                      : `${activeExam.code} Leaderboard (${activeExam.mode} Mode)`}
                   </h2>
                   <p className="text-xs text-[#7C2D12]/80">
-                    Live rankings calculated directly from submitted {activeExam.title} test attempts.
+                    {isHi
+                      ? `सबमिट किए गए ${activeExam.titleHi} टेस्ट प्रयासों से लाइव रैंकिंग।`
+                      : `Live rankings calculated directly from submitted ${activeExam.title} test attempts.`}
                   </p>
                 </div>
                 <span className="text-xs font-semibold text-[#C2410C] font-mono-num">
-                  {activeRank !== null ? `Your Rank: #${activeRank}` : 'Unranked (0 tests completed)'}
+                  {activeRank !== null
+                    ? isHi
+                      ? `आपकी रैंक: #${activeRank}`
+                      : `Your Rank: #${activeRank}`
+                    : isHi
+                      ? 'अरैंक (0 टेस्ट पूर्ण)'
+                      : 'Unranked (0 tests completed)'}
                 </span>
               </div>
 
               {combinedLeaderboard.length === 0 ? (
                 <div className="px-6 py-12 text-center">
                   <Trophy className="w-8 h-8 text-[#D97706] mx-auto mb-2 opacity-80" />
-                  <p className="text-sm font-bold text-[#29150B]">No {activeExam.code} test attempts recorded yet</p>
+                  <p className="text-sm font-bold text-[#29150B]">
+                    {isHi
+                      ? `अभी तक कोई ${activeExam.code} टेस्ट प्रयास रिकॉर्ड नहीं हुआ`
+                      : `No ${activeExam.code} test attempts recorded yet`}
+                  </p>
                   <p className="text-xs text-[#7C2D12]/80 mt-1 max-w-md mx-auto">
-                    Complete your first {activeExam.title} ({activeExam.mode}) mock test to publish your live score and claim Rank #1 on the leaderboard.
+                    {isHi
+                      ? `अपना लाइव स्कोर प्रकाशित करने और लीडरबोर्ड पर रैंक #1 प्राप्त करने के लिए पहला ${activeExam.titleHi} (${activeExam.mode}) मॉक टेस्ट पूरा करें।`
+                      : `Complete your first ${activeExam.title} (${activeExam.mode}) mock test to publish your live score and claim Rank #1 on the leaderboard.`}
                   </p>
                 </div>
               ) : (
@@ -1430,13 +1589,13 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-xs font-semibold text-[#7C2D12]">
-                      <th className="py-3 px-4 sm:px-5">Rank</th>
-                      <th className="py-3 px-4 sm:px-5">Aspirant</th>
-                      <th className="py-3 px-4 sm:px-5">City</th>
-                      <th className="py-3 px-4 sm:px-5">Exam Track</th>
-                      <th className="py-3 px-4 sm:px-5 text-right">Score</th>
-                      <th className="py-3 px-4 sm:px-5 text-right">Accuracy</th>
-                      <th className="py-3 px-4 sm:px-5 text-right">Percentile</th>
+                      <th className="py-3 px-4 sm:px-5">{isHi ? 'रैंक' : 'Rank'}</th>
+                      <th className="py-3 px-4 sm:px-5">{isHi ? 'अभ्यर्थी' : 'Aspirant'}</th>
+                      <th className="py-3 px-4 sm:px-5">{isHi ? 'शहर' : 'City'}</th>
+                      <th className="py-3 px-4 sm:px-5">{isHi ? 'परीक्षा ट्रैक' : 'Exam Track'}</th>
+                      <th className="py-3 px-4 sm:px-5 text-right">{isHi ? 'स्कोर' : 'Score'}</th>
+                      <th className="py-3 px-4 sm:px-5 text-right">{isHi ? 'सटीकता' : 'Accuracy'}</th>
+                      <th className="py-3 px-4 sm:px-5 text-right">{isHi ? 'परसेंटाइल' : 'Percentile'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#FDE68A] text-sm">
@@ -1474,10 +1633,12 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   </div>
                   <div>
                     <h2 className="text-sm sm:text-base font-bold text-[#29150B]">
-                      {siteSettings.siteName} AI Doubt Solver
+                      {siteSettings.siteName} {isHi ? 'AI डाउट सॉल्वर' : 'AI Doubt Solver'}
                     </h2>
                     <p className="text-xs text-[#7C2D12]/80">
-                      Instant {activeExam.title} mentoring in Hindi &amp; English
+                      {isHi
+                        ? `${activeExam.titleHi} के लिए हिंदी व अंग्रेज़ी में त्वरित मार्गदर्शन`
+                        : `Instant ${activeExam.title} mentoring in Hindi & English`}
                     </p>
                   </div>
                 </div>
@@ -1494,15 +1655,23 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                           : 'text-[#7C2D12]'
                       }`}
                     >
-                      {mode === 'bilingual' ? 'EN + हिंदी' : mode === 'en' ? 'English' : 'हिंदी'}
+                      {mode === 'bilingual'
+                        ? isHi
+                          ? 'द्विभाषी'
+                          : 'EN + हिंदी'
+                        : mode === 'en'
+                          ? 'English'
+                          : 'हिंदी'}
                     </button>
                   ))}
                 </div>
               </div>
 
               <div className="px-4 sm:px-6 py-2.5 bg-white border-b border-[#FDE68A] flex items-center gap-2 overflow-x-auto">
-                <span className="text-xs font-semibold text-[#7C2D12] shrink-0">Try asking:</span>
-                {DOUBT_STARTERS.map((starter, idx) => (
+                <span className="text-xs font-semibold text-[#7C2D12] shrink-0">
+                  {isHi ? 'ये पूछें:' : 'Try asking:'}
+                </span>
+                {(isHi ? DOUBT_STARTERS_HI : DOUBT_STARTERS_EN).map((starter, idx) => (
                   <button
                     key={idx}
                     type="button"
@@ -1536,7 +1705,9 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 {doubtLoading && (
                   <div className="flex justify-start">
                     <div className="bg-white border border-[#FED7AA] rounded-2xl px-4 py-3 text-xs text-[#7C2D12]">
-                      Thinking through {activeExam.code} syllabus notes...
+                      {isHi
+                        ? `${activeExam.code} सिलेबस नोट्स से उत्तर तैयार हो रहा है...`
+                        : `Thinking through ${activeExam.code} syllabus notes...`}
                     </div>
                   </div>
                 )}
@@ -1553,7 +1724,11 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   type="text"
                   value={doubtInput}
                   onChange={(e) => setDoubtInput(e.target.value)}
-                  placeholder="Ask any Rajasthan GK, Law, Polity, Maths, or Pedagogy doubt..."
+                  placeholder={
+                    isHi
+                      ? 'राजस्थान GK, विधि, राजव्यवस्था, गणित या शिक्षा मनोविज्ञान का कोई भी डाउट पूछें...'
+                      : 'Ask any Rajasthan GK, Law, Polity, Maths, or Pedagogy doubt...'
+                  }
                   className="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-[#FFFBEB] border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
                 />
                 <button
@@ -1562,7 +1737,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   className="min-h-[42px] px-4 py-2.5 bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
-                  <span>Ask</span>
+                  <span>{isHi ? 'पूछें' : 'Ask'}</span>
                 </button>
               </form>
             </div>
@@ -1574,14 +1749,18 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base sm:text-lg font-bold text-[#29150B]">
-                    {activeExam.code} Error Notebook
+                    {isHi ? `${activeExam.code} त्रुटि नोटबुक` : `${activeExam.code} Error Notebook`}
                   </h2>
                   <p className="text-xs text-[#5C3A28]">
-                    Incorrect answers from your completed {activeExam.mode} tests are saved here automatically for quick revision.
+                    {isHi
+                      ? `आपके पूर्ण ${activeExam.mode} टेस्ट के गलत उत्तर त्वरित दोहराव हेतु यहाँ स्वतः सहेजे जाते हैं।`
+                      : `Incorrect answers from your completed ${activeExam.mode} tests are saved here automatically for quick revision.`}
                   </p>
                 </div>
                 <span className="text-xs font-semibold text-[#C2410C] font-mono-num whitespace-nowrap">
-                  {missedQuestions.length} Logged · {masteredQuestionIds.filter((id) => missedQuestions.some((q) => q.id === id)).length} Mastered
+                  {missedQuestions.length} {isHi ? 'दर्ज' : 'Logged'} ·{' '}
+                  {masteredQuestionIds.filter((id) => missedQuestions.some((q) => q.id === id)).length}{' '}
+                  {isHi ? 'निपुण' : 'Mastered'}
                 </span>
               </div>
 
@@ -1592,10 +1771,14 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   </div>
                   <div className="space-y-1">
                     <h3 className="text-sm font-bold text-[#29150B]">
-                      Your {activeExam.code} Error Notebook is clean
+                      {isHi
+                        ? `आपकी ${activeExam.code} त्रुटि नोटबुक खाली है`
+                        : `Your ${activeExam.code} Error Notebook is clean`}
                     </h3>
                     <p className="text-xs text-[#5C3A28] max-w-md mx-auto leading-relaxed">
-                      Whenever you miss a question in a {activeExam.mode} mock test or PYQ, it appears here with bilingual explanations so you never repeat the same mistake.
+                      {isHi
+                        ? `जब भी आप किसी ${activeExam.mode} मॉक टेस्ट या PYQ में प्रश्न गलत करते हैं, वह द्विभाषी व्याख्या सहित यहाँ दिखाई देता है।`
+                        : `Whenever you miss a question in a ${activeExam.mode} mock test or PYQ, it appears here with bilingual explanations so you never repeat the same mistake.`}
                     </p>
                   </div>
                   <button
@@ -1603,7 +1786,11 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     onClick={launchPrimaryMock}
                     className="min-h-[42px] px-4 py-2 text-xs font-bold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <span>Start {activeExam.code} {activeExam.mode} Test</span>
+                    <span>
+                      {isHi
+                        ? `${activeExam.code} ${activeExam.mode} टेस्ट शुरू करें`
+                        : `Start ${activeExam.code} ${activeExam.mode} Test`}
+                    </span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -1620,7 +1807,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-[#C2410C]">
-                            {q.subject} · {q.difficulty}
+                            {localizeCategory(q.subject, isHi)} · {localizeStatus(q.difficulty, isHi)}
                           </span>
                           <button
                             type="button"
@@ -1638,21 +1825,38 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                             }`}
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{isMastered ? 'Mastered' : 'Mark Mastered'}</span>
+                            <span>
+                              {isMastered
+                                ? isHi
+                                  ? 'निपुण'
+                                  : 'Mastered'
+                                : isHi
+                                  ? 'निपुण चिह्नित करें'
+                                  : 'Mark Mastered'}
+                            </span>
                           </button>
                         </div>
 
                         <div className="space-y-1">
-                          <p className="text-sm font-bold text-[#29150B]">{q.questionEn}</p>
-                          <p className="text-xs text-[#7C2D12]">{q.questionHi}</p>
+                          <p className="text-sm font-bold text-[#29150B]">
+                            {isHi ? q.questionHi || q.questionEn : q.questionEn}
+                          </p>
+                          <p className="text-xs text-[#7C2D12]">
+                            {isHi ? q.questionEn : q.questionHi}
+                          </p>
                         </div>
 
                         <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3 space-y-1 text-xs">
                           <p className="font-bold text-[#15803D]">
-                            Correct Answer: {String.fromCharCode(65 + q.correctIndex)}.{' '}
-                            {q.optionsEn[q.correctIndex]}
+                            {isHi ? 'सही उत्तर: ' : 'Correct Answer: '}
+                            {String.fromCharCode(65 + q.correctIndex)}.{' '}
+                            {isHi
+                              ? q.optionsHi?.[q.correctIndex] || q.optionsEn[q.correctIndex]
+                              : q.optionsEn[q.correctIndex]}
                           </p>
-                          <p className="text-[#3F2417] leading-relaxed">{q.explanationEn}</p>
+                          <p className="text-[#3F2417] leading-relaxed">
+                            {isHi ? q.explanationHi || q.explanationEn : q.explanationEn}
+                          </p>
                         </div>
                       </div>
                     );
@@ -1680,10 +1884,10 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-base sm:text-lg font-bold text-[#29150B]">
-                    Subscription Plans
+                    {isHi ? 'सब्सक्रिप्शन प्लान' : 'Subscription Plans'}
                   </h2>
                   <p className="text-sm text-[#5C3A28]">
-                    Your current active tier:{' '}
+                    {isHi ? 'आपका वर्तमान सक्रिय प्लान: ' : 'Your current active tier: '}
                     <strong className="text-[#C2410C]">{planLabel}</strong>
                   </p>
                 </div>
@@ -1693,16 +1897,21 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   className="text-xs font-semibold text-[#C2410C] hover:underline inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
                 >
                   <Wallet className="w-3.5 h-3.5" />
-                  <span>Wallet Balance: ₹{user.walletBalance} · Payment History</span>
+                  <span>
+                    {isHi
+                      ? `वॉलेट बैलेंस: ₹${user.walletBalance} · भुगतान इतिहास`
+                      : `Wallet Balance: ₹${user.walletBalance} · Payment History`}
+                  </span>
                 </button>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-                {pricingPlans.map((plan) => {
-                  const isCurrent = user.plan === plan.id;
+                {pricingPlans.map((rawPlan) => {
+                  const plan = localizePlan(rawPlan, isHi);
+                  const isCurrent = user.plan === rawPlan.id;
                   return (
                     <div
-                      key={plan.id}
+                      key={rawPlan.id}
                       className={`rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-6 border ${
                         plan.featured
                           ? 'bg-[#7C2D12] text-white border-[#7C2D12]'
@@ -1736,10 +1945,10 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                         type="button"
                         disabled={isCurrent}
                         onClick={() => {
-                          if (plan.priceInr > 0) {
-                            onSelectPaidPlanForCheckout(plan);
+                          if (rawPlan.priceInr > 0) {
+                            onSelectPaidPlanForCheckout(rawPlan);
                           } else {
-                            onUpgradePlan(plan.id);
+                            onUpgradePlan(rawPlan.id);
                           }
                         }}
                         className={`w-full min-h-[42px] py-2.5 px-4 text-sm font-semibold rounded-xl transition-colors cursor-pointer ${
@@ -1750,7 +1959,11 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                               : 'bg-[#C2410C] hover:bg-[#9A3412] text-white'
                         }`}
                       >
-                        {isCurrent ? 'Current Active Plan' : plan.ctaLabel}
+                        {isCurrent
+                          ? isHi
+                            ? 'वर्तमान सक्रिय प्लान'
+                            : 'Current Active Plan'
+                          : plan.ctaLabel}
                       </button>
                     </div>
                   );
@@ -1763,15 +1976,15 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
 
       {/* Mobile Sticky Bottom Navigation Bar */}
       <nav
-        aria-label="Mobile bottom navigation"
+        aria-label={isHi ? 'मोबाइल निचला नेविगेशन' : 'Mobile bottom navigation'}
         className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/95 backdrop-blur-md border-t border-[#FED7AA] px-1 grid grid-cols-5 items-center"
       >
         {(
           [
-            { id: 'overview', label: 'Home', icon: Home },
-            { id: 'tests', label: 'Tests', icon: FileText },
-            { id: 'current-affairs', label: 'Affairs', icon: Newspaper },
-            { id: 'leaderboard', label: 'Ranks', icon: Trophy },
+            { id: 'overview', label: t('shortHome'), icon: Home },
+            { id: 'tests', label: t('shortTests'), icon: FileText },
+            { id: 'current-affairs', label: t('shortAffairs'), icon: Newspaper },
+            { id: 'leaderboard', label: t('shortRanks'), icon: Trophy },
           ] as const
         ).map((tab) => {
           const active = activeTab === tab.id;
@@ -1800,7 +2013,9 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
           }`}
         >
           <Menu className="w-[18px] h-[18px] shrink-0" />
-          <span className="text-[10px] font-medium leading-none whitespace-nowrap">Menu</span>
+          <span className="text-[10px] font-medium leading-none whitespace-nowrap">
+            {isHi ? 'मेनू' : 'Menu'}
+          </span>
         </button>
       </nav>
     </div>

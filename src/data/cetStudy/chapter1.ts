@@ -1,0 +1,227 @@
+import { CetChapter } from './types';
+import { mcq } from './helpers';
+
+export const CHAPTER_1: CetChapter = {
+  id: 1,
+  code: 'CET-G-01',
+  slug: 'history-art-culture-india-rajasthan',
+  titleEn: 'Bharat & Rajasthan History, Art & Culture',
+  titleHi: 'भारत एवं राजस्थान का इतिहास, कला एवं संस्कृति',
+  weightageEn: '25–30 Questions (50–60 Marks)',
+  weightageHi: '25–30 प्रश्न (50–60 अंक)',
+  priority: 'High',
+  overviewEn:
+    'Highest-weightage pillar of Rajasthan CET (Graduate Level) 2026 covering Indian National Movement (1857–1947), Ancient & Medieval India, Rajasthan’s Rajput dynasties, 1857 Revolt & Unification, Peasant Movements, Forts, Folk Deities, Saints, Fairs, Paintings, and Dances.',
+  overviewHi:
+    'राजस्थान CET स्नातक स्तर का सर्वाधिक वेटेज वाला अध्याय: भारतीय राष्ट्रीय आंदोलन (1857–1947), प्राचीन व मध्यकालीन भारत, राजस्थान के राजवंश, 1857 की क्रांति, एकीकरण, किसान आंदोलन, दुर्ग, लोकदेवता, संत-संप्रदाय, मेले, चित्रकला व लोक नृत्य।',
+  expectedMcqCount: 70,
+  parts: [
+    {
+      id: 'ch1-p1',
+      partLabelEn: 'Part 1',
+      partLabelHi: 'भाग 1',
+      titleEn: 'Ancient & Medieval India + Indus Sites in Rajasthan',
+      titleHi: 'प्राचीन एवं मध्यकालीन भारत तथा राजस्थान की सभ्यताएं',
+      summaryEn:
+        'Kalibangan (Hanumangarh), Ahar (Udaipur), Ganeshwar (Copper Age), Bairath (Mauryan/Buddhist), Maurya–Gupta Golden Age, Delhi Sultanate, and Mughal administration.',
+      summaryHi:
+        'कालीबंगा (हनुमानगढ़), आहड़ (उदयपुर), गणेश्वर (ताम्रयुगीन जननी), बैराठ (मौर्य/बौद्ध), मौर्य-गुप्त काल, दिल्ली सल्तनत और मुगल काल के मुख्य बिंदु।',
+      keyPoints: [
+        { en: 'Kalibangan (Ghaggar bank) yielded ploughed field furrows, 7 fire altars, and wooden drains.', hi: 'कालीबंगा (घग्गर तट) से जुते हुए खेत, 7 अग्नि वेदिकाएं व लकड़ी की नालियों के प्रमाण मिले।', pyqBadge: 'PYQ: CET / RAS' },
+        { en: 'Ganeshwar (Kantli river) is called the "Mother of Copper Age Civilizations" with 99% pure copper artifacts.', hi: 'गणेश्वर (कांतली नदी) को "ताम्रयुगीन सभ्यताओं की जननी" कहा जाता है।', pyqBadge: 'PYQ: Patwari / VDO' },
+        { en: 'Bhabru Edict of Ashoka was discovered at Bairath (Viratnagar) by Captain Burt in 1837.', hi: 'अशोक का भाब्रू शिलालेख बैराठ (विराटनगर) से 1837 में कैप्टन बर्ट को मिला।', pyqBadge: 'PYQ: RAS Pre' },
+      ],
+      tables: [
+        {
+          id: 'ch1-t1',
+          titleEn: 'Major Archaeological Sites of Rajasthan',
+          titleHi: 'राजस्थान की प्रमुख प्राचीन सभ्यताएं',
+          headersEn: ['Site', 'River / District', 'Unique Discovery'],
+          headersHi: ['सभ्यता स्थल', 'नदी / जिला', 'प्रमुख विशेषता'],
+          pyqBadge: 'PYQ: CET / Patwari',
+          rows: [
+            { en: ['Kalibangan', 'Ghaggar / Hanumangarh', 'Ploughed field, black bangles, fire altars'], hi: ['कालीबंगा', 'घग्गर / हनुमानगढ़', 'जुते खेत, काली चूड़ियां, अग्नि वेदिकाएं'] },
+            { en: ['Ahar (Aghatpur)', 'Ayad (Bedach) / Udaipur', 'Red-black pottery, Tamravati Nagari'], hi: ['आहड़ (आघाटपुर)', 'आयड़ / उदयपुर', 'लाल-काले मृदभांड, ताम्रवती नगरी'] },
+            { en: ['Ganeshwar', 'Kantli / Neem Ka Thana', '99% pure copper arrowheads & hooks'], hi: ['गणेश्वर', 'कांतली / नीम का थाना', '99% शुद्ध तांबे के उपकरण'] },
+            { en: ['Bairath', 'Banganga / Kotputli-Behror', 'Ashokan edict, Buddhist stupas, Bijak Hill'], hi: ['बैराठ', 'बाणगंगा / कोटपूतली-बहरोड़', 'अशोक शिलालेख, बौद्ध विहार, बीजक पहाड़ी'] },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'ch1-p2',
+      partLabelEn: 'Part 2',
+      partLabelHi: 'भाग 2',
+      titleEn: 'Indian National Movement (1857–1947) & Social Reforms',
+      titleHi: 'भारतीय राष्ट्रीय आंदोलन (1857–1947) एवं सामाजिक सुधार',
+      summaryEn:
+        'Revolt of 1857, Brahmo/Arya Samaj, INC sessions, Partition of Bengal (1905), Non-Cooperation (1920), Civil Disobedience (1930), Quit India (1942), and Integration.',
+      summaryHi:
+        '1857 की क्रांति, ब्रह्म व आर्य समाज, कांग्रेस अधिवेशन, बंगाल विभाजन (1905), असहयोग (1920), सविनय अवज्ञा (1930) व भारत छोड़ो आंदोलन (1942)।',
+      keyPoints: [
+        { en: 'Swami Dayanand Saraswati founded Arya Samaj (1875) and gave the call "Back to the Vedas".', hi: 'स्वामी दयानंद सरस्वती ने आर्य समाज (1875) की स्थापना की और "वेदों की ओर लौटो" नारा दिया।', pyqBadge: 'PYQ: CET / REET' },
+        { en: 'Dandi March began on 12 March 1930 from Sabarmati Ashram (241 miles, 24 days).', hi: 'दांडी मार्च 12 मार्च 1930 को साबरमती आश्रम से शुरू हुआ (24 दिन)।', pyqBadge: 'PYQ: RAS Pre' },
+      ],
+      tables: [
+        {
+          id: 'ch1-t2',
+          titleEn: 'Key Chronology of Modern India (1885–1947)',
+          titleHi: 'आधुनिक भारत का प्रमुख कालक्रम (1885–1947)',
+          headersEn: ['Year', 'Event', 'Key Leader / Outcome'],
+          headersHi: ['वर्ष', 'घटना', 'प्रमुख नेतृत्व / परिणाम'],
+          rows: [
+            { en: ['1885', 'INC Founded (Bombay)', 'A.O. Hume, W.C. Bonnerjee'], hi: ['1885', 'कांग्रेस स्थापना (बंबई)', 'ए.ओ. ह्यूम, डब्ल्यू.सी. बनर्जी'] },
+            { en: ['1905', 'Partition of Bengal', 'Lord Curzon; Swadeshi Movement'], hi: ['1905', 'बंगाल विभाजन', 'लॉर्ड कर्जन; स्वदेशी आंदोलन'] },
+            { en: ['1919', 'Jallianwala Bagh (13 Apr)', 'Rowlatt Act protest, Amritsar'], hi: ['1919', 'जलियांवाला बाग (13 अप्रैल)', 'रॉलेट एक्ट विरोध, अमृतसर'] },
+            { en: ['1942', 'Quit India Movement', 'Mahatma Gandhi ("Do or Die")'], hi: ['1942', 'भारत छोड़ो आंदोलन', 'महात्मा गांधी ("करो या मरो")'] },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'ch1-p3',
+      partLabelEn: 'Part 3',
+      partLabelHi: 'भाग 3',
+      titleEn: 'Rajput Dynasties, 1857 Revolt, Peasant Movements & Unification',
+      titleHi: 'राजपूत राजवंश, 1857 की क्रांति, किसान आंदोलन एवं एकीकरण',
+      summaryEn:
+        'Mewar (Rana Kumbha, Sanga, Pratap), Marwar (Rao Jodha, Maldeo), Amber (Man Singh, Sawai Jai Singh), Bijolia Peasant Movement (44 years), and 7 stages of Rajasthan Unification (1948–1956).',
+      summaryHi:
+        'मेवाड़ (राणा कुंभा, सांगा, प्रताप), मारवाड़, आमेर, बिजौलिया किसान आंदोलन (44 वर्ष) और राजस्थान एकीकरण के 7 चरण (1948–1956)।',
+      keyPoints: [
+        { en: 'Battle of Haldighati was fought on 18 June 1576 between Maharana Pratap and Akbar’s forces (led by Man Singh).', hi: 'हल्दीघाटी का युद्ध 18 जून 1576 को महाराणा प्रताप और मानसिंह (अकबर की सेना) के बीच हुआ।', pyqBadge: 'PYQ: CET / Patwari' },
+        { en: 'Bijolia Peasant Movement (1897–1941) was India’s longest non-violent peasant movement led by Vijay Singh Pathik.', hi: 'बिजौलिया किसान आंदोलन (1897–1941) विजय सिंह पथिक के नेतृत्व में भारत का सबसे लंबा अहिंसक किसान आंदोलन था।', pyqBadge: 'PYQ: RAS / CET' },
+        { en: 'Rajasthan achieved its final form in the 7th integration phase on 1 November 1956.', hi: 'राजस्थान का पूर्ण एकीकरण 7वें चरण में 1 नवंबर 1956 को संपन्न हुआ।', pyqBadge: 'PYQ: VDO / Patwari' },
+      ],
+      tables: [
+        {
+          id: 'ch1-t3',
+          titleEn: '7 Stages of Rajasthan Unification (1948–1956)',
+          titleHi: 'राजस्थान एकीकरण के 7 चरण (1948–1956)',
+          headersEn: ['Phase', 'Name', 'Date'],
+          headersHi: ['चरण', 'संघ का नाम', 'तिथि'],
+          pyqBadge: 'PYQ: CET / RAS',
+          rows: [
+            { en: ['1st', 'Matsya Sangh', '18 March 1948'], hi: ['प्रथम', 'मत्स्य संघ', '18 मार्च 1948'] },
+            { en: ['2nd', 'Purv Rajasthan Sangh', '25 March 1948'], hi: ['द्वितीय', 'पूर्व राजस्थान संघ', '25 मार्च 1948'] },
+            { en: ['3rd', 'Sanyukt Rajasthan', '18 April 1948'], hi: ['तृतीय', 'संयुक्त राजस्थान', '18 अप्रैल 1948'] },
+            { en: ['4th', 'Vrihat Rajasthan', '30 March 1949'], hi: ['चतुर्थ', 'वृहत् राजस्थान', '30 मार्च 1949'] },
+            { en: ['5th', 'Sanyukt Vrihat Rajasthan', '15 May 1949'], hi: ['पंचम', 'संयुक्त वृहत् राजस्थान', '15 मई 1949'] },
+            { en: ['6th', 'Rajasthan Sangh', '26 January 1950'], hi: ['षष्ठम', 'राजस्थान संघ', '26 जनवरी 1950'] },
+            { en: ['7th', 'Modern Rajasthan', '1 November 1956'], hi: ['सप्तम', 'वर्तमान राजस्थान', '1 नवंबर 1956'] },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'ch1-p4',
+      partLabelEn: 'Part 4',
+      partLabelHi: 'भाग 4',
+      titleEn: 'Art & Culture: Forts, Folk Deities, Saints, Paintings & Dances',
+      titleHi: 'कला व संस्कृति: दुर्ग, लोकदेवता, संत, चित्रकला व लोक नृत्य',
+      summaryEn:
+        '6 UNESCO Hill Forts ("Chiku Gajar Aam"), Panch Pirs, Bhakti saints (Jambhoji, Jasnath, Dadu, Meera), Bani Thani (Kishangarh), Ghoomar, Kalbelia (UNESCO), and major fairs.',
+      summaryHi:
+        '6 यूनेस्को पहाड़ी दुर्ग ("चीकू गाजर आम"), पंचपीर, संत (जांभोजी, दादू, मीराबाई), किशनगढ़ चित्रशैली (बणी-ठणी), घूमर, कालबेलिया और प्रमुख मेले।',
+      keyPoints: [
+        { en: '6 UNESCO Hill Forts (2013): Chittorgarh, Kumbhalgarh, Gagron, Jaisalmer, Ranthambore, and Amber.', hi: '6 यूनेस्को पहाड़ी दुर्ग (2013): चित्तौड़गढ़, कुंभलगढ़, गागरोन, जैसलमेर, रणथंभौर और आमेर।', pyqBadge: 'PYQ: CET / VDO' },
+        { en: 'Panch Pirs of Rajasthan (memory trick: "Pa-Ha-Ra-Ma-Go"): Pabuji, Hadbuji, Ramdevji, Mehaji, Gogaji (NOT Tejaji).', hi: 'पंचपीर ट्रिक (पा-ह-रा-मे-गो): पाबूजी, हड़बूजी, रामदेवजी, मेहाजी मांगलिया, गोगाजी (तेजाजी पंचपीर में नहीं हैं)।', pyqBadge: 'PYQ: Patwari / CET' },
+        { en: 'Kalbelia folk dance was inscribed on UNESCO Intangible Cultural Heritage List in 2010 (Gulabo Sapera).', hi: 'कालबेलिया लोक नृत्य को 2010 में यूनेस्को अमूर्त सांस्कृतिक विरासत सूची में शामिल किया गया।', pyqBadge: 'PYQ: RAS Pre' },
+      ],
+      tables: [
+        {
+          id: 'ch1-t4',
+          titleEn: 'Famous Painting Schools & Folk Dances',
+          titleHi: 'प्रसिद्ध चित्रकला शैलियां एवं लोक नृत्य',
+          headersEn: ['School / Dance', 'Region', 'Signature Identity'],
+          headersHi: ['शैली / नृत्य', 'क्षेत्र', 'प्रमुख पहचान'],
+          rows: [
+            { en: ['Kishangarh Style', 'Ajmer / Kishangarh', 'Bani Thani by Nihal Chand'], hi: ['किशनगढ़ शैली', 'किशनगढ़', 'बणी-ठणी (निहालचंद)'] },
+            { en: ['Mewar Style', 'Udaipur', 'Chavand, earliest royal school'], hi: ['मेवाड़ शैली', 'उदयपुर', 'चावंड, प्राचीनतम शैली'] },
+            { en: ['Bundi Style', 'Hadoti / Bundi', 'Birds, animals & lush nature'], hi: ['बूंदी शैली', 'हाड़ौती / बूंदी', 'पशु-पक्षी व प्रकृति चित्रण'] },
+            { en: ['Gair / Ghoomar / Terah Taali', 'Mewar / State / Ramdevra', 'Tribal / State dance / Kamad women'], hi: ['गैर / घूमर / तेरहताली', 'मेवाड़ / राज्य / रामदेवरा', 'भील / राजकीय / कामड़ महिलाएं'] },
+          ],
+        },
+      ],
+    },
+  ],
+  mcqs: [
+    // Part 1 (1–17)
+    mcq('c1-q1', 1, 'ch1-p1', 'Evidence of the world’s earliest ploughed agricultural field was excavated at:', 'विश्व के प्राचीनतम जुते हुए खेत के साक्ष्य किस स्थान से मिले?', ['Ahar', 'Kalibangan', 'Ganeshwar', 'Bairath'], ['आहड़', 'कालीबंगा', 'गणेश्वर', 'बैराठ'], 1, 'Kalibangan (Hanumangarh) yielded grid-pattern ploughed field furrows from the pre-Harappan level.', 'कालीबंगा (हनुमानगढ़) के प्राक्-हड़प्पा स्तर से जुते खेत मिले।', { pyqBadge: 'PYQ: CET / RAS', difficulty: 'Easy' }),
+    mcq('c1-q2', 1, 'ch1-p1', 'Which site is known as the "Mother of Copper Age Civilizations" in India?', 'किस स्थल को भारत में "ताम्रयुगीन सभ्यताओं की जननी" कहा जाता है?', ['Ahar', 'Bagor', 'Ganeshwar', 'Gilund'], ['आहड़', 'बागोर', 'गणेश्वर', 'गिलूंड'], 2, 'Ganeshwar on Kantli river supplied pure copper artifacts to Harappan sites.', 'गणेश्वर (कांतली नदी) से 99% शुद्ध तांबे के उपकरण मिले।', { pyqBadge: 'PYQ: Patwari / VDO', difficulty: 'Easy' }),
+    mcq('c1-q3', 1, 'ch1-p1', 'Ashoka’s Bhabru Rock Edict was discovered at:', 'अशोक का भाब्रू शिलालेख कहाँ से प्राप्त हुआ था?', ['Kalibangan', 'Bairath (Viratnagar)', 'Noh', 'Rairh'], ['कालीबंगा', 'बैराठ (विराटनगर)', 'नोह', 'रैढ़'], 1, 'Captain Burt found the Bhabru Edict at Bijak-ki-Pahadi (Bairath) in 1837.', '1837 में कैप्टन बर्ट ने बैराठ की बीजक पहाड़ी से इसे खोजा।', { pyqBadge: 'PYQ: RAS Pre', difficulty: 'Easy' }),
+    mcq('c1-q4', 1, 'ch1-p1', 'Who founded the Mauryan Empire after overthrowing the Nanda Dynasty?', 'नंद वंश को समाप्त कर मौर्य साम्राज्य की स्थापना किसने की?', ['Ashoka', 'Bindusara', 'Chandragupta Maurya', 'Pushyamitra'], ['अशोक', 'बिंदुसार', 'चंद्रगुप्त मौर्य', 'पुष्यमित्र'], 2, 'Chandragupta Maurya founded the empire in 322 BCE guided by Chanakya (Kautilya).', 'चाणक्य के मार्गदर्शन में चंद्रगुप्त मौर्य ने 322 ई.पू. में स्थापना की।', { difficulty: 'Easy' }),
+    mcq('c1-q5', 1, 'ch1-p1', 'Who authored the famous treatise "Arthashastra"?', 'प्रसिद्ध ग्रंथ "अर्थशास्त्र" की रचना किसने की?', ['Megasthenes', 'Kautilya (Chanakya)', 'Kalidasa', 'Banabhatta'], ['मेगस्थनीज', 'कौटिल्य (चाणक्य)', 'कालिदास', 'बाणभट्ट'], 1, 'Arthashastra deals with statecraft, taxation, diplomacy, and espionage.', 'अर्थशास्त्र राजनीति, कर नीति व कूटनीति पर आधारित ग्रंथ है।', { difficulty: 'Easy' }),
+    mcq('c1-q6', 1, 'ch1-p1', 'Which ruler convened the Fourth Buddhist Council in Kashmir?', 'कश्मीर में चौथी बौद्ध संगीति किस शासक ने आयोजित करवाई?', ['Ashoka', 'Kalashoka', 'Kanishka', 'Harshavardhana'], ['अशोक', 'कालाशोक', 'कनिष्क', 'हर्षवर्धन'], 2, 'Kushan emperor Kanishka held the 4th Council at Kundalvana, presided by Vasumitra.', 'कुषाण शासक कनिष्क के काल में वसुमित्र की अध्यक्षता में हुई।', { pyqBadge: 'PYQ: RAS', difficulty: 'Moderate' }),
+    mcq('c1-q7', 1, 'ch1-p1', 'Which period is widely called the "Golden Age of Ancient India"?', 'किस काल को प्राचीन भारत का "स्वर्ण युग" कहा जाता है?', ['Maurya Period', 'Gupta Period', 'Kushan Period', 'Vedic Period'], ['मौर्य काल', 'गुप्त काल', 'कुषाण काल', 'वैदिक काल'], 1, 'The Gupta Era excelled in literature (Kalidasa), science (Aryabhata), and temple architecture.', 'गुप्त काल में विज्ञान, साहित्य व कला का अभूतपूर्व विकास हुआ।', { difficulty: 'Easy' }),
+    mcq('c1-q8', 1, 'ch1-p1', 'Ahar civilization developed on the banks of which river?', 'आहड़ सभ्यता किस नदी के किनारे विकसित हुई?', ['Ghaggar', 'Ayad (Bedach)', 'Kantli', 'Chambal'], ['घग्गर', 'आयड़ (बेड़च)', 'कांतली', 'चंबल'], 1, 'Ahar (Udaipur) is also called Tamravati Nagari and Aghatpur.', 'आहड़ को ताम्रवती नगरी व आघाटपुर भी कहा जाता है।', { pyqBadge: 'PYQ: CET / Patwari', difficulty: 'Easy' }),
+    mcq('c1-q9', 1, 'ch1-p1', 'The earliest evidence of animal husbandry in India was found at Bagor (Bhilwara) on the bank of:', 'भारत में पशुपालन के प्राचीनतम साक्ष्य बागोर (भीलवाड़ा) में किस नदी किनारे मिले?', ['Kothari', 'Banas', 'Luni', 'Mahi'], ['कोठारी', 'बनास', 'लूनी', 'माही'], 0, 'Bagor is a Mesolithic site excavated by V.N. Misra on the Kothari river.', 'बागोर (कोठारी नदी) से मध्य पाषाणकालीन पशुपालन प्रमाण मिले।', { pyqBadge: 'PYQ: VDO / CET', difficulty: 'Moderate' }),
+    mcq('c1-q10', 1, 'ch1-p1', 'Who built the Qutub Minar’s foundation in Delhi?', 'दिल्ली में कुतुब मीनार की नींव किसने रखी थी?', ['Iltutmish', 'Qutb-ud-din Aibak', 'Alauddin Khilji', 'Balban'], ['इल्तुतमिश', 'कुतुबुद्दीन ऐबक', 'अलाउद्दीन खिलजी', 'बल्बन'], 1, 'Aibak laid the foundation; Iltutmish completed the tower.', 'नींव ऐबक ने रखी तथा निर्माण इल्तुतमिश ने पूरा करवाया।', { difficulty: 'Easy' }),
+    mcq('c1-q11', 1, 'ch1-p1', 'Who introduced the "Market Control System" during the Delhi Sultanate?', 'दिल्ली सल्तनत में "बाजार नियंत्रण प्रणाली" किसने लागू की?', ['Balban', 'Alauddin Khilji', 'Muhammad bin Tughlaq', 'Firoz Shah'], ['बल्बन', 'अलाउद्दीन खिलजी', 'मोहम्मद बिन तुगलक', 'फ़िरोज़ शाह'], 1, 'Alauddin Khilji regulated prices to maintain a large standing army.', 'अलाउद्दीन खिलजी ने विशाल सेना हेतु कीमत नियंत्रण लागू किया।', { difficulty: 'Easy' }),
+    mcq('c1-q12', 1, 'ch1-p1', 'The First Battle of Panipat (1526) was fought between Babur and:', 'पानीपत का प्रथम युद्ध (1526) बाबर और किसके बीच हुआ?', ['Rana Sanga', 'Ibrahim Lodi', 'Hemu', 'Sher Shah'], ['राणा सांगा', 'इब्राहिम लोदी', 'हेमू', 'शेरशाह'], 1, 'Babur defeated Ibrahim Lodi using artillery/tulughma tactics to found the Mughal Empire.', 'बाबर ने इब्राहिम लोदी को हराकर मुगल साम्राज्य स्थापित किया।', { difficulty: 'Easy' }),
+    mcq('c1-q13', 1, 'ch1-p1', 'Who wrote "Akbarnama" and "Ain-i-Akbari"?', '"अकबरनामा" और "आइन-ए-अकबरी" की रचना किसने की?', ['Badauni', 'Abul Fazl', 'Faizi', 'Birbal'], ['बदायूंनी', 'अबुल फज़ल', 'फ़ैज़ी', 'बीरबल'], 1, 'Abul Fazl was one of Akbar’s nine jewels (Navratnas).', 'अबुल फज़ल अकबर के नवरत्नों में से एक थे।', { difficulty: 'Easy' }),
+    mcq('c1-q14', 1, 'ch1-p1', 'Which site in Rajasthan is called "Ancient Tatanagar" due to abundant iron smelting?', 'लौह सामग्री की प्रचुरता के कारण राजस्थान के किस स्थल को "प्राचीन टाटानगर" कहते हैं?', ['Rairh (Tonk)', 'Sunari', 'Bairath', 'Naliyasar'], ['रैढ़ (टोंक)', 'सुनारी', 'बैराठ', 'नलियासर'], 0, 'Rairh yielded thousands of iron tools and punch-marked silver coins.', 'रैढ़ (टोंक) से बड़ी मात्रा में लौह उपकरण व आहत मुद्राएं मिलीं।', { pyqBadge: 'PYQ: Patwari', difficulty: 'Moderate' }),
+    mcq('c1-q15', 1, 'ch1-p1', 'Who wrote the Sanskrit play "Abhijnanashakuntalam"?', '"अभिज्ञानशाकुंतलम्" के लेखक कौन हैं?', ['Kalidasa', 'Vishakhadatta', 'Bhasa', 'Shudraka'], ['कालिदास', 'विशाखदत्त', 'भास', 'शूद्रक'], 0, 'Kalidasa is called the Shakespeare of India; flourished in Chandragupta II’s court.', 'कालिदास चंद्रगुप्त द्वितीय (विक्रमादित्य) के दरबार में थे।', { difficulty: 'Easy' }),
+    mcq('c1-q16', 1, 'ch1-p1', 'Which Chinese pilgrim visited India during Harshavardhana’s reign?', 'हर्षवर्धन के शासनकाल में कौन सा चीनी यात्री भारत आया?', ['Fa-Hien', 'Hiuen Tsang (Xuanzang)', 'I-Tsing', 'Megasthenes'], ['फ़ाहियान', 'ह्वेनसांग', 'इत्सिंग', 'मेगस्थनीज'], 1, 'Hiuen Tsang wrote Si-Yu-Ki and studied at Nalanda University.', 'ह्वेनसांग ने "सी-यू-की" लिखी और भीनमाल/बैराठ की भी यात्रा की।', { pyqBadge: 'PYQ: CET / RAS', difficulty: 'Easy' }),
+    mcq('c1-q17', 1, 'ch1-p1', 'Who constructed the Grand Trunk Road (Sadak-e-Azam)?', 'ग्रांड ट्रंक रोड (सड़क-ए-आज़म) का निर्माण किसने करवाया?', ['Babur', 'Sher Shah Suri', 'Akbar', 'Aurangzeb'], ['बाबर', 'शेरशाह सूरी', 'अकबर', 'औरंगजेब'], 1, 'Sher Shah Suri also introduced the silver Rupiya currency.', 'शेरशाह सूरी ने चांदी का रुपया व सड़क-ए-आज़म बनवाया।', { difficulty: 'Easy' }),
+
+    // Part 2 (18–34)
+    mcq('c1-q18', 1, 'ch1-p2', 'Who founded the Brahmo Samaj in 1828?', '1828 में ब्रह्म समाज की स्थापना किसने की?', ['Swami Vivekananda', 'Raja Ram Mohan Roy', 'Dayanand Saraswati', 'Ishwar Chandra'], ['स्वामी विवेकानंद', 'राजा राममोहन राय', 'दयानंद सरस्वती', 'ईश्वरचंद्र'], 1, 'Raja Ram Mohan Roy pioneered the abolition of Sati (1829).', 'राजा राममोहन राय ने 1829 में सती प्रथा उन्मूलन में अहम भूमिका निभाई।', { pyqBadge: 'PYQ: CET', difficulty: 'Easy' }),
+    mcq('c1-q19', 1, 'ch1-p2', 'Where did Swami Dayanand Saraswati establish Paropkarini Sabha?', 'स्वामी दयानंद सरस्वती ने परोपकारिणी सभा की स्थापना कहाँ की?', ['Jaipur', 'Udaipur', 'Ajmer', 'Jodhpur'], ['जयपुर', 'उदयपुर', 'अजमेर', 'जोधपुर'], 1, 'Founded in Udaipur (1883); Dayanand attained nirvana in Ajmer.', 'उदयपुर में 1883 में स्थापना हुई; निर्वाण अजमेर में हुआ।', { pyqBadge: 'PYQ: RAS / CET', difficulty: 'Moderate' }),
+    mcq('c1-q20', 1, 'ch1-p2', 'Who was the first President of the Indian National Congress (1885)?', 'भारतीय राष्ट्रीय कांग्रेस के प्रथम अध्यक्ष (1885) कौन थे?', ['Dadabhai Naoroji', 'W.C. Bonnerjee', 'A.O. Hume', 'Gopal Krishna Gokhale'], ['दादाभाई नौरोजी', 'व्योमेश चंद्र बनर्जी', 'ए.ओ. ह्यूम', 'गोपाल कृष्ण गोखले'], 1, 'Held at Gokuldas Tejpal Sanskrit College, Bombay with 72 delegates.', 'बंबई में 72 प्रतिनिधियों के साथ प्रथम अधिवेशन हुआ।', { difficulty: 'Easy' }),
+    mcq('c1-q21', 1, 'ch1-p2', 'Who ordered the Partition of Bengal in 1905?', '1905 में बंगाल विभाजन किसने किया था?', ['Lord Ripon', 'Lord Curzon', 'Lord Minto', 'Lord Mountbatten'], ['लॉर्ड रिपन', 'लॉर्ड कर्जन', 'लॉर्ड मिंटो', 'लॉर्ड माउंटबेटन'], 1, 'Partition sparked the Swadeshi and Boycott movements.', 'इसके विरोध में स्वदेशी व बहिष्कार आंदोलन प्रारंभ हुआ।', { difficulty: 'Easy' }),
+    mcq('c1-q22', 1, 'ch1-p2', 'When did the Jallianwala Bagh massacre take place?', 'जलियांवाला बाग हत्याकांड कब हुआ था?', ['13 April 1919', '13 April 1920', '5 Feb 1922', '8 Aug 1942'], ['13 अप्रैल 1919', '13 अप्रैल 1920', '5 फरवरी 1922', '8 अगस्त 1942'], 0, 'General Dyer fired on a peaceful Baisakhi gathering in Amritsar.', 'अमृतसर में बैसाखी के दिन जनरल डायर ने गोली चलवाई।', { difficulty: 'Easy' }),
+    mcq('c1-q23', 1, 'ch1-p2', 'Which incident prompted Mahatma Gandhi to call off the Non-Cooperation Movement?', 'किस घटना के बाद गांधीजी ने असहयोग आंदोलन वापस लिया?', ['Jallianwala Bagh', 'Chauri Chaura incident', 'Kakori train action', 'Dandi March'], ['जलियांवाला बाग', 'चौरी-चौरा कांड', 'काकोरी कांड', 'दांडी मार्च'], 1, 'Violent clash at Chauri Chaura (Gorakhpur) on 4 Feb 1922.', 'गोरखपुर के चौरी-चौरा कांड (1922) के बाद आंदोलन स्थगित हुआ।', { pyqBadge: 'PYQ: Patwari', difficulty: 'Easy' }),
+    mcq('c1-q24', 1, 'ch1-p2', 'Who presided over the Lahore Session (1929) declaring "Purna Swaraj"?', '1929 के लाहौर अधिवेशन ("पूर्ण स्वराज") की अध्यक्षता किसने की?', ['Mahatma Gandhi', 'Jawaharlal Nehru', 'Subhas Chandra Bose', 'Sardar Patel'], ['महात्मा गांधी', 'जवाहरलाल नेहरू', 'सुभाष चंद्र बोस', 'सरदार पटेल'], 1, '26 January 1930 was celebrated as the first Independence Day pledge.', '26 जनवरी 1930 को प्रथम स्वतंत्रता दिवस मनाने का निर्णय हुआ।', { pyqBadge: 'PYQ: CET / RAS', difficulty: 'Easy' }),
+    mcq('c1-q25', 1, 'ch1-p2', 'Mahatma Gandhi gave the slogan "Do or Die" during which movement?', '"करो या मरो" का नारा महात्मा गांधी ने किस आंदोलन में दिया?', ['Swadeshi', 'Non-Cooperation', 'Civil Disobedience', 'Quit India (1942)'], ['स्वदेशी', 'असहयोग', 'सविनय अवज्ञा', 'भारत छोड़ो आंदोलन (1942)'], 3, 'Issued at Gowalia Tank Maidan, Bombay on 8 August 1942.', '8 अगस्त 1942 को बंबई से भारत छोड़ो आंदोलन शुरू हुआ।', { difficulty: 'Easy' }),
+    mcq('c1-q26', 1, 'ch1-p2', 'Who founded the "Forward Bloc" in 1939?', '1939 में "फॉरवर्ड ब्लॉक" की स्थापना किसने की?', ['Bhagat Singh', 'Subhas Chandra Bose', 'C.R. Das', 'M.N. Roy'], ['भगत सिंह', 'सुभाष चंद्र बोस', 'सी.आर. दास', 'एम.एन. रॉय'], 1, 'Formed after Bose resigned from the Congress presidency.', 'कांग्रेस अध्यक्ष पद से त्यागपत्र के बाद सुभाष बाबू ने स्थापना की।', { difficulty: 'Easy' }),
+    mcq('c1-q27', 1, 'ch1-p2', 'The Poona Pact (1932) was signed between Mahatma Gandhi and:', 'पूना पैक्ट (1932) महात्मा गांधी और किसके बीच हुआ?', ['Jinnah', 'Dr. B.R. Ambedkar', 'Lord Irwin', 'Nehru'], ['जिन्ना', 'डॉ. बी.आर. अंबेडकर', 'लॉर्ड इरविन', 'नेहरू'], 1, 'Replaced separate electorates with reserved seats for depressed classes.', 'दलित वर्गों हेतु संयुक्त निर्वाचन में आरक्षित सीटों पर सहमति बनी।', { pyqBadge: 'PYQ: RAS Pre', difficulty: 'Moderate' }),
+    mcq('c1-q28', 1, 'ch1-p2', 'Who wrote "Poverty and Un-British Rule in India"?', '"पावर्टी एंड अन-ब्रिटिश रूल इन इंडिया" किसने लिखी?', ['R.C. Dutt', 'Dadabhai Naoroji', 'Tilak', 'Gokhale'], ['आर.सी. दत्त', 'दादाभाई नौरोजी', 'तिलक', 'गोखले'], 1, 'Introduced the famous "Drain of Wealth" theory.', 'इसमें "धन निष्कासन का सिद्धांत" प्रस्तुत किया गया।', { difficulty: 'Easy' }),
+    mcq('c1-q29', 1, 'ch1-p2', 'Who was the first Indian woman President of INC (1925)?', 'भारतीय राष्ट्रीय कांग्रेस की प्रथम भारतीय महिला अध्यक्ष कौन थीं?', ['Annie Besant', 'Sarojini Naidu', 'Sucheta Kripalani', 'Indira Gandhi'], ['एनी बेसेंट', 'सरोजिनी नायडू', 'सुचेता कृपलानी', 'इंदिरा गांधी'], 1, 'Annie Besant was the first woman (1917); Sarojini Naidu was the first Indian woman (Kanpur, 1925).', 'सरोजिनी नायडू (कानपुर, 1925) प्रथम भारतीय महिला अध्यक्ष थीं।', { pyqBadge: 'PYQ: CET', difficulty: 'Easy' }),
+    mcq('c1-q30', 1, 'ch1-p2', 'Which act introduced Dyarchy in the provinces in British India?', 'किस अधिनियम ने ब्रिटिश भारत के प्रांतों में द्वैध शासन लागू किया?', ['1909 Act', '1919 Act (Montagu–Chelmsford)', '1935 Act', '1947 Act'], ['1909 अधिनियम', '1919 अधिनियम', '1935 अधिनियम', '1947 अधिनियम'], 1, '1919 introduced provincial dyarchy; 1935 abolished it and gave provincial autonomy.', '1919 ने प्रांतों में द्वैध शासन लागू किया व 1935 ने समाप्त किया।', { pyqBadge: 'PYQ: RAS', difficulty: 'Moderate' }),
+    mcq('c1-q31', 1, 'ch1-p2', 'Who was the last Viceroy of British India?', 'ब्रिटिश भारत के अंतिम वायसराय कौन थे?', ['Lord Wavell', 'Lord Linlithgow', 'Lord Mountbatten', 'C. Rajagopalachari'], ['लॉर्ड वेवेल', 'लॉर्ड लिनलिथगो', 'लॉर्ड माउंटबेटन', 'सी. राजगोपालाचारी'], 2, 'C. Rajagopalachari became the first and last Indian Governor-General.', 'माउंटबेटन अंतिम वायसराय व राजगोपालाचारी प्रथम भारतीय गवर्नर-जनरल थे।', { difficulty: 'Easy' }),
+    mcq('c1-q32', 1, 'ch1-p2', 'Who started the Marathi newspaper "Kesari"?', 'मराठी समाचार पत्र "केसरी" किसने शुरू किया?', ['Gokhale', 'Bal Gangadhar Tilak', 'Lala Lajpat Rai', 'Bipin Chandra Pal'], ['गोखले', 'बाल गंगाधर तिलक', 'लाला लाजपत राय', 'बिपिन चंद्र पाल'], 1, 'Tilak edited Kesari (Marathi) and Maratha (English).', 'तिलक ने केसरी (मराठी) व मराठा (अंग्रेज़ी) पत्र निकाले।', { difficulty: 'Easy' }),
+    mcq('c1-q33', 1, 'ch1-p2', 'When was the Cabinet Mission sent to India?', 'कैबिनेट मिशन भारत कब आया था?', ['1942', '1945', '1946', '1947'], ['1942', '1945', '1946', '1947'], 2, 'Pethick-Lawrence, Stafford Cripps, and A.V. Alexander led the 1946 mission framing the Constituent Assembly.', '1946 के कैबिनेट मिशन के तहत संविधान सभा का गठन हुआ।', { pyqBadge: 'PYQ: CET / RAS', difficulty: 'Easy' }),
+    mcq('c1-q34', 1, 'ch1-p2', 'Who played the pivotal role in integrating 565 princely states into India?', 'भारत की 565 रियासतों के एकीकरण में मुख्य भूमिका किसकी थी?', ['Jawaharlal Nehru', 'Sardar Vallabhbhai Patel', 'Rajendra Prasad', 'Ambedkar'], ['जवाहरलाल नेहरू', 'सरदार वल्लभभाई पटेल', 'राजेंद्र प्रसाद', 'अंबेडकर'], 1, 'Assisted by V.P. Menon, Sardar Patel earned the title "Iron Man of India".', 'वी.पी. मेनन के सहयोग से सरदार पटेल ने एकीकरण पूर्ण किया।', { difficulty: 'Easy' }),
+
+    // Part 3 (35–52)
+    mcq('c1-q35', 1, 'ch1-p3', 'The Battle of Haldighati was fought on:', 'हल्दीघाटी का युद्ध कब लड़ा गया था?', ['18 June 1576', '15 May 1576', '12 April 1582', '17 March 1527'], ['18 जून 1576', '15 मई 1576', '12 अप्रैल 1582', '17 मार्च 1527'], 0, 'Fought between Maharana Pratap and Mughal commander Man Singh (1527 = Khanwa).', 'महाराणा प्रताप व मुगल सेनापति मानसिंह के बीच 18 जून 1576 को हुआ।', { pyqBadge: 'PYQ: CET / Patwari', difficulty: 'Easy' }),
+    mcq('c1-q36', 1, 'ch1-p3', 'Who built the Victory Tower (Vijay Stambh) at Chittorgarh Fort?', 'चित्तौड़गढ़ दुर्ग में विजय स्तंभ का निर्माण किसने करवाया?', ['Rana Sanga', 'Maharana Kumbha', 'Rana Ratan Singh', 'Maharana Pratap'], ['राणा सांगा', 'महाराणा कुंभा', 'राणा रतन सिंह', 'महाराणा प्रताप'], 1, 'Built after defeating Mahmud Khilji of Malwa in Battle of Sarangpur (1437).', 'सारंगपुर विजय (1437) के उपलक्ष्य में कुंभा ने विजय स्तंभ बनवाया।', { pyqBadge: 'PYQ: CET / VDO', difficulty: 'Easy' }),
+    mcq('c1-q37', 1, 'ch1-p3', 'Which fort’s 36 km long fortification is called the "Great Wall of India"?', 'किस दुर्ग की 36 किमी लंबी दीवार "भारत की महान दीवार" कहलाती है?', ['Chittorgarh', 'Kumbhalgarh', 'Mehrangarh', 'Nahargarh'], ['चित्तौड़गढ़', 'कुंभलगढ़', 'मेहरानगढ़', 'नाहरगढ़'], 1, 'Built by Maharana Kumbha; architect was Mandan.', 'महाराणा कुंभा द्वारा निर्मित कुंभलगढ़ के वास्तुकार मंडन थे।', { pyqBadge: 'PYQ: Patwari', difficulty: 'Easy' }),
+    mcq('c1-q38', 1, 'ch1-p3', 'Where did the 1857 Revolt first begin in Rajasthan?', 'राजस्थान में 1857 की क्रांति की शुरुआत सर्वप्रथम कहाँ से हुई?', ['Kota', 'Nasirabad', 'Erinpura', 'Neemuch'], ['कोटा', 'नसीराबाद', 'एरिनपुरा', 'नीमच'], 1, 'Started on 28 May 1857 at Nasirabad cantonment (Ajmer).', '28 मई 1857 को नसीराबाद छावनी से क्रांति शुरू हुई।', { pyqBadge: 'PYQ: CET 2024', difficulty: 'Easy' }),
+    mcq('c1-q39', 1, 'ch1-p3', 'Who led the famous 1857 rebel victory at Auwa (Battle of Bithoda & Chelawas)?', 'आउवा में 1857 की क्रांति (बिठौड़ा व चेलावास युद्ध) का नेतृत्व किसने किया?', ['Lala Jaydayal', 'Thakur Kushal Singh', 'Tantya Tope', 'Mehrab Khan'], ['लाला जयदयाल', 'ठाकुर कुशाल सिंह', 'तात्या टोपे', 'मेहराब खान'], 1, 'Thakur Kushal Singh of Auwa defeated British/Jodhpur forces.', 'आउवा के ठाकुर कुशाल सिंह ने अंग्रेज़ी सेना को परास्त किया।', { pyqBadge: 'PYQ: RAS Pre', difficulty: 'Easy' }),
+    mcq('c1-q40', 1, 'ch1-p3', 'Who was the chief leader of the Bijolia Peasant Movement in its second phase (1916)?', 'बिजौलिया किसान आंदोलन के द्वितीय चरण के प्रमुख नेता कौन थे?', ['Govind Giri', 'Vijay Singh Pathik', 'Motilal Tejawat', 'Sadhu Sitaram Das'], ['गोविंद गिरि', 'विजय सिंह पथिक', 'मोतीलाल तेजावत', 'साधु सीताराम दास'], 1, 'Original name Bhoop Singh; founded Rajasthan Seva Sangh (1919).', 'विजय सिंह पथिक (भूप सिंह) ने 1917 में उपरमाल पंच बोर्ड बनाया।', { pyqBadge: 'PYQ: CET / RAS', difficulty: 'Easy' }),
+    mcq('c1-q41', 1, 'ch1-p3', 'Who founded the city of Jaipur in 1727?', '1727 में जयपुर शहर की स्थापना किसने की?', ['Mirza Raja Jai Singh', 'Sawai Jai Singh II', 'Sawai Pratap Singh', 'Sawai Ram Singh II'], ['मिर्जा राजा जयसिंह', 'सवाई जयसिंह द्वितीय', 'सवाई प्रताप सिंह', 'सवाई रामसिंह द्वितीय'], 1, 'Architect Vidyadhar Bhattacharya designed Jaipur on Vastu principles.', 'वास्तुकार विद्याधर भट्टाचार्य की सहायता से सवाई जयसिंह द्वितीय ने बसाया।', { difficulty: 'Easy' }),
+    mcq('c1-q42', 1, 'ch1-p3', 'When is "Rajasthan Day" celebrated?', '"राजस्थान दिवस" कब मनाया जाता है?', ['18 March', '30 March', '15 May', '1 November'], ['18 मार्च', '30 मार्च', '15 मई', '1 नवंबर'], 1, 'Commemorates formation of Greater (Vrihat) Rajasthan on 30 March 1949.', '30 मार्च 1949 को वृहत् राजस्थान के गठन की स्मृति में।', { pyqBadge: 'PYQ: Patwari', difficulty: 'Easy' }),
+    mcq('c1-q43', 1, 'ch1-p3', 'Battle of Khanwa (17 March 1527) was fought between Babur and:', 'खानवा का युद्ध (1527) बाबर और किसके बीच लड़ा गया?', ['Maharana Pratap', 'Rana Sanga', 'Rao Maldeo', 'Prithviraj Chauhan'], ['महाराणा प्रताप', 'राणा सांगा', 'राव मालदेव', 'पृथ्वीराज चौहान'], 1, 'Fought near Rupwas (Bharatpur); solidified Mughal rule in North India.', 'भरतपुर के पास हुए इस युद्ध में राणा सांगा के घायल होने पर झाला अज्जा ने छत्र संभाला।', { pyqBadge: 'PYQ: CET', difficulty: 'Easy' }),
+    mcq('c1-q44', 1, 'ch1-p3', 'Who founded Jodhpur city and Mehrangarh Fort in 1459?', '1459 में जोधपुर शहर व मेहरानगढ़ दुर्ग की स्थापना किसने की?', ['Rao Bika', 'Rao Jodha', 'Rao Maldeo', 'Rao Chandrasen'], ['राव बीका', 'राव जोधा', 'राव मालदेव', 'राव चंद्रसेन'], 1, 'Built on Chidiya Tuk hill.', 'चिड़ियाटूक पहाड़ी पर राव जोधा ने स्थापना की।', { difficulty: 'Easy' }),
+    mcq('c1-q45', 1, 'ch1-p3', 'Who was called "The Forgotten Hero" (Marwar ka Bhula-Bisra Nayak)?', '"मारवाड़ का भूला-बिसरा नायक" किसे कहा जाता है?', ['Rao Maldeo', 'Rao Chandrasen', 'Jaswant Singh', 'Durgadas Rathore'], ['राव मालदेव', 'राव चंद्रसेन', 'जसवंत सिंह', 'दुर्गादास राठौड़'], 1, 'Rao Chandrasen refused Akbar’s suzerainty like Maharana Pratap.', 'राव चंद्रसेन ने आजीवन अकबर की अधीनता स्वीकार नहीं की।', { pyqBadge: 'PYQ: RAS / CET', difficulty: 'Easy' }),
+    mcq('c1-q46', 1, 'ch1-p3', 'Who founded the "Samp Sabha" (1883) for Bhil awakening?', 'भील जनजागृति हेतु "संप सभा" (1883) की स्थापना किसने की?', ['Motilal Tejawat', 'Govind Giri', 'Manikya Lal Verma', 'Bhogilal Pandya'], ['मोतीलाल तेजावत', 'गोविंद गिरि', 'माणिक्य लाल वर्मा', 'भोगीलाल पंड्या'], 1, 'Led the Mangarh Dham massacre event of 1913 (Banswara).', 'गोविंद गिरि ने 1913 में मानगढ़ धाम आंदोलन का नेतृत्व किया।', { pyqBadge: 'PYQ: VDO / CET', difficulty: 'Easy' }),
+    mcq('c1-q47', 1, 'ch1-p3', 'The Battle of Giri-Sumel (1544) was fought between Sher Shah Suri and:', 'गिरी-सुमेल युद्ध (1544) शेरशाह सूरी व किसके बीच हुआ?', ['Rana Sanga', 'Rao Maldeo (Jaita-Kumpa)', 'Rao Jodha', 'Prithviraj III'], ['राणा सांगा', 'राव मालदेव (जैता-कूंपा)', 'राव जोधा', 'पृथ्वीराज तृतीय'], 1, 'Sher Shah famously remarked: "I nearly lost the empire of Hindustan for a handful of bajra."', 'शेरशाह ने कहा था: "मुट्ठी भर बाजरे के लिए हिंदुस्तान की बादशाहत खो देता।"', { pyqBadge: 'PYQ: RAS Pre', difficulty: 'Moderate' }),
+    mcq('c1-q48', 1, 'ch1-p3', 'Who authored the famous epic "Prithviraj Raso"?', '"पृथ्वीराज रासो" महाकाव्य के रचयिता कौन थे?', ['Jayanaka', 'Chand Bardai', 'Surya Mall Mishran', 'Kaviraj Shyamaldas'], ['जयानक', 'चंदबरदाई', 'सूर्यमल्ल मिश्रण', 'कविराज श्यामलदास'], 1, 'Chand Bardai was Prithviraj Chauhan III’s court poet; Jayanaka wrote Prithviraj Vijaya.', 'चंदबरदाई ने पृथ्वीराज रासो व जयानक ने पृथ्वीराज विजय लिखा।', { pyqBadge: 'PYQ: Patwari', difficulty: 'Easy' }),
+    mcq('c1-q49', 1, 'ch1-p3', 'Which integration stage brought Jaipur, Jodhpur, Jaisalmer, and Bikaner into Rajasthan?', 'किस चरण में जयपुर, जोधपुर, जैसलमेर व बीकानेर का विलय हुआ?', ['2nd Phase', '3rd Phase', '4th Phase (Vrihat Rajasthan)', '6th Phase'], ['द्वितीय चरण', 'तृतीय चरण', 'चतुर्थ चरण (वृहत् राजस्थान)', 'षष्ठम चरण'], 2, '30 March 1949; Sardar Patel inaugurated Vrihat Rajasthan in Jaipur.', '30 मार्च 1949 को वृहत् राजस्थान में चारों बड़ी रियासतें मिलीं।', { pyqBadge: 'PYQ: CET', difficulty: 'Easy' }),
+    mcq('c1-q50', 1, 'ch1-p3', 'Who composed the revolutionary poem "Chetavani Ra Chungatya"?', '"चेतावनी रा चूंगट्या" नामक क्रांतिकारी सोरठे किसने लिखे?', ['Arjun Lal Sethi', 'Kesari Singh Barhath', 'Pratap Singh Barhath', 'Sagarmal Gopa'], ['अर्जुन लाल सेठी', 'केसरी सिंह बारहठ', 'प्रताप सिंह बारहठ', 'सागरमल गोपा'], 1, 'Written to stop Maharana Fateh Singh from attending the 1903 Delhi Durbar.', 'महाराणा फ़तेहसिंह को 1903 के दिल्ली दरबार में जाने से रोकने हेतु लिखे।', { pyqBadge: 'PYQ: CET / RAS', difficulty: 'Moderate' }),
+    mcq('c1-q51', 1, 'ch1-p3', 'Who authored the monumental Mewar history "Vir Vinod"?', 'मेवाड़ के प्रसिद्ध इतिहास ग्रंथ "वीर विनोद" के लेखक कौन हैं?', ['Gaurishankar Ojha', 'Kaviraj Shyamaldas', 'Muhnot Nainsi', 'Colonel James Tod'], ['गौरीशंकर ओझा', 'कविराज श्यामलदास', 'मुहणोत नैणसी', 'कर्नल जेम्स टॉड'], 1, 'Commissioned by Maharana Sajjan Singh of Mewar.', 'श्यामलदास के अनुसार 84 में से 32 दुर्ग राणा कुंभा ने बनवाए।', { pyqBadge: 'PYQ: Patwari / VDO', difficulty: 'Easy' }),
+    mcq('c1-q52', 1, 'ch1-p3', 'Who wrote "Annals and Antiquities of Rajasthan" and is called "Ghode Wala Baba"?', '"एनाल्स एंड एंटीक्विटीज ऑफ राजस्थान" के लेखक ("घोड़े वाले बाबा") कौन हैं?', ['George Thomas', 'Colonel James Tod', 'L.P. Tessitori', 'Vincent Smith'], ['जॉर्ज थॉमस', 'कर्नल जेम्स टॉड', 'एल.पी. टेसीटोरी', 'विन्सेंट स्मिथ'], 1, 'Published in 1829; popularized the name "Rajasthan".', '1829 में प्रकाशित इस पुस्तक में सर्वप्रथम "राजस्थान" शब्द का प्रयोग हुआ।', { difficulty: 'Easy' }),
+
+    // Part 4 (53–70)
+    mcq('c1-q53', 1, 'ch1-p4', 'Which folk deity is NOT counted among Rajasthan’s "Panch Pirs"?', 'निम्न में से कौन से लोकदेवता राजस्थान के "पंचपीर" में शामिल नहीं हैं?', ['Ramdevji', 'Pabuji', 'Gogaji', 'Tejaji'], ['रामदेवजी', 'पाबूजी', 'गोगाजी', 'तेजाजी'], 3, 'Panch Pirs: Pabuji, Hadbuji, Ramdevji, Mehaji Mangaliya, Gogaji.', 'तेजाजी अत्यंत पूजनीय हैं पर पारंपरिक पंचपीर में शामिल नहीं हैं।', { pyqBadge: 'PYQ: CET / Patwari', difficulty: 'Easy' }),
+    mcq('c1-q54', 1, 'ch1-p4', 'The famous painting "Bani Thani" belongs to which school of painting?', 'प्रसिद्ध चित्र "बणी-ठणी" किस चित्रकला शैली से संबंधित है?', ['Bundi', 'Mewar', 'Kishangarh', 'Kota'], ['बूंदी', 'मेवाड़', 'किशनगढ़', 'कोटा'], 2, 'Painted by Nihal Chand under Sawant Singh (Nagari Das); called "Mona Lisa of India".', 'निहालचंद द्वारा निर्मित बणी-ठणी को "भारत की मोनालिसा" कहा जाता है।', { pyqBadge: 'PYQ: CET / VDO', difficulty: 'Easy' }),
+    mcq('c1-q55', 1, 'ch1-p4', 'Which folk dance of Rajasthan is listed in UNESCO Intangible Cultural Heritage (2010)?', 'राजस्थान का कौन सा लोक नृत्य यूनेस्को की अमूर्त सांस्कृतिक विरासत सूची में है?', ['Ghoomar', 'Kalbelia', 'Bhavai', 'Gair'], ['घूमर', 'कालबेलिया', 'भवई', 'गैर'], 1, 'Global icon Gulabo Sapera popularized Kalbelia internationally.', 'गुलाबो सपेरा ने कालबेलिया नृत्य को विश्व स्तर पर पहचान दिलाई।', { pyqBadge: 'PYQ: RAS Pre', difficulty: 'Easy' }),
+    mcq('c1-q56', 1, 'ch1-p4', 'Where is the famous Pushkar Fair (Kartik Purnima) held?', 'प्रसिद्ध पुष्कर मेला (कार्तिक पूर्णिमा) किस जिले में लगता है?', ['Jaipur', 'Ajmer', 'Bikaner', 'Nagaur'], ['जयपुर', 'अजमेर', 'बीकानेर', 'नागौर'], 1, 'World-renowned camel & livestock fair and Brahma Temple pilgrimage.', 'पुष्कर मेला अजमेर जिले में कार्तिक पूर्णिमा को आयोजित होता है।', { difficulty: 'Easy' }),
+    mcq('c1-q57', 1, 'ch1-p4', 'Who founded the Bishnoi sect with 29 rules?', '29 नियमों वाले बिश्नोई संप्रदाय के संस्थापक कौन थे?', ['Sant Jasnath', 'Sant Jambhoji', 'Dadu Dayal', 'Sant Pipa'], ['संत जसनाथ', 'संत जांभोजी', 'दादू दयाल', 'संत पीपा'], 1, 'Sant Jambhoji was born at Pipasar (Nagaur) and established his main seat at Mukam (Bikaner).', 'संत जांभोजी का जन्म पीपासर (नागौर) में हुआ; मुख्य पीठ मुकाम (बीकानेर)।', { pyqBadge: 'PYQ: Patwari / CET', difficulty: 'Easy' }),
+    mcq('c1-q58', 1, 'ch1-p4', 'Where is the famous Hawa Mahal (built 1799 by Sawai Pratap Singh) located?', '1799 में सवाई प्रताप सिंह द्वारा निर्मित हवामहल कहाँ स्थित है?', ['Udaipur', 'Jaipur', 'Bikaner', 'Alwar'], ['उदयपुर', 'जयपुर', 'बीकानेर', 'अलवर'], 1, '5-story Krishna-crown-shaped palace with 953 jharokhas (architect Lalchand Usta).', '5 मंजिला हवामहल में 953 झरोखे हैं; वास्तुकार लालचंद उस्ता।', { difficulty: 'Easy' }),
+    mcq('c1-q59', 1, 'ch1-p4', 'Which fort in Rajasthan is famous as a "Jaldurg" (Water Fort)?', 'राजस्थान का सर्वश्रेष्ठ "जलदुर्ग" कौन सा है?', ['Mehrangarh', 'Gagron Fort', 'Jaisalmer Fort', 'Jaigarh'], ['मेहरानगढ़', 'गागरोन दुर्ग', 'जैसलमेर दुर्ग', 'जयगढ़'], 1, 'Gagron (Jhalawar) stands without foundation at the confluence of Ahu & Kali Sindh rivers.', 'गागरोन (झालावाड़) आहू व कालीसिंध नदियों के संगम पर स्थित है।', { pyqBadge: 'PYQ: CET / VDO', difficulty: 'Easy' }),
+    mcq('c1-q60', 1, 'ch1-p4', 'Which craft of Jaipur is globally renowned for Persian-origin quartz/turqoise glazing?', 'जयपुर की कौन सी विश्व प्रसिद्ध कला क्वार्ट्ज व फिरोजा रंग की चमक के लिए जानी जाती है?', ['Thewa Art', 'Blue Pottery', 'Usta Art', 'Phad Painting'], ['थेवा कला', 'ब्लू पॉटरी', 'उस्ता कला', 'फड़ चित्रण'], 1, 'Revived internationally by Padma Shri Kripal Singh Shekhawat.', 'कृपाल सिंह शेखावत ने ब्लू पॉटरी को अंतर्राष्ट्रीय ख्याति दिलाई।', { pyqBadge: 'PYQ: CET', difficulty: 'Easy' }),
+    mcq('c1-q61', 1, 'ch1-p4', 'Where is "Thewa Art" (gold work on green glass) exclusively practiced?', '"थेवा कला" (कांच पर सोने की नक्काशी) किस जिले की पहचान है?', ['Shahpura', 'Pratapgarh', 'Bikaner', 'Barmer'], ['शाहपुरा', 'प्रतापगढ़', 'बीकानेर', 'बाड़मेर'], 1, 'Practiced by the Soni family of Pratapgarh (GI Tagged).', 'प्रतापगढ़ का सोनी परिवार थेवा कला के लिए प्रसिद्ध है।', { pyqBadge: 'PYQ: Patwari / CET', difficulty: 'Easy' }),
+    mcq('c1-q62', 1, 'ch1-p4', 'Which fort is famous for its golden yellow sandstone ("Sonar Quila")?', 'पीले बलुआ पत्थर से निर्मित "सोनार किला" किस जिले में है?', ['Jodhpur', 'Jaisalmer', 'Bikaner', 'Churu'], ['जोधपुर', 'जैसलमेर', 'बीकानेर', 'चूरू'], 1, 'Built by Rawal Jaisal in 1155 CE; famous for 2.5 Sake and living fort heritage.', 'राव जैसल द्वारा निर्मित जैसलमेर दुर्ग "ढाई साके" हेतु प्रसिद्ध है।', { difficulty: 'Easy' }),
+    mcq('c1-q63', 1, 'ch1-p4', 'Which fair is known as the "Kumbh of the Tribals" (Adivasiyon ka Kumbh)?', '"आदिवासियों का कुंभ" किस मेले को कहा जाता है?', ['Pushkar Fair', 'Beneshwar Fair', 'Ramdevra Fair', 'Kaila Devi Fair'], ['पुष्कर मेला', 'बेणेश्वर मेला', 'रामदेवरा मेला', 'कैला देवी मेला'], 1, 'Held at the Triveni Sangam of Som, Mahi, and Jakham rivers in Dungarpur (Magh Purnima).', 'डूंगरपुर में सोम-माही-जाखम के त्रिवेणी संगम पर माघ पूर्णिमा को लगता है।', { pyqBadge: 'PYQ: VDO / CET', difficulty: 'Easy' }),
+    mcq('c1-q64', 1, 'ch1-p4', 'Where is Karni Mata Temple (famous for white rats / "Kaba") located?', 'सफेद चूहों ("काबा") के लिए प्रसिद्ध करणी माता मंदिर कहाँ स्थित है?', ['Nokha', 'Deshnok (Bikaner)', 'Kolayat', 'Osian'], ['नोखा', 'देशनोक (बीकानेर)', 'कोलायत', 'ओसियां'], 1, 'Kuldevi of the Rathore rulers of Bikaner.', 'देशनोक (बीकानेर) बीकानेर के राठौड़ों की कुलदेवी का धाम है।', { difficulty: 'Easy' }),
+    mcq('c1-q65', 1, 'ch1-p4', 'Which folk dance involves balancing multiple brass pots on the head and dancing on glass?', 'सिर पर अनेक मटके रखकर कांच/तलवार पर नाचने वाला लोक नृत्य कौन सा है?', ['Ghoomar', 'Bhavai', 'Chari', 'Kachchhi Ghodi'], ['घूमर', 'भवई', 'चरी', 'कच्ची घोड़ी'], 1, 'Originates mainly in Mewar; popularized by Bagaji Jat & Daya Ram.', 'भवई नृत्य अपनी संतुलन व चमत्कारिक कला के लिए प्रसिद्ध है।', { pyqBadge: 'PYQ: CET', difficulty: 'Easy' }),
+    mcq('c1-q66', 1, 'ch1-p4', 'Where is the main shrine of Dadu Dayal (founder of Dadu Panth)?', 'दादू पंथ की मुख्य पीठ कहाँ स्थित है?', ['Khetri', 'Naraina (Jaipur)', 'Shahpura', 'Bhinmal'], ['खेतड़ी', 'नरेना (जयपुर)', 'शाहपुरा', 'भीनमाल'], 1, 'Dadu Dayal is often called the "Kabir of Rajasthan".', 'दादू दयाल को "राजस्थान का कबीर" कहा जाता है; मुख्य पीठ नरेना।', { pyqBadge: 'PYQ: Patwari', difficulty: 'Easy' }),
+    mcq('c1-q67', 1, 'ch1-p4', 'Which style is famous for "Phad Painting" (scroll narratives of Pabuji & Devnarayanji)?', '"फड़ चित्रण" के लिए कौन सा स्थान प्रसिद्ध है?', ['Kishangarh', 'Shahpura (Bhilwara)', 'Nathdwara', 'Sanganer'], ['किशनगढ़', 'शाहपुरा (भीलवाड़ा)', 'नाथद्वारा', 'सांगानेर'], 1, 'Joshi family of Shahpura pioneered Phad scrolls (Padma Shri Shrilal Joshi).', 'शाहपुरा का जोशी परिवार फड़ चित्रकला में विश्व प्रसिद्ध है।', { pyqBadge: 'PYQ: CET / VDO', difficulty: 'Easy' }),
+    mcq('c1-q68', 1, 'ch1-p4', 'Where are the exquisite marble Dilwara Jain Temples located?', 'प्रसिद्ध संगमरमर देलवाड़ा जैन मंदिर कहाँ स्थित हैं?', ['Ranakpur', 'Mount Abu (Sirohi)', 'Osian', 'Kumbhalgarh'], ['रणकपुर', 'माउंट आबू (सिरोही)', 'ओसियां', 'कुंभलगढ़'], 1, 'Includes Vimal Vasahi (1031 CE) and Luna Vasahi temples.', 'सिरोही के माउंट आबू में विमल वसही व लूण वसही प्रमुख जैन मंदिर हैं।', { difficulty: 'Easy' }),
+    mcq('c1-q69', 1, 'ch1-p4', 'Which folk musical instrument is played by Langa & Manganiyar artists using a bow?', 'लंगा व मांगणियार कलाकारों द्वारा गज से बजाया जाने वाला प्रमुख तत वाद्य कौन सा है?', ['Algoza', 'Kamaycha / Sarangi', 'Ravanhattha', 'Dholak'], ['अलगोजा', 'कामायचा / सारंगी', 'रावणहत्था', 'ढोलक'], 1, 'Kamaycha (also known as "Rani of folk instruments") is signature to western Rajasthan.', 'कामायचा पश्चिमी राजस्थान का प्रसिद्ध तत वाद्य यंत्र है।', { pyqBadge: 'PYQ: RAS / CET', difficulty: 'Moderate' }),
+    mcq('c1-q70', 1, 'ch1-p4', 'In which district is the world-famous "Brahma Temple" situated?', 'विश्व प्रसिद्ध "ब्रह्मा मंदिर" राजस्थान के किस जिले में स्थित है?', ['Jaipur', 'Ajmer (Pushkar)', 'Udaipur', 'Banswara'], ['जयपुर', 'अजमेर (पुष्कर)', 'उदयपुर', 'बांसवाड़ा'], 1, 'Pushkar holds India’s most renowned ancient temple dedicated to Lord Brahma.', 'अजमेर के पुष्कर में स्थित प्राचीन ब्रह्मा मंदिर विश्व प्रसिद्ध है।', { difficulty: 'Easy' }),
+  ],
+};

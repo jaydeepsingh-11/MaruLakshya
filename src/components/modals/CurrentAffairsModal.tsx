@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { CurrentAffairsArticle, SiteSettings } from '../../types';
 import { SafeImage } from '../ui/JharokhaMotif';
+import { localizeCategory, localizeCommonText, useLanguage } from '../../contexts/LanguageContext';
 
 interface CurrentAffairsModalProps {
   article: CurrentAffairsArticle | null;
@@ -28,12 +29,14 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
   isBookmarked = false,
   onToggleBookmark,
 }) => {
-  const [lang, setLang] = useState<'bilingual' | 'en' | 'hi'>('bilingual');
+  const { isHi } = useLanguage();
+  const [lang, setLang] = useState<'bilingual' | 'en' | 'hi'>(isHi ? 'hi' : 'bilingual');
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
 
   useEffect(() => {
     setQuizAnswers({});
-  }, [article?.id]);
+    setLang(isHi ? 'hi' : 'bilingual');
+  }, [article?.id, isHi]);
 
   if (!article) return null;
 
@@ -55,17 +58,17 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
       >
         <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-[#FED7AA] bg-[#FFFBEB]">
           <div className="flex items-center gap-2 text-xs font-medium text-[#7C2D12] min-w-0 truncate">
-            <span>{article.category}</span>
+            <span>{localizeCategory(article.category, isHi)}</span>
             <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{article.date}</span>
+            <span className="tabular-nums">{localizeCommonText(article.date, isHi)}</span>
             <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{article.readTime}</span>
+            <span className="tabular-nums">{localizeCommonText(article.readTime, isHi)}</span>
             {article.aiGenerated && (
               <>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1 text-[#C2410C] font-semibold">
                   <Sparkles className="w-3 h-3 text-[#D97706]" />
-                  <span>AI Verified Digest</span>
+                  <span>{isHi ? 'AI सत्यापित सार' : 'AI Verified Digest'}</span>
                 </span>
               </>
             )}
@@ -141,7 +144,9 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
             )}
             <p className="text-xs font-medium text-[#C2410C] pt-1 flex items-center gap-1.5">
               <Languages className="w-3.5 h-3.5 shrink-0" />
-              <span>Exam Relevance: {article.examRelevance}</span>
+              <span>
+                {isHi ? 'परीक्षा उपयोगिता:' : 'Exam Relevance:'} {article.examRelevance}
+              </span>
             </p>
           </div>
 
@@ -170,7 +175,7 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
 
           <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-5 space-y-2.5">
             <h4 className="text-sm font-semibold text-[#7C2D12]">
-              Key Revision Facts for RPSC &amp; RSSB
+              {isHi ? 'RPSC एवं RSSB मुख्य रिवीजन तथ्य' : 'Key Revision Facts for RPSC & RSSB'}
             </h4>
             <ul className="space-y-2">
               {article.keyFacts.map((fact, idx) => (
@@ -189,16 +194,24 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
                 <div className="space-y-0.5">
                   <h4 className="text-sm font-bold text-[#7C2D12] flex items-center gap-2">
                     <HelpCircle className="w-4 h-4 text-[#C2410C]" />
-                    <span>Quick {mcqs.length}-MCQ Quiz — Test Yourself Now</span>
+                    <span>
+                      {isHi
+                        ? `त्वरित ${mcqs.length}-प्रश्न क्विज़ — अपनी तैयारी जांचें`
+                        : `Quick ${mcqs.length}-MCQ Quiz — Test Yourself Now`}
+                    </span>
                   </h4>
                   <p className="text-xs text-[#5C3A28]">
-                    Select an option below to check your understanding with instant explanations.
+                    {isHi
+                      ? 'तुरंत व्याख्या सहित उत्तर देखने के लिए कोई विकल्प चुनें।'
+                      : 'Select an option below to check your understanding with instant explanations.'}
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-1 rounded-lg bg-white border border-[#FED7AA] text-xs font-bold text-[#C2410C] tabular-nums">
-                    Score: {correctCount}/{mcqs.length} ({answeredCount} answered)
+                    {isHi
+                      ? `स्कोर: ${correctCount}/${mcqs.length} (${answeredCount} हल)`
+                      : `Score: ${correctCount}/${mcqs.length} (${answeredCount} answered)`}
                   </span>
                   {answeredCount > 0 && (
                     <button
@@ -207,7 +220,7 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
                       className="px-2.5 py-1 rounded-lg border border-[#FED7AA] bg-white hover:bg-[#FEF3C7] text-xs font-semibold text-[#7C2D12] inline-flex items-center gap-1 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      <span>Reset</span>
+                      <span>{isHi ? 'रीसेट' : 'Reset'}</span>
                     </button>
                   )}
                 </div>
@@ -224,7 +237,9 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
                       className="bg-white border border-[#FED7AA] rounded-xl p-4 space-y-3"
                     >
                       <div className="space-y-1">
-                        <p className="text-xs font-bold text-[#C2410C]">Question {qIdx + 1}</p>
+                        <p className="text-xs font-bold text-[#C2410C]">
+                          {isHi ? `प्रश्न ${qIdx + 1}` : `Question ${qIdx + 1}`}
+                        </p>
                         {(lang === 'en' || lang === 'bilingual') && (
                           <p className="text-sm font-semibold text-[#29150B] leading-snug">
                             {q.questionEn}
@@ -297,7 +312,13 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
                       {isAnswered && (
                         <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-lg p-3 text-xs space-y-1">
                           <p className="font-bold text-[#7C2D12]">
-                            {picked === q.correctIndex ? 'Correct Answer!' : 'Explanation'}
+                            {picked === q.correctIndex
+                              ? isHi
+                                ? 'सही उत्तर!'
+                                : 'Correct Answer!'
+                              : isHi
+                                ? 'व्याख्या'
+                                : 'Explanation'}
                           </p>
                           {(lang === 'en' || lang === 'bilingual') && (
                             <p className="text-[#3F2417] leading-relaxed">{q.explanationEn}</p>
@@ -317,14 +338,15 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
 
         <div className="px-6 py-4 border-t border-[#FED7AA] bg-[#FFFBEB] flex items-center justify-between gap-4">
           <span className="text-xs text-[#7C2D12]/80">
-            {siteSettings.siteName} Daily Rajasthan Current Affairs
+            {siteSettings.siteName}{' '}
+            {isHi ? 'दैनिक राजस्थान करेंट अफेयर्स' : 'Daily Rajasthan Current Affairs'}
           </span>
           <button
             type="button"
             onClick={onClose}
             className="px-5 py-2 text-sm font-semibold bg-[#C2410C] text-white rounded-lg hover:bg-[#9A3412] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Close Article
+            {isHi ? 'लेख बंद करें' : 'Close Article'}
           </button>
         </div>
       </div>

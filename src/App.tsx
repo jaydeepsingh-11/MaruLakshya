@@ -82,9 +82,13 @@ import { CheckoutModal } from './components/modals/CheckoutModal';
 import { CurrentAffairsModal } from './components/modals/CurrentAffairsModal';
 import { SyllabusModal } from './components/modals/SyllabusModal';
 import { CbtTestModal } from './components/test/CbtTestModal';
+import { LanguageSelectionModal, useLanguage } from './contexts/LanguageContext';
+import { CetStudyHub } from './components/cet/CetStudyHub';
 
 export default function App() {
+  const { lang } = useLanguage();
   const [view, setView] = useState<AppView>('guest');
+  const [showCetHub, setShowCetHub] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [adminPreviewTarget, setAdminPreviewTarget] = useState<'none' | 'guest' | 'student'>('none');
@@ -528,7 +532,13 @@ export default function App() {
 
   return (
     <>
-      {view === 'guest' && (
+      {showCetHub && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#FDFBF7]">
+          <CetStudyHub onBackToApp={() => setShowCetHub(false)} />
+        </div>
+      )}
+
+      {!showCetHub && view === 'guest' && (
         <GuestHomeView
           exams={exams}
           currentAffairs={currentAffairs}
@@ -539,7 +549,8 @@ export default function App() {
           onOpenAuth={handleOpenAuth}
           onReadArticle={(article) => setActiveArticle(article)}
           onViewSyllabus={(exam) => setActiveSyllabusExam(exam)}
-          onLaunchTest={(test, examOverride) => handleLaunchTest(test, 'en', examOverride)}
+          onLaunchTest={(test, examOverride) => handleLaunchTest(test, lang, examOverride)}
+          onOpenCetHub={() => setShowCetHub(true)}
         />
       )}
 
@@ -998,8 +1009,10 @@ export default function App() {
           setActiveTestExam(null);
         }}
         onCompleteTest={handleCompleteTest}
-        onPromptRegister={() => handleOpenAuth('register', activeTest?.examCode || 'RAS')}
+        onPromptRegister={() => handleOpenAuth('register', activeTest?.examCode || 'CET-Grad')}
       />
+
+      <LanguageSelectionModal siteName={siteSettings.siteName} />
     </>
   );
 }

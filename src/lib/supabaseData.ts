@@ -35,6 +35,12 @@ interface ProfileRow {
   full_name: string | null;
   email: string;
   city: string | null;
+  phone?: string | null;
+  gender?: string | null;
+  location?: string | null;
+  age?: number | null;
+  target_exams?: string[] | null;
+  target_year?: number | null;
   active_exam_id: string | null;
   target_exam: string | null;
   role: string | null;
@@ -69,6 +75,8 @@ interface ExamRow {
   qualification?: string | null;
   score_validity?: string | null;
   is_priority?: boolean | null;
+  is_live?: boolean | null;
+  is_active?: boolean | null;
   countdown_target?: string | null;
   status_badge?: string | null;
   dates_summary: string | null;
@@ -150,13 +158,24 @@ interface SiteSettingsRow {
 
 function mapProfileRow(row: ProfileRow): UserProfile {
   const resolvedName = row.full_name || row.email.split('@')[0] || 'Aspirant';
+  const resolvedLocation = row.location || row.city || 'Jaipur';
+  const resolvedGender =
+    row.gender === 'Male' || row.gender === 'Female' || row.gender === 'Other'
+      ? row.gender
+      : undefined;
   return {
     id: row.id,
     name: resolvedName,
     email: row.email,
-    city: row.city || 'Jaipur',
-    activeExamId: row.active_exam_id || 'rpsc-ras',
-    targetExam: row.target_exam || 'RAS',
+    city: resolvedLocation,
+    phone: row.phone || undefined,
+    gender: resolvedGender,
+    location: resolvedLocation,
+    age: typeof row.age === 'number' ? row.age : undefined,
+    targetExams: Array.isArray(row.target_exams) ? row.target_exams.slice(0, 2) : undefined,
+    targetYear: typeof row.target_year === 'number' ? row.target_year : undefined,
+    activeExamId: row.active_exam_id || 'cet-graduate-2026',
+    targetExam: row.target_exam || 'CET-Grad',
     role: row.role === 'admin' ? 'admin' : 'student',
     plan: row.plan === 'single' || row.plan === 'bundle' ? row.plan : 'free',
     testsAttempted: 0,
@@ -210,6 +229,8 @@ function mapExamRow(row: ExamRow): ExamItem {
     scoreValidity:
       row.score_validity || (isCetGrad ? CET_GRADUATE_2026_EXAM.scoreValidity : undefined),
     isPriority: Boolean(row.is_priority) || isCetGrad,
+    isLive: row.is_live !== false,
+    isActive: row.is_active !== false,
     countdownTargetDate:
       row.countdown_target ||
       (isCetGrad ? CET_GRADUATE_2026_EXAM.countdownTargetDate : undefined),
@@ -392,7 +413,13 @@ export async function registerWithSupabase(params: {
   fullName: string;
   email: string;
   password: string;
-  city: string;
+  phone: string;
+  gender: 'Male' | 'Female' | 'Other';
+  location: string;
+  city?: string;
+  age: number;
+  targetExams: string[];
+  targetYear: number;
   activeExamId: string;
   targetExam: string;
   referredByCode?: string;
@@ -406,13 +433,22 @@ export async function registerWithSupabase(params: {
     };
   }
 
+  const sanitizedExams = params.targetExams.slice(0, 2);
+  const resolvedLocation = (params.location || params.city || '').trim() || 'Jaipur';
+
   const { data, error } = await supabase.auth.signUp({
     email: params.email,
     password: params.password,
     options: {
       data: {
         full_name: params.fullName,
-        city: params.city,
+        phone: params.phone,
+        gender: params.gender,
+        location: resolvedLocation,
+        city: resolvedLocation,
+        age: params.age,
+        target_exams: sanitizedExams,
+        target_year: params.targetYear,
         active_exam_id: params.activeExamId,
         referred_by_code: params.referredByCode || null,
       },
@@ -439,7 +475,13 @@ export async function registerWithSupabase(params: {
     id: authUser.id,
     full_name: params.fullName,
     email: params.email,
-    city: params.city,
+    city: resolvedLocation,
+    location: resolvedLocation,
+    phone: params.phone,
+    gender: params.gender,
+    age: params.age,
+    target_exams: sanitizedExams,
+    target_year: params.targetYear,
     active_exam_id: params.activeExamId,
     target_exam: params.targetExam,
     role: isAdminEmail ? 'admin' : 'student',
@@ -451,12 +493,44 @@ export async function registerWithSupabase(params: {
     referral_clicks: 0,
   };
 
+  let insertErrorMsg = '';
   const { error: insertError } = await supabase
     .from('profiles')
     .upsert(profilePayload, { onConflict: 'id' });
 
   if (insertError) {
-    console.warn('[Supabase] Profile insert warning:', insertError.message);
+    insertErrorMsg = insertError.message;
+    console.warn('[Supabase] Profile insert warning:', insertError.code, insertError.message);
+
+    // Graceful retry with core columns if new onboarding columns haven't been migrated yet
+    if (
+      insertError.code === 'PGRST204' ||
+      insertError.message.toLowerCase().includes('column')
+    ) {
+      const legacyPayload = {
+        id: authUser.id,
+        full_name: params.fullName,
+        email: params.email,
+        city: resolvedLocation,
+        active_exam_id: params.activeExamId,
+        target_exam: params.targetExam,
+        role: isAdminEmail ? 'admin' : 'student',
+        plan: 'free',
+        referral_code: referralCode,
+        referred_by_code: cleanReferredBy,
+        wallet_balance: 0,
+        reward_points: 0,
+        referral_clicks: 0,
+      };
+      const { error: retryErr } = await supabase
+        .from('profiles')
+        .upsert(legacyPayload, { onConflict: 'id' });
+      if (!retryErr) {
+        insertErrorMsg = '';
+      } else {
+        insertErrorMsg = retryErr.message;
+      }
+    }
   }
 
   if (!data.session) {
@@ -466,6 +540,20 @@ export async function registerWithSupabase(params: {
       requiresEmailConfirm: true,
       error:
         'Account created! Please check your email inbox to confirm your email, then log in.',
+    };
+  }
+
+  // Surface RLS or foreign key failures cleanly only when session is active
+  if (
+    insertErrorMsg &&
+    (insertErrorMsg.toLowerCase().includes('foreign key') ||
+      insertErrorMsg.toLowerCase().includes('row-level security') ||
+      insertErrorMsg.toLowerCase().includes('permission denied'))
+  ) {
+    return {
+      user: null,
+      token: null,
+      error: `Account created, but profile setup hit a database policy error: ${insertErrorMsg}. Please run supabase/migrations_onboarding_profiles.sql in Supabase SQL Editor.`,
     };
   }
 

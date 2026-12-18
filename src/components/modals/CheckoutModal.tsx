@@ -21,6 +21,7 @@ import {
   fulfillZeroRupeeOrderInSupabase,
   validateCouponForCheckout,
 } from '../../lib/supabaseData';
+import { localizePlan, useLanguage } from '../../contexts/LanguageContext';
 
 interface RazorpaySuccessResponse {
   razorpay_payment_id: string;
@@ -109,6 +110,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onClose,
   onOrderSuccess,
 }) => {
+  const { t, isHi } = useLanguage();
+  const localizedPlan = plan ? localizePlan(plan, isHi) : null;
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<CouponItem | null>(null);
   const [discountAmount, setDiscountAmount] = useState(0);
@@ -413,10 +416,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </div>
             <div className="min-w-0">
               <h2 id="checkout-modal-heading" className="text-base font-bold text-[#29150B] truncate">
-                {completedOrder ? 'Order Confirmation' : `Checkout · ${plan.name}`}
+                {completedOrder
+                  ? t('orderConfirmation')
+                  : `${t('checkoutTitle')} · ${localizedPlan?.name || plan.name}`}
               </h2>
               <p className="text-xs text-[#7C2D12]/80 truncate">
-                {siteSettings.siteName} · Secure Plan Upgrade
+                {siteSettings.siteName} · {t('secureUpgrade')}
               </p>
             </div>
           </div>
@@ -448,32 +453,36 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <div className="space-y-1 text-xs">
                   <p className="text-sm font-bold">
                     {completedOrder.status === 'paid'
-                      ? `${plan.name} Activated Successfully`
-                      : 'Order Saved (Awaiting Live Razorpay Payment)'}
+                      ? `${localizedPlan?.name || plan.name} ${t('orderActivated')}`
+                      : t('orderSavedFallback')}
                   </p>
                   <p>
                     {completedOrder.status === 'paid'
-                      ? 'Your subscription has been updated in your account and your receipt is available in Account / Wallet.'
-                      : 'Because VITE_RAZORPAY_KEY_ID is not configured yet, your order was safely logged with an idempotency key without activating paid access.'}
+                      ? isHi
+                        ? 'आपका सब्सक्रिप्शन अपडेट हो गया है और आपकी रसीद "खाता / वॉलेट" टैब में उपलब्ध है।'
+                        : 'Your subscription has been updated in your account and your receipt is available in Account / Wallet.'
+                      : isHi
+                        ? 'क्योंकि VITE_RAZORPAY_KEY_ID अभी कॉन्फ़िगर नहीं है, आपका ऑर्डर सुरक्षित रूप से लॉग हो गया है लेकिन पेड एक्सेस सक्रिय नहीं किया गया है।'
+                        : 'Because VITE_RAZORPAY_KEY_ID is not configured yet, your order was safely logged with an idempotency key without activating paid access.'}
                   </p>
                 </div>
               </div>
 
               <div className="bg-[#FFFBEB] border border-[#FED7AA] rounded-xl p-4 space-y-2 text-xs">
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#7C2D12]/80">Receipt Reference</span>
+                  <span className="text-[#7C2D12]/80">{t('receiptRef')}</span>
                   <span className="font-mono-num font-bold text-[#29150B]">
                     {completedOrder.receiptNumber || completedOrder.id.slice(0, 12)}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#7C2D12]/80">Idempotency Key</span>
+                  <span className="text-[#7C2D12]/80">{t('idempotencyKeyLabel')}</span>
                   <span className="font-mono-num text-[#5C3A28] truncate max-w-[210px]">
                     {completedOrder.idempotencyKey}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#7C2D12]/80">Final Amount</span>
+                  <span className="text-[#7C2D12]/80">{t('finalAmountLabel')}</span>
                   <span className="font-mono-num font-bold text-[#C2410C]">
                     ₹{completedOrder.finalAmount}
                   </span>
@@ -485,7 +494,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 onClick={onClose}
                 className="w-full min-h-[44px] bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-semibold rounded-xl cursor-pointer"
               >
-                Done
+                {t('done')}
               </button>
             </div>
           ) : (
@@ -493,9 +502,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               {/* Plan Summary */}
               <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-4 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#C2410C]">{plan.audience}</p>
-                  <p className="text-base font-bold text-[#29150B] truncate">{plan.name}</p>
-                  <p className="text-xs text-[#5C3A28]">{plan.cadence}</p>
+                  <p className="text-xs font-semibold text-[#C2410C]">{localizedPlan?.audience || plan.audience}</p>
+                  <p className="text-base font-bold text-[#29150B] truncate">{localizedPlan?.name || plan.name}</p>
+                  <p className="text-xs text-[#5C3A28]">{localizedPlan?.cadence || plan.cadence}</p>
                 </div>
                 <div className="text-right shrink-0">
                   <p className="text-2xl font-bold font-mono-num text-[#7C2D12]">₹{plan.priceInr}</p>
@@ -509,7 +518,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   className="text-xs font-semibold text-[#7C2D12] flex items-center gap-1.5"
                 >
                   <Tag className="w-3.5 h-3.5 text-[#C2410C]" />
-                  <span>Promo / Creator Coupon Code</span>
+                  <span>{t('promoLabel')}</span>
                 </label>
 
                 {appliedCoupon ? (
@@ -517,10 +526,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     <div className="flex items-center gap-2 text-[#15803D] font-semibold">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
                       <span>
-                        <strong>{appliedCoupon.code}</strong> applied (
+                        <strong>{appliedCoupon.code}</strong> {isHi ? 'लागू हुआ' : 'applied'} (
                         {appliedCoupon.discountType === 'flat'
-                          ? `₹${appliedCoupon.discountValue} off`
-                          : `${appliedCoupon.discountValue}% off`}
+                          ? `₹${appliedCoupon.discountValue} ${isHi ? 'छूट' : 'off'}`
+                          : `${appliedCoupon.discountValue}% ${isHi ? 'छूट' : 'off'}`}
                         )
                       </span>
                     </div>
@@ -529,7 +538,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       onClick={handleRemoveCoupon}
                       className="text-xs font-bold text-[#B91C1C] hover:underline cursor-pointer"
                     >
-                      Remove
+                      {t('remove')}
                     </button>
                   </div>
                 ) : (
@@ -539,7 +548,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       type="text"
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                      placeholder="Enter promo code"
+                      placeholder={t('promoPlaceholder')}
                       className="flex-1 min-w-0 px-3.5 py-2.5 text-sm font-mono-num uppercase bg-[#FFFBEB] border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
                     />
                     <button
@@ -547,7 +556,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       disabled={couponChecking || !couponInput.trim()}
                       className="min-h-[42px] px-4 py-2 text-xs font-semibold bg-[#7C2D12] hover:bg-[#5C1F0C] disabled:opacity-50 text-white rounded-xl cursor-pointer shrink-0"
                     >
-                      {couponChecking ? 'Checking...' : 'Apply'}
+                      {couponChecking ? (isHi ? 'जांच...' : 'Checking...') : t('apply')}
                     </button>
                   </form>
                 )}
@@ -565,9 +574,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Wallet className="w-4 h-4 text-[#C2410C] shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#29150B]">Use Student Wallet Balance</p>
+                    <p className="text-xs font-bold text-[#29150B]">{t('walletBalanceLabel')}</p>
                     <p className="text-[11px] text-[#7C2D12]/80 font-mono-num">
-                      Available: ₹{user.walletBalance}
+                      {t('availableLabel')}: ₹{user.walletBalance}
                     </p>
                   </div>
                 </div>
@@ -580,7 +589,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     className="w-4 h-4 accent-[#C2410C] cursor-pointer disabled:opacity-40"
                   />
                   <span className="text-xs font-semibold text-[#7C2D12]">
-                    {user.walletBalance > 0 ? 'Apply' : 'Empty'}
+                    {user.walletBalance > 0 ? t('apply') : t('emptyLabel')}
                   </span>
                 </label>
               </div>
@@ -588,19 +597,19 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               {/* Instant Price Breakdown */}
               <div className="border-t border-b border-[#FDE68A] py-3.5 space-y-2 text-sm">
                 <div className="flex justify-between text-[#5C3A28]">
-                  <span>Original Plan Price</span>
+                  <span>{t('originalPrice')}</span>
                   <span className="font-mono-num">₹{priceBreakdown.original}</span>
                 </div>
                 <div className="flex justify-between text-[#15803D]">
-                  <span>Coupon Discount</span>
+                  <span>{t('couponDiscount')}</span>
                   <span className="font-mono-num">-₹{priceBreakdown.discount}</span>
                 </div>
                 <div className="flex justify-between text-[#15803D]">
-                  <span>Wallet Balance Applied</span>
+                  <span>{t('walletApplied')}</span>
                   <span className="font-mono-num">-₹{priceBreakdown.walletApplied}</span>
                 </div>
                 <div className="flex justify-between pt-2 border-t border-[#FDE68A] text-base font-bold text-[#29150B]">
-                  <span>Final Payable Amount</span>
+                  <span>{t('finalPayable')}</span>
                   <span className="font-mono-num text-[#C2410C]">₹{priceBreakdown.finalPayable}</span>
                 </div>
               </div>
@@ -609,9 +618,19 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <div className="bg-[#FFFBEB] border border-[#F59E0B]/50 rounded-xl p-3.5 text-xs text-[#7C2D12] flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
                   <p className="leading-relaxed">
-                    <strong>Razorpay preview notice:</strong> <code>VITE_RAZORPAY_KEY_ID</code> is
-                    not configured yet. Add it to your environment variables to open live Razorpay
-                    Checkout. Clicking below logs a pending idempotent order in Supabase.
+                    {isHi ? (
+                      <>
+                        <strong>Razorpay प्रीव्यू सूचना:</strong> <code>VITE_RAZORPAY_KEY_ID</code> अभी
+                        कॉन्फ़िगर नहीं है। लाइव भुगतान शुरू करने हेतु इसे एनवायरनमेंट वेरिएबल में जोड़ें।
+                        नीचे क्लिक करने पर Supabase में लंबित ऑर्डर सुरक्षित रूप से दर्ज होगा।
+                      </>
+                    ) : (
+                      <>
+                        <strong>Razorpay preview notice:</strong> <code>VITE_RAZORPAY_KEY_ID</code> is
+                        not configured yet. Add it to your environment variables to open live Razorpay
+                        Checkout. Clicking below logs a pending idempotent order in Supabase.
+                      </>
+                    )}
                   </p>
                 </div>
               )}
@@ -632,20 +651,27 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   {processing ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Processing Checkout...</span>
+                      <span>{t('processingPayment')}</span>
                     </>
                   ) : priceBreakdown.finalPayable === 0 ? (
-                    <span>Activate Plan for ₹0</span>
+                    <span>{t('confirmZeroPay')}</span>
                   ) : isRazorpayConfigured ? (
-                    <span>Pay ₹{priceBreakdown.finalPayable} with Razorpay</span>
+                    <span>{t('payWithRazorpay')} (₹{priceBreakdown.finalPayable})</span>
                   ) : (
-                    <span>Record Idempotent Order (₹{priceBreakdown.finalPayable})</span>
+                    <span>
+                      {isHi
+                        ? `लंबित ऑर्डर दर्ज करें (₹${priceBreakdown.finalPayable})`
+                        : `Record Idempotent Order (₹${priceBreakdown.finalPayable})`}
+                    </span>
                   )}
                 </button>
 
                 <p className="text-[11px] text-center text-[#7C2D12]/75 flex items-center justify-center gap-1.5 font-mono-num">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#15803D]" />
-                  <span>Idempotent Order Protection · Key {idempotencyKey.slice(-10)}</span>
+                  <span>
+                    {isHi ? 'सुरक्षित ऑर्डर संरक्षण · कुंजी' : 'Idempotent Order Protection · Key'}{' '}
+                    {idempotencyKey.slice(-10)}
+                  </span>
                 </p>
               </div>
             </>

@@ -42,6 +42,16 @@ import {
   sanitizeBrandUrl,
 } from '../ui/JharokhaMotif';
 import { FeaturedCetCard } from '../exams/FeaturedCetCard';
+import {
+  LanguageToggle,
+  localizeBanner,
+  localizeCategory,
+  localizeCommonText,
+  localizePlan,
+  localizeSiteText,
+  localizeStatus,
+  useLanguage,
+} from '../../contexts/LanguageContext';
 
 interface GuestHomeViewProps {
   exams: ExamItem[];
@@ -54,6 +64,7 @@ interface GuestHomeViewProps {
   onReadArticle: (article: CurrentAffairsArticle) => void;
   onViewSyllabus: (exam: ExamItem) => void;
   onLaunchTest: (test: MockTestItem, exam?: ExamItem) => void;
+  onOpenCetHub?: () => void;
 }
 
 const getStatusBadgeClasses = (status: ExamStatusBadge) => {
@@ -77,7 +88,9 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
   onReadArticle,
   onViewSyllabus,
   onLaunchTest,
+  onOpenCetHub,
 }) => {
+  const { t, isHi } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [teaserTab, setTeaserTab] = useState<'mock' | 'pyq'>('mock');
   const [examBoardFilter, setExamBoardFilter] = useState<'All' | ExamBoardCategory>('All');
@@ -120,7 +133,8 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
 
   const publishedNews = currentAffairs.filter((a) => a.status === 'published').slice(0, 3);
   const teaserTests = mockTests.filter((t) => t.type === teaserTab && t.status === 'Published').slice(0, 3);
-  const heroBanner = activeBanners.find((b) => b.placement === 'Hero Ribbon' && b.active);
+  const rawHeroBanner = activeBanners.find((b) => b.placement === 'Hero Ribbon' && b.active);
+  const heroBanner = rawHeroBanner ? localizeBanner(rawHeroBanner, isHi) : undefined;
 
   const handleStartExamTest = (code: ExamCode) => {
     const targetExam = exams.find((ex) => ex.code === code) || exams[0];
@@ -174,39 +188,40 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
 
           <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#7C2D12]">
             <a href="#home" className="hover:text-[#C2410C] hover:underline underline-offset-4 whitespace-nowrap shrink-0">
-              Home
+              {t('navHome')}
             </a>
             <a href="#exams" className="hover:text-[#C2410C] hover:underline underline-offset-4 whitespace-nowrap shrink-0">
-              Exams
+              {t('navExams')}
             </a>
             <a href="#mock-tests" className="hover:text-[#C2410C] hover:underline underline-offset-4 whitespace-nowrap shrink-0">
-              Mock Tests
+              {t('navMockTests')}
             </a>
             <a href="#mock-tests" onClick={() => setTeaserTab('pyq')} className="hover:text-[#C2410C] hover:underline underline-offset-4 whitespace-nowrap shrink-0">
-              PYQs
+              {t('navPyqs')}
             </a>
             <a href="#current-affairs" className="hover:text-[#C2410C] hover:underline underline-offset-4 whitespace-nowrap shrink-0">
-              Current Affairs
+              {t('navCurrentAffairs')}
             </a>
             <a href="#pricing" className="hover:text-[#C2410C] hover:underline underline-offset-4 whitespace-nowrap shrink-0">
-              Pricing
+              {t('navPricing')}
             </a>
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <LanguageToggle />
             <button
               type="button"
               onClick={() => onOpenAuth('login')}
               className="hidden sm:inline-flex px-3.5 py-2 text-sm font-semibold text-[#7C2D12] hover:text-[#C2410C] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Login
+              {t('navLogin')}
             </button>
             <button
               type="button"
               onClick={() => onOpenAuth('register')}
-              className="px-4 py-2 text-sm font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Free Register
+              {t('navRegister')}
             </button>
             <button
               type="button"
@@ -222,11 +237,11 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
         {mobileMenuOpen && (
           <div className="lg:hidden border-t border-[#FED7AA] bg-white px-4 py-4 space-y-3">
             <div className="grid grid-cols-2 gap-2 text-sm font-medium text-[#7C2D12]">
-              <a href="#home" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">Home</a>
-              <a href="#exams" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">Exams</a>
-              <a href="#mock-tests" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">Mock Tests &amp; PYQs</a>
-              <a href="#current-affairs" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">Current Affairs</a>
-              <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">Pricing</a>
+              <a href="#home" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navHome')}</a>
+              <a href="#exams" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navExams')}</a>
+              <a href="#mock-tests" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navMockTests')}</a>
+              <a href="#current-affairs" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navCurrentAffairs')}</a>
+              <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#FFFBEB]">{t('navPricing')}</a>
               <button
                 type="button"
                 onClick={() => {
@@ -235,7 +250,7 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                 }}
                 className="text-left py-2 px-3 rounded-lg hover:bg-[#FFFBEB]"
               >
-                Login
+                {t('navLogin')}
               </button>
             </div>
           </div>
@@ -266,30 +281,30 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
             <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
               <div className="space-y-3">
                 <p className="text-xs sm:text-sm font-semibold text-[#C2410C] tracking-wide">
-                  {siteSettings.tagline}
+                  {localizeSiteText(siteSettings.tagline, 'tagline', isHi)}
                 </p>
                 <h1 className="text-3xl sm:text-5xl font-bold text-[#29150B] leading-[1.12] tracking-tight text-balance">
-                  {siteSettings.heroHeadline}
+                  {localizeSiteText(siteSettings.heroHeadline, 'heroHeadline', isHi)}
                 </h1>
                 <p className="text-base sm:text-lg text-[#5C3A28] max-w-2xl leading-relaxed">
-                  {siteSettings.heroSubheadline}
+                  {localizeSiteText(siteSettings.heroSubheadline, 'heroSubheadline', isHi)}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3.5">
                 <button
                   type="button"
-                  onClick={() => handleStartExamTest('RAS')}
+                  onClick={() => handleStartExamTest(priorityExam?.code || 'CET-Grad')}
                   className="px-6 py-3 text-sm font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
                 >
                   <Play className="w-4 h-4" />
-                  <span>Start Free Mock Test</span>
+                  <span>{t('heroCtaRegister')}</span>
                 </button>
                 <a
                   href="#exams"
                   className="px-6 py-3 text-sm font-semibold bg-white border border-[#FED7AA] hover:border-[#C2410C] text-[#7C2D12] rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap"
                 >
-                  <span>Explore {exams.length} Exams</span>
+                  <span>{t('heroCtaExplore')} ({exams.length})</span>
                   <ArrowRight className="w-4 h-4" />
                 </a>
               </div>
@@ -309,10 +324,12 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-semibold text-[#C2410C]">
-                        CBT Performance Card [Sample UI]
+                        {isHi ? 'CBT प्रदर्शन कार्ड [सैंपल UI]' : 'CBT Performance Card [Sample UI]'}
                       </p>
                       <p className="text-sm font-bold text-[#29150B]">
-                        RAS Mains: 1 &amp; 2 May 2027 (Upcoming)
+                        {isHi
+                          ? 'RAS मेन्स: 1 एवं 2 मई 2027 (आगामी)'
+                          : 'RAS Mains: 1 & 2 May 2027 (Upcoming)'}
                       </p>
                     </div>
                     <span className="text-xs font-semibold text-[#7C2D12] font-mono-num">
@@ -322,20 +339,30 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
 
                   <div className="grid grid-cols-3 gap-3 pt-2 border-t border-[#FDE68A]">
                     <div>
-                      <p className="text-[11px] text-[#7C2D12]/75">RPSC Exams</p>
+                      <p className="text-[11px] text-[#7C2D12]/75">
+                        {isHi ? 'RPSC परीक्षाएं' : 'RPSC Exams'}
+                      </p>
                       <p className="text-sm font-bold text-[#29150B] font-mono-num">
-                        {exams.filter((e) => e.boardCategory === 'RPSC').length} Active
+                        {exams.filter((e) => e.boardCategory === 'RPSC').length}{' '}
+                        {isHi ? 'सक्रिय' : 'Active'}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[11px] text-[#7C2D12]/75">RSSB Exams</p>
+                      <p className="text-[11px] text-[#7C2D12]/75">
+                        {isHi ? 'RSSB परीक्षाएं' : 'RSSB Exams'}
+                      </p>
                       <p className="text-sm font-bold text-[#C2410C] font-mono-num">
-                        {exams.filter((e) => e.boardCategory === 'RSSB / RSMSSB').length} Active
+                        {exams.filter((e) => e.boardCategory === 'RSSB / RSMSSB').length}{' '}
+                        {isHi ? 'सक्रिय' : 'Active'}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[11px] text-[#7C2D12]/75">Portal Sync</p>
-                      <p className="text-sm font-bold text-[#29150B]">Verified</p>
+                      <p className="text-[11px] text-[#7C2D12]/75">
+                        {isHi ? 'पोर्टल सिंक' : 'Portal Sync'}
+                      </p>
+                      <p className="text-sm font-bold text-[#29150B]">
+                        {isHi ? 'सत्यापित' : 'Verified'}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -351,9 +378,9 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
               </div>
               <div>
                 <p className="text-lg font-bold text-[#29150B] font-mono-num">
-                  {exams.length} Exam Tracks
+                  {exams.length} {isHi ? 'परीक्षा ट्रैक' : 'Exam Tracks'}
                 </p>
-                <p className="text-xs text-[#7C2D12]/80">RPSC &amp; RSSB / RSMSSB Catalog</p>
+                <p className="text-xs text-[#7C2D12]/80">{t('trustCatalogSub')}</p>
               </div>
             </div>
 
@@ -363,9 +390,9 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
               </div>
               <div>
                 <p className="text-lg font-bold text-[#29150B] font-mono-num">
-                  {mockTests.filter((t) => t.status === 'Published').length} CBT Sets
+                  {mockTests.filter((tItem) => tItem.status === 'Published').length} {t('trustSetsLabel')}
                 </p>
-                <p className="text-xs text-[#7C2D12]/80">Editable Mock &amp; PYQ Library</p>
+                <p className="text-xs text-[#7C2D12]/80">{t('trustSetsSub')}</p>
               </div>
             </div>
 
@@ -374,8 +401,8 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                 <Globe className="w-5 h-5 text-[#C2410C]" />
               </div>
               <div>
-                <p className="text-lg font-bold text-[#29150B]">Hindi &amp; English</p>
-                <p className="text-xs text-[#7C2D12]/80">Instant Bilingual CBT Toggle</p>
+                <p className="text-lg font-bold text-[#29150B]">{t('trustBilingualTitle')}</p>
+                <p className="text-xs text-[#7C2D12]/80">{t('trustBilingualSub')}</p>
               </div>
             </div>
 
@@ -384,8 +411,8 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                 <Calendar className="w-5 h-5 text-[#C2410C]" />
               </div>
               <div>
-                <p className="text-lg font-bold text-[#29150B]">Official Links</p>
-                <p className="text-xs text-[#7C2D12]/80">Direct RPSC &amp; RSSB Portals</p>
+                <p className="text-lg font-bold text-[#29150B]">{t('trustOfficialTitle')}</p>
+                <p className="text-xs text-[#7C2D12]/80">{t('trustOfficialSub')}</p>
               </div>
             </div>
           </div>
@@ -396,12 +423,12 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
       <section id="exams" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-[#C2410C]">Verified Exam Directory</p>
+            <p className="text-xs font-semibold text-[#C2410C]">{t('verifiedExamDirectory')}</p>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#29150B] text-balance">
-              Rajasthan RPSC &amp; RSSB Competitive Exams
+              {t('examDirectoryTitle')}
             </h2>
             <p className="text-sm text-[#5C3A28] max-w-2xl">
-              Official dates, exam patterns, negative marking rules, and direct portal links. Future unannounced cycles remain clearly labeled TBA until published.
+              {t('examDirectorySub')}
             </p>
           </div>
 
@@ -409,7 +436,7 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
             {/* Category Filter Tabs */}
             <div className="flex items-center gap-1 p-1 bg-white border border-[#FED7AA] rounded-xl">
               {([
-                { id: 'All', label: 'All Exams' },
+                { id: 'All', label: t('filterAllExams') },
                 { id: 'RPSC', label: 'RPSC' },
                 { id: 'RSSB / RSMSSB', label: 'RSSB / RSMSSB' },
               ] as const).map((tab) => (
@@ -435,7 +462,7 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                 type="text"
                 value={examSearch}
                 onChange={(e) => setExamSearch(e.target.value)}
-                placeholder="Search exam (RAS, APO, CET, Patwari)..."
+                placeholder={t('searchExamPlaceholder')}
                 className="w-full sm:w-64 pl-9 pr-3 py-2 text-xs bg-white border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
               />
             </div>
@@ -446,19 +473,48 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
         {priorityExam &&
           !examSearch.trim() &&
           (examBoardFilter === 'All' || priorityExam.boardCategory === examBoardFilter) && (
-            <div className="mb-8">
+            <div className="mb-8 space-y-4">
               <FeaturedCetCard
                 exam={priorityExam}
                 onReadMore={onViewSyllabus}
                 onStartFreeTest={handleStartExamTest}
               />
+
+              {onOpenCetHub && (
+                <div className="w-full rounded-2xl border-2 border-[#C59B27] bg-[#FDFBF7] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1 min-w-0">
+                    <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#6D1A2B] text-[#FDFBF7] text-[10px] font-bold">
+                      {isHi ? 'नया • निःशुल्क संपूर्ण लाइब्रेरी' : 'NEW • COMPLETE STUDY LIBRARY'}
+                    </span>
+                    <h3 className="text-base sm:text-lg font-extrabold text-[#1F2421] break-words whitespace-normal">
+                      {isHi
+                        ? 'CET 2026: 9 अध्याय नोट्स, सारणियां एवं 280 5-विकल्प OMR प्रश्न'
+                        : 'CET 2026: Complete 9-Chapter Notes, Revision Tables & 280 OMR MCQs'}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[#5C5346] break-words whitespace-normal">
+                      {isHi
+                        ? 'द्विभाषी बुक रीडर, PYQ बैज, अभ्यास व परीक्षा मोड (अनिवार्य 5वां विकल्प E), बुकमार्क और प्रगति ट्रैकर।'
+                        : 'Bilingual book-style reader, PYQ badges, Practice & Exam modes (mandatory 5th Option E), bookmarks & progress tracker.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenCetHub}
+                    className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#6D1A2B] hover:bg-[#541220] text-[#FDFBF7] text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                  >
+                    <BookOpen className="w-4 h-4 shrink-0" />
+                    <span>{isHi ? 'अध्ययन केंद्र खोलें' : 'Open Study Hub'}</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
         {filteredExams.length === 0 ? (
           <div className="bg-white border border-[#FED7AA] rounded-2xl p-10 text-center space-y-2">
-            <p className="text-base font-bold text-[#29150B]">No matching exams found</p>
-            <p className="text-xs text-[#5C3A28]">Try clearing your search query or switching to All Exams.</p>
+            <p className="text-base font-bold text-[#29150B]">{t('noMatchingExams')}</p>
+            <p className="text-xs text-[#5C3A28]">{t('noMatchingExamsSub')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -474,33 +530,37 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                       <span aria-hidden="true">·</span>
                       <span className="font-semibold text-[#7C2D12]">{exam.mode}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="truncate">{exam.category}</span>
+                      <span className="truncate">{localizeCategory(exam.category, isHi)}</span>
                     </div>
                     <span
                       className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap shrink-0 ${getStatusBadgeClasses(
                         exam.status
                       )}`}
                     >
-                      {exam.statusDetail || exam.status}
+                      {localizeStatus(exam.statusDetail || exam.status, isHi)}
                     </span>
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-bold text-[#29150B] leading-snug">{exam.title}</h3>
-                    <p className="text-xs text-[#7C2D12]/85 mt-0.5">{exam.titleHi}</p>
+                    <h3 className="text-lg font-bold text-[#29150B] leading-snug">
+                      {isHi ? exam.titleHi : exam.title}
+                    </h3>
+                    <p className="text-xs text-[#7C2D12]/85 mt-0.5">
+                      {isHi ? exam.title : exam.titleHi}
+                    </p>
                   </div>
 
                   <div className="space-y-2 pt-3 border-t border-[#FDE68A] text-xs">
                     <div>
-                      <span className="text-[#7C2D12]/70 block">Exam Dates</span>
+                      <span className="text-[#7C2D12]/70 block">{t('examDates')}</span>
                       <span className="font-semibold text-[#29150B] leading-snug block mt-0.5">
-                        {exam.datesSummary}
+                        {localizeCommonText(exam.datesSummary, isHi)}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[#7C2D12]/70 block">Pattern &amp; Marks</span>
+                      <span className="text-[#7C2D12]/70 block">{t('patternMarks')}</span>
                       <span className="text-[#3F2417] leading-snug block mt-0.5 line-clamp-2">
-                        {exam.patternSummary}
+                        {localizeCommonText(exam.patternSummary, isHi)}
                       </span>
                     </div>
                   </div>
@@ -513,14 +573,14 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                       onClick={() => onViewSyllabus(exam)}
                       className="flex-1 py-2 px-3 text-xs font-semibold border border-[#FED7AA] bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#7C2D12] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                     >
-                      View Syllabus &amp; Pattern
+                      {t('viewSyllabusBtn')}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleStartExamTest(exam.code)}
                       className="py-2 px-3.5 text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                     >
-                      Free Test
+                      {t('freeTestBtn')}
                     </button>
                   </div>
 
@@ -530,7 +590,9 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                     rel="noopener noreferrer"
                     className="w-full py-1.5 px-3 text-xs font-semibold border border-[#FDE68A] bg-white hover:bg-[#FFFBEB] text-[#7C2D12] rounded-lg transition-colors flex items-center justify-center gap-1.5"
                   >
-                    <span>Official Website ({exam.boardCategory === 'RPSC' ? 'rpsc.rajasthan.gov.in' : 'rssb.rajasthan.gov.in'})</span>
+                    <span>
+                      {t('officialWebsite')} ({exam.boardCategory === 'RPSC' ? 'rpsc.rajasthan.gov.in' : 'rssb.rajasthan.gov.in'})
+                    </span>
                     <ExternalLink className="w-3 h-3 text-[#C2410C]" />
                   </a>
                 </div>
@@ -548,14 +610,12 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
       <section id="current-affairs" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-[#C2410C]">Rajasthan Current Affairs &amp; Study Digest</p>
+            <p className="text-xs font-semibold text-[#C2410C]">{t('caEyebrow')}</p>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#29150B] text-balance">
-              Today&apos;s Rajasthan Current Affairs
+              {t('caTitle')}
             </h2>
           </div>
-          <p className="text-sm text-[#5C3A28]">
-            Click Read More to open the full bilingual article in a modal. Publish live updates anytime from the Admin Panel.
-          </p>
+          <p className="text-sm text-[#5C3A28]">{t('caSub')}</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -568,26 +628,36 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                 <div className="h-48 w-full overflow-hidden border-b border-[#FDE68A]">
                   <SafeImage
                     src={article.imageUrl}
-                    alt={article.title}
-                    fallbackLabel={article.category}
+                    alt={isHi ? article.titleHi : article.title}
+                    fallbackLabel={localizeCategory(article.category, isHi)}
                     className="w-full h-full object-cover"
                   />
                 </div>
 
                 <div className="p-5 space-y-2.5">
                   <div className="flex items-center gap-2 text-xs text-[#7C2D12]/80">
-                    <span className="font-semibold text-[#C2410C]">{article.category}</span>
+                    <span className="font-semibold text-[#C2410C]">
+                      {localizeCategory(article.category, isHi)}
+                    </span>
                     <span aria-hidden="true">·</span>
-                    <span>{article.isSample ? '[Sample UI]' : article.date}</span>
+                    <span>
+                      {article.isSample
+                        ? isHi
+                          ? '[सैंपल UI]'
+                          : '[Sample UI]'
+                        : localizeCommonText(article.date, isHi)}
+                    </span>
                     <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">{article.readTime}</span>
+                    <span className="tabular-nums">
+                      {localizeCommonText(article.readTime, isHi)}
+                    </span>
                   </div>
 
                   <h3 className="text-base font-bold text-[#29150B] leading-snug line-clamp-2">
-                    {article.title}
+                    {isHi ? article.titleHi : article.title}
                   </h3>
                   <p className="text-sm text-[#5C3A28] line-clamp-3 leading-relaxed">
-                    {article.summary}
+                    {isHi ? article.summaryHi : article.summary}
                   </p>
                 </div>
               </div>
@@ -598,7 +668,7 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                   onClick={() => onReadArticle(article)}
                   className="text-sm font-semibold text-[#C2410C] hover:text-[#7C2D12] inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <span>Read More</span>
+                  <span>{t('readMore')}</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
@@ -612,12 +682,18 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8">
             <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[#C2410C]">Interactive CBT Simulator</p>
+              <p className="text-xs font-semibold text-[#C2410C]">
+                {isHi ? 'इंटरएक्टिव CBT / OMR सिम्युलेटर' : 'Interactive CBT Simulator'}
+              </p>
               <h2 className="text-2xl sm:text-3xl font-bold text-[#29150B]">
-                Try a Free Mock Test or PYQ Practice Set
+                {isHi
+                  ? 'निःशुल्क मॉक टेस्ट या PYQ अभ्यास सेट आज़माएं'
+                  : 'Try a Free Mock Test or PYQ Practice Set'}
               </h2>
               <p className="text-sm text-[#5C3A28] max-w-2xl">
-                Experience the timed exam interface, Hindi/English toggle, and solution review. Register free to save your test attempts and rank.
+                {isHi
+                  ? 'टाइमर आधारित परीक्षा इंटरफ़ेस, हिंदी/अंग्रेज़ी टॉगल और विस्तृत समाधान का अनुभव करें। स्कोर व रैंक सहेजने हेतु निःशुल्क पंजीकरण करें।'
+                  : 'Experience the timed exam interface, Hindi/English toggle, and solution review. Register free to save your test attempts and rank.'}
               </p>
             </div>
 
@@ -631,7 +707,7 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                     : 'text-[#7C2D12] hover:bg-white'
                 }`}
               >
-                Practice Mock Tests
+                {isHi ? 'अभ्यास मॉक टेस्ट' : 'Practice Mock Tests'}
               </button>
               <button
                 type="button"
@@ -642,7 +718,7 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                     : 'text-[#7C2D12] hover:bg-white'
                 }`}
               >
-                Previous Year Papers (PYQs)
+                {isHi ? 'विगत वर्ष के प्रश्नपत्र (PYQs)' : 'Previous Year Papers (PYQs)'}
               </button>
             </div>
           </div>
@@ -656,24 +732,35 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-xs text-[#7C2D12]/80">
                     <span className="font-semibold text-[#C2410C]">
-                      {test.examCode} · {test.type === 'pyq' ? 'PYQ Archive' : 'Bilingual Mock'}
+                      {test.examCode} ·{' '}
+                      {test.type === 'pyq'
+                        ? isHi
+                          ? 'PYQ संग्रह'
+                          : 'PYQ Archive'
+                        : isHi
+                          ? 'द्विभाषी मॉक'
+                          : 'Bilingual Mock'}
                     </span>
-                    <span className="tabular-nums">{test.difficulty}</span>
+                    <span className="tabular-nums">{localizeStatus(test.difficulty, isHi)}</span>
                   </div>
-                  <h3 className="text-base font-bold text-[#29150B]">{test.title}</h3>
-                  <p className="text-xs text-[#7C2D12]/85">{test.titleHi}</p>
+                  <h3 className="text-base font-bold text-[#29150B]">
+                    {isHi ? test.titleHi : test.title}
+                  </h3>
+                  <p className="text-xs text-[#7C2D12]/85">
+                    {isHi ? test.title : test.titleHi}
+                  </p>
                   <div className="flex items-center gap-4 pt-1 text-xs text-[#5C3A28] tabular-nums">
                     <span className="flex items-center gap-1">
                       <BookOpen className="w-3.5 h-3.5 text-[#C2410C]" />
-                      {test.questionsCount} Qs
+                      {test.questionsCount} {isHi ? 'प्रश्न' : 'Qs'}
                     </span>
                     <span className="flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-[#C2410C]" />
-                      {test.durationMinutes} Mins
+                      {test.durationMinutes} {isHi ? 'मिनट' : 'Mins'}
                     </span>
                     <span className="flex items-center gap-1">
                       <Award className="w-3.5 h-3.5 text-[#C2410C]" />
-                      {test.totalMarks} Marks
+                      {test.totalMarks} {isHi ? 'अंक' : 'Marks'}
                     </span>
                   </div>
                 </div>
@@ -685,14 +772,14 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                     className="flex-1 py-2.5 px-4 text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
-                    <span>Attempt Free</span>
+                    <span>{isHi ? 'निःशुल्क हल करें' : 'Attempt Free'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => onOpenAuth('register', test.examCode)}
                     className="py-2.5 px-3 text-xs font-semibold border border-[#FED7AA] bg-white hover:bg-[#FEF3C7] text-[#7C2D12] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                   >
-                    Save Score
+                    {isHi ? 'स्कोर सहेजें' : 'Save Score'}
                   </button>
                 </div>
               </div>
@@ -704,9 +791,13 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
       {/* Why Choose Us */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="max-w-2xl mb-10 space-y-2">
-          <p className="text-xs font-semibold text-[#C2410C]">Designed for Rajasthan Aspirants</p>
+          <p className="text-xs font-semibold text-[#C2410C]">
+            {isHi ? 'राजस्थान अभ्यर्थियों के लिए विशेष' : 'Designed for Rajasthan Aspirants'}
+          </p>
           <h2 className="text-2xl sm:text-3xl font-bold text-[#29150B] text-balance">
-            Structured Preparation Built Around Official Blueprints
+            {isHi
+              ? 'आधिकारिक ब्लूप्रिंट पर आधारित व्यवस्थित तैयारी'
+              : 'Structured Preparation Built Around Official Blueprints'}
           </h2>
         </div>
 
@@ -714,26 +805,34 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
           {[
             {
               num: '01.',
-              title: 'Bilingual Tests',
-              desc: 'Switch seamlessly between clean Hindi Devanagari and English during any question without losing timer progress.',
+              title: isHi ? 'द्विभाषी टेस्ट' : 'Bilingual Tests',
+              desc: isHi
+                ? 'किसी भी प्रश्न पर टाइमर रोके बिना तुरंत हिंदी देवनागरी और अंग्रेज़ी के बीच स्विच करें।'
+                : 'Switch seamlessly between clean Hindi Devanagari and English during any question without losing timer progress.',
               icon: Globe,
             },
             {
               num: '02.',
-              title: 'Real Exam CBT Interface',
-              desc: 'Authentic RPSC & RSSB question palette, negative marking evaluation, and mark-for-review controls.',
+              title: isHi ? 'वास्तविक परीक्षा CBT / OMR' : 'Real Exam CBT Interface',
+              desc: isHi
+                ? 'असली RPSC व RSSB प्रश्न पैलेट, नेगेटिव मार्किंग मूल्यांकन, और 5वें विकल्प (E) के नियम का अभ्यास।'
+                : 'Authentic RPSC & RSSB question palette, negative marking evaluation, and mark-for-review controls.',
               icon: ShieldCheck,
             },
             {
               num: '03.',
-              title: 'AI Doubt Solver',
-              desc: 'Instant bilingual explanations for Rajasthan history, polity articles, maths shortcuts, and pedagogy theories.',
+              title: isHi ? 'AI डाउट सॉल्वर' : 'AI Doubt Solver',
+              desc: isHi
+                ? 'राजस्थान इतिहास, राजव्यवस्था, गणित शॉर्टकट और शिक्षण मनोविज्ञान के लिए तुरंत द्विभाषी व्याख्या।'
+                : 'Instant bilingual explanations for Rajasthan history, polity articles, maths shortcuts, and pedagogy theories.',
               icon: Sparkles,
             },
             {
               num: '04.',
-              title: 'All-Rajasthan Leaderboard',
-              desc: 'Track test accuracy, score progression, and percentile standings across your saved CBT attempts.',
+              title: isHi ? 'ऑल-राजस्थान लीडरबोर्ड' : 'All-Rajasthan Leaderboard',
+              desc: isHi
+                ? 'अपने सहेजे गए प्रयासों में सटीकता, स्कोर प्रगति और पर्सेंटाइल रैंक ट्रैक करें।'
+                : 'Track test accuracy, score progression, and percentile standings across your saved CBT attempts.',
               icon: Trophy,
             },
           ].map((item) => (
@@ -756,69 +855,70 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
       <section id="pricing" className="bg-white border-t border-[#FED7AA] py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto space-y-2 mb-10">
-            <p className="text-xs font-semibold text-[#C2410C]">Transparent Aspirant Pricing</p>
+            <p className="text-xs font-semibold text-[#C2410C]">{t('pricingEyebrow')}</p>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#29150B]">
-              Simple Plans for Every Preparation Stage
+              {t('pricingTitle')}
             </h2>
-            <p className="text-sm text-[#5C3A28]">
-              Plan pricing and coupon offers are configurable anytime from the Admin Panel.
-            </p>
+            <p className="text-sm text-[#5C3A28]">{t('pricingSub')}</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {pricingPlans.map((plan) => (
-              <div
-                key={plan.id}
-                className={`rounded-2xl p-6 flex flex-col justify-between gap-6 border ${
-                  plan.featured
-                    ? 'bg-[#7C2D12] text-white border-[#7C2D12]'
-                    : 'bg-[#FFFBEB] text-[#29150B] border-[#FED7AA]'
-                }`}
-              >
-                <div className="space-y-4">
-                  <div>
-                    <p className={`text-xs font-semibold ${plan.featured ? 'text-[#FDE68A]' : 'text-[#C2410C]'}`}>
-                      {plan.audience}
-                    </p>
-                    <h3 className="text-xl font-bold mt-1">{plan.name}</h3>
-                  </div>
-
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-bold font-mono-num">
-                      ₹{plan.priceInr}
-                    </span>
-                    <span className={`text-xs ${plan.featured ? 'text-[#FED7AA]' : 'text-[#7C2D12]/80'}`}>
-                      / {plan.cadence}
-                    </span>
-                  </div>
-
-                  <p className={`text-sm leading-relaxed ${plan.featured ? 'text-[#FFFBEB]/90' : 'text-[#5C3A28]'}`}>
-                    {plan.description}
-                  </p>
-
-                  <ul className="space-y-2.5 pt-2 border-t border-current/15">
-                    {plan.highlights.map((feat, idx) => (
-                      <li key={idx} className="flex items-start gap-2.5 text-sm">
-                        <Check className={`w-4 h-4 mt-0.5 shrink-0 ${plan.featured ? 'text-[#FDE68A]' : 'text-[#C2410C]'}`} />
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onOpenAuth('register')}
-                  className={`w-full py-2.5 px-4 text-sm font-semibold rounded-xl transition-colors cursor-pointer ${
+            {pricingPlans.map((rawPlan) => {
+              const plan = localizePlan(rawPlan, isHi);
+              return (
+                <div
+                  key={plan.id}
+                  className={`rounded-2xl p-6 flex flex-col justify-between gap-6 border ${
                     plan.featured
-                      ? 'bg-[#D97706] hover:bg-[#B45309] text-white'
-                      : 'bg-[#C2410C] hover:bg-[#9A3412] text-white'
+                      ? 'bg-[#7C2D12] text-white border-[#7C2D12]'
+                      : 'bg-[#FFFBEB] text-[#29150B] border-[#FED7AA]'
                   }`}
                 >
-                  {plan.ctaLabel}
-                </button>
-              </div>
-            ))}
+                  <div className="space-y-4">
+                    <div>
+                      <p className={`text-xs font-semibold ${plan.featured ? 'text-[#FDE68A]' : 'text-[#C2410C]'}`}>
+                        {plan.audience}
+                      </p>
+                      <h3 className="text-xl font-bold mt-1">{plan.name}</h3>
+                    </div>
+
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-3xl font-bold font-mono-num">
+                        ₹{plan.priceInr}
+                      </span>
+                      <span className={`text-xs ${plan.featured ? 'text-[#FED7AA]' : 'text-[#7C2D12]/80'}`}>
+                        / {plan.cadence}
+                      </span>
+                    </div>
+
+                    <p className={`text-sm leading-relaxed ${plan.featured ? 'text-[#FFFBEB]/90' : 'text-[#5C3A28]'}`}>
+                      {plan.description}
+                    </p>
+
+                    <ul className="space-y-2.5 pt-2 border-t border-current/15">
+                      {plan.highlights.map((feat, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5 text-sm">
+                          <Check className={`w-4 h-4 mt-0.5 shrink-0 ${plan.featured ? 'text-[#FDE68A]' : 'text-[#C2410C]'}`} />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth('register')}
+                    className={`w-full py-2.5 px-4 text-sm font-semibold rounded-xl transition-colors cursor-pointer ${
+                      plan.featured
+                        ? 'bg-[#D97706] hover:bg-[#B45309] text-white'
+                        : 'bg-[#C2410C] hover:bg-[#9A3412] text-white'
+                    }`}
+                  >
+                    {plan.ctaLabel}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -836,53 +936,59 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
               <span className="text-lg font-bold font-display">{siteSettings.siteName}</span>
             </div>
             <p className="text-xs text-[#FED7AA]/85 leading-relaxed">
-              {siteSettings.footerAbout}
+              {localizeSiteText(siteSettings.footerAbout, 'footerAbout', isHi)}
             </p>
           </div>
 
           <div className="space-y-2.5">
-            <h4 className="text-sm font-semibold text-[#FDE68A]">Official Portals</h4>
+            <h4 className="text-sm font-semibold text-[#FDE68A]">
+              {isHi ? 'आधिकारिक पोर्टल' : 'Official Portals'}
+            </h4>
             <ul className="space-y-1.5 text-xs text-[#FED7AA]/90">
               <li>
                 <a href="https://rpsc.rajasthan.gov.in" target="_blank" rel="noopener noreferrer" className="hover:text-white inline-flex items-center gap-1">
-                  <span>RPSC Portal</span>
+                  <span>{isHi ? 'RPSC पोर्टल' : 'RPSC Portal'}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </li>
               <li>
                 <a href="https://rssb.rajasthan.gov.in" target="_blank" rel="noopener noreferrer" className="hover:text-white inline-flex items-center gap-1">
-                  <span>RSSB / RSMSSB Portal</span>
+                  <span>{isHi ? 'RSSB / RSMSSB पोर्टल' : 'RSSB / RSMSSB Portal'}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </li>
-              <li><a href="#exams" className="hover:text-white">Exam Directory</a></li>
+              <li><a href="#exams" className="hover:text-white">{isHi ? 'परीक्षा निर्देशिका' : 'Exam Directory'}</a></li>
             </ul>
           </div>
 
           <div className="space-y-2.5">
-            <h4 className="text-sm font-semibold text-[#FDE68A]">Portal Access</h4>
+            <h4 className="text-sm font-semibold text-[#FDE68A]">
+              {isHi ? 'पोर्टल एक्सेस' : 'Portal Access'}
+            </h4>
             <ul className="space-y-1.5 text-xs text-[#FED7AA]/90">
               <li>
                 <button type="button" onClick={() => onOpenAuth('login')} className="hover:text-white cursor-pointer">
-                  Login to Account
+                  {isHi ? 'खाते में लॉगिन करें' : 'Login to Account'}
                 </button>
               </li>
               <li>
                 <button type="button" onClick={() => onOpenAuth('register')} className="hover:text-white cursor-pointer">
-                  Free Student Registration
+                  {isHi ? 'निःशुल्क छात्र पंजीकरण' : 'Free Student Registration'}
                 </button>
               </li>
-              <li><a href="#mock-tests" className="hover:text-white">Mock Tests &amp; PYQs</a></li>
-              <li><a href="#pricing" className="hover:text-white">Plans &amp; Pricing</a></li>
+              <li><a href="#mock-tests" className="hover:text-white">{isHi ? 'मॉक टेस्ट व PYQs' : 'Mock Tests & PYQs'}</a></li>
+              <li><a href="#pricing" className="hover:text-white">{isHi ? 'प्लान व शुल्क' : 'Plans & Pricing'}</a></li>
             </ul>
           </div>
 
           <div className="space-y-2.5">
-            <h4 className="text-sm font-semibold text-[#FDE68A]">Contact &amp; Support</h4>
+            <h4 className="text-sm font-semibold text-[#FDE68A]">
+              {isHi ? 'संपर्क एवं सहायता' : 'Contact & Support'}
+            </h4>
             {siteSettings.officeAddress && (
               <p className="text-xs text-[#FED7AA]/90 leading-relaxed flex items-start gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-[#D97706] shrink-0 mt-0.5" />
-                <span>{siteSettings.officeAddress}</span>
+                <span>{localizeSiteText(siteSettings.officeAddress, 'officeAddress', isHi)}</span>
               </p>
             )}
             {siteSettings.supportEmail && (
@@ -958,14 +1064,26 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 pt-6 border-t border-[#7C2D12] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#FED7AA]/80">
-          <span>{siteSettings.copyrightText}</span>
+          <span>{localizeSiteText(siteSettings.copyrightText, 'copyright', isHi)}</span>
 
           <div className="flex flex-wrap items-center gap-4">
             {(
               [
-                { key: 'privacy' as const, label: 'Privacy Policy', url: siteSettings.privacyPolicyUrl },
-                { key: 'terms' as const, label: 'Terms & Conditions', url: siteSettings.termsUrl },
-                { key: 'refund' as const, label: 'Refund Policy', url: siteSettings.refundPolicyUrl },
+                {
+                  key: 'privacy' as const,
+                  label: isHi ? 'गोपनीयता नीति' : 'Privacy Policy',
+                  url: siteSettings.privacyPolicyUrl,
+                },
+                {
+                  key: 'terms' as const,
+                  label: isHi ? 'नियम एवं शर्तें' : 'Terms & Conditions',
+                  url: siteSettings.termsUrl,
+                },
+                {
+                  key: 'refund' as const,
+                  label: isHi ? 'रिफंड नीति' : 'Refund Policy',
+                  url: siteSettings.refundPolicyUrl,
+                },
               ]
             ).map((item) => {
               const safeHref = sanitizeBrandUrl(item.url, false);
@@ -1012,10 +1130,16 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
               <h3 className="text-base font-bold text-[#7C2D12]">
                 {siteSettings.siteName} —{' '}
                 {activeLegalModal === 'privacy'
-                  ? 'Privacy Policy'
+                  ? isHi
+                    ? 'गोपनीयता नीति'
+                    : 'Privacy Policy'
                   : activeLegalModal === 'terms'
-                    ? 'Terms & Conditions'
-                    : 'Refund Policy'}
+                    ? isHi
+                      ? 'नियम एवं शर्तें'
+                      : 'Terms & Conditions'
+                    : isHi
+                      ? 'रिफंड नीति'
+                      : 'Refund Policy'}
               </h3>
               <button
                 type="button"
@@ -1028,11 +1152,17 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
             </div>
             <p className="text-sm text-[#3F2417] leading-relaxed">
               {activeLegalModal === 'privacy' &&
-                `${siteSettings.siteName} respects aspirant privacy and uses registration details solely for exam preparation workspaces, test analytics, and support communication. For privacy queries, contact ${siteSettings.supportEmail}.`}
+                (isHi
+                  ? `${siteSettings.siteName} अभ्यर्थियों की गोपनीयता का सम्मान करता है और पंजीकरण विवरण का उपयोग केवल परीक्षा तैयारी, टेस्ट विश्लेषण एवं सहायता के लिए करता है। गोपनीयता प्रश्नों के लिए संपर्क करें: ${siteSettings.supportEmail}`
+                  : `${siteSettings.siteName} respects aspirant privacy and uses registration details solely for exam preparation workspaces, test analytics, and support communication. For privacy queries, contact ${siteSettings.supportEmail}.`)}
               {activeLegalModal === 'terms' &&
-                `All mock tests, syllabus summaries, and study tools on ${siteSettings.siteName} are designed for competitive exam practice. Candidates should verify official schedules and notifications directly on RPSC and RSSB portals.`}
+                (isHi
+                  ? `${siteSettings.siteName} पर उपलब्ध सभी मॉक टेस्ट, सिलेबस सारांश एवं अध्ययन उपकरण प्रतियोगी परीक्षा अभ्यास हेतु हैं। आधिकारिक तिथियों की पुष्टि सीधे RPSC व RSSB पोर्टल से अवश्य करें।`
+                  : `All mock tests, syllabus summaries, and study tools on ${siteSettings.siteName} are designed for competitive exam practice. Candidates should verify official schedules and notifications directly on RPSC and RSSB portals.`)}
               {activeLegalModal === 'refund' &&
-                `For subscription support or refund requests on ${siteSettings.siteName}, please write to ${siteSettings.supportEmail}${siteSettings.supportPhone ? ` or call ${siteSettings.supportPhone}` : ''}.`}
+                (isHi
+                  ? `${siteSettings.siteName} पर सब्सक्रिप्शन सहायता या रिफंड अनुरोध के लिए कृपया ${siteSettings.supportEmail} पर लिखें${siteSettings.supportPhone ? ` या ${siteSettings.supportPhone} पर कॉल करें` : ''}।`
+                  : `For subscription support or refund requests on ${siteSettings.siteName}, please write to ${siteSettings.supportEmail}${siteSettings.supportPhone ? ` or call ${siteSettings.supportPhone}` : ''}.`)}
             </p>
             <div className="flex justify-end pt-2">
               <button
@@ -1040,7 +1170,7 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                 onClick={() => setActiveLegalModal(null)}
                 className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-lg cursor-pointer"
               >
-                Close
+                {t('close')}
               </button>
             </div>
           </div>
