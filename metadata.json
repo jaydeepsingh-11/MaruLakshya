@@ -1,0 +1,6 @@
+{
+  "name": "MaruLakshya",
+  "description": "Royal Rajasthan competitive exam preparation platform for REET, RAS, Police, Patwari, VDO, and CET with bilingual mock tests, PYQs, current affairs, and AI doubt resolution.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

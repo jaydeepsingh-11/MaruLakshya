@@ -1,0 +1,260 @@
+export type AppView = 'guest' | 'student' | 'admin';
+
+export type ExamBoardCategory = 'RPSC' | 'RSSB / RSMSSB' | 'Other';
+
+export type ExamStatusBadge = 'Upcoming' | 'Completed' | 'TBA';
+
+export type ExamAttemptMode = 'OMR' | 'CBT';
+
+export type ExamCode = string;
+
+export type LanguageMode = 'en' | 'hi';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  city: string;
+  activeExamId: string;
+  targetExam: ExamCode;
+  role: 'student' | 'admin';
+  plan: 'free' | 'single' | 'bundle';
+  testsAttempted: number;
+  averageScore: number;
+  rank: number | null;
+  streakDays: number;
+  joinedAt: string;
+  isSample?: boolean;
+}
+
+export interface TestAttemptRecord {
+  testId: string;
+  examId: string;
+  examCode: ExamCode;
+  mode: ExamAttemptMode;
+  scorePercent: number;
+  correct: number;
+  total: number;
+  completedAt: string;
+}
+
+export interface SyllabusUnit {
+  unitTitle: string;
+  unitTitleHi: string;
+  topics: string[];
+  weightage: string;
+}
+
+export interface ExamItem {
+  id: string;
+  code: ExamCode;
+  title: string;
+  titleHi: string;
+  boardCategory: ExamBoardCategory;
+  conductingBody: string;
+  officialWebsiteUrl: string;
+  category: string;
+  mode: ExamAttemptMode;
+  datesSummary: string;
+  formReleaseDate: string;
+  applicationDeadline: string;
+  vacancyCount: string;
+  patternSummary: string;
+  totalMarks: string;
+  negativeMarking: string;
+  syllabusSummary: string;
+  syllabusPdfUrl: string;
+  status: ExamStatusBadge;
+  statusDetail: string;
+  lastVerifiedDate: string;
+  durationMinutes: number;
+  pyqYears: string;
+  syllabus: SyllabusUnit[];
+}
+
+export interface CurrentAffairsArticle {
+  id: string;
+  title: string;
+  titleHi: string;
+  category: string;
+  date: string;
+  readTime: string;
+  imageUrl: string;
+  summary: string;
+  summaryHi: string;
+  fullContent: string[];
+  fullContentHi: string[];
+  examRelevance: string;
+  keyFacts: string[];
+  status: 'Published' | 'Draft';
+  isSample?: boolean;
+}
+
+export interface QuestionItem {
+  id: string;
+  examCode: ExamCode;
+  subject: string;
+  difficulty: 'Easy' | 'Moderate' | 'Hard';
+  questionEn: string;
+  questionHi: string;
+  optionsEn: [string, string, string, string];
+  optionsHi: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanationEn: string;
+  explanationHi: string;
+  yearTag?: string;
+  isSample?: boolean;
+}
+
+export interface MockTestItem {
+  id: string;
+  title: string;
+  titleHi: string;
+  examCode: ExamCode;
+  type: 'mock' | 'pyq';
+  year?: number;
+  questionsCount: number;
+  durationMinutes: number;
+  totalMarks: number;
+  isFree: boolean;
+  attemptsCount: number;
+  difficulty: 'Easy' | 'Moderate' | 'Hard';
+  status: 'Published' | 'Draft';
+  questionIds: string[];
+  isSample?: boolean;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  name: string;
+  city: string;
+  targetExam: ExamCode;
+  score: number;
+  accuracy: number;
+  percentile: number;
+  testsCompleted: number;
+  isCurrentUser?: boolean;
+  isSample?: boolean;
+}
+
+export interface PricingPlan {
+  id: 'free' | 'single' | 'bundle';
+  name: string;
+  audience: string;
+  priceInr: number;
+  cadence: string;
+  description: string;
+  highlights: string[];
+  ctaLabel: string;
+  featured?: boolean;
+}
+
+export type AdminModuleId =
+  | 'overview'
+  | 'exam-management'
+  | 'referrals'
+  | 'registrations'
+  | 'content-management'
+  | 'content-register'
+  | 'quality-audit'
+  | 'question-bank'
+  | 'mock-tests'
+  | 'syllabus'
+  | 'covers-assets'
+  | 'plans-pricing'
+  | 'launch-banners'
+  | 'email-offers'
+  | 'support-tickets'
+  | 'campaigns';
+
+export interface QualityAuditItem {
+  id: string;
+  testTitle: string;
+  examCode: ExamCode;
+  reviewer: string;
+  updatedAt: string;
+  checks: boolean[];
+  isSample?: boolean;
+}
+
+export interface SupportTicket {
+  id: string;
+  studentName: string;
+  email: string;
+  city: string;
+  subject: string;
+  priority: 'High' | 'Medium' | 'Low';
+  status: 'Open' | 'In Review' | 'Resolved';
+  createdAt: string;
+  message: string;
+  reply?: string;
+  isSample?: boolean;
+}
+
+export interface CampaignItem {
+  id: string;
+  name: string;
+  channel: string;
+  region: string;
+  budgetInr: number;
+  signups: number;
+  conversions: number;
+  status: 'Live' | 'Scheduled' | 'Paused';
+  isSample?: boolean;
+}
+
+export interface BannerItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  ctaText: string;
+  placement: 'Hero Ribbon' | 'Student Top' | 'Checkout';
+  active: boolean;
+  isSample?: boolean;
+}
+
+export interface CouponItem {
+  id: string;
+  code: string;
+  discountPercent: number;
+  applicablePlan: string;
+  uses: number;
+  maxUses: number;
+  expiry: string;
+  active: boolean;
+  isSample?: boolean;
+}
+
+export interface EmailOfferItem {
+  id: string;
+  subject: string;
+  segment: string;
+  openRate: string;
+  sentDate: string;
+  status: 'Sent' | 'Scheduled' | 'Draft';
+  isSample?: boolean;
+}
+
+export interface ReferralRecord {
+  id: string;
+  referrerName: string;
+  city: string;
+  code: string;
+  invites: number;
+  paidConversions: number;
+  rewardEarnedInr: number;
+  payoutStatus: 'Paid' | 'Pending';
+  isSample?: boolean;
+}
+
+export interface ContentRegisterItem {
+  id: string;
+  assetCode: string;
+  title: string;
+  format: 'PDF Compendium' | 'Bilingual Test Pack' | 'PYQ Archive' | 'Current Affairs Digest';
+  examCode: ExamCode;
+  author: string;
+  version: string;
+  status: 'Verified' | 'Reviewing';
+  isSample?: boolean;
+}

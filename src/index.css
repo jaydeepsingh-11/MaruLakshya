@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --color-primary: #C2410C;
+    --color-maroon: #7C2D12;
+    --color-gold: #D97706;
+    --color-ivory: #FFFBEB;
+    --color-surface: #FFFFFF;
+    --color-border-warm: #FED7AA;
+    --color-border-gold: #FDE68A;
+    --font-display: 'Outfit', 'Noto Sans Devanagari', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #FFFBEB;
+    color: #29150B;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Subtle Royal Rajasthan geometric jaali hairline background */
+.rajasthan-jaali-bg {
+  background-color: #FFFBEB;
+  background-image: radial-gradient(rgba(194, 65, 12, 0.06) 1px, transparent 1px),
+    radial-gradient(rgba(217, 119, 6, 0.05) 1px, #FFFBEB 1px);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

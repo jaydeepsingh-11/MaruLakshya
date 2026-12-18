@@ -1,0 +1,927 @@
+import React, { useState } from 'react';
+import { Check, ExternalLink, Plus, Send, X } from 'lucide-react';
+import {
+  BannerItem,
+  CampaignItem,
+  ContentRegisterItem,
+  CouponItem,
+  EmailOfferItem,
+  ExamCode,
+  ExamItem,
+  MockTestItem,
+  PricingPlan,
+  QualityAuditItem,
+  QuestionItem,
+  ReferralRecord,
+  SupportTicket,
+} from '../../types';
+import { COVER_RAS_GUIDE_PATH, HERO_IMAGE_PATH, QUALITY_AUDIT_CRITERIA } from '../../data/mockData';
+import { SafeImage } from '../ui/JharokhaMotif';
+
+export const AdminQualityAuditModule: React.FC<{
+  audits: QualityAuditItem[];
+  onToggleCheck: (auditId: string, checkIndex: number) => void;
+}> = ({ audits, onToggleCheck }) => {
+  const [selectedAuditId, setSelectedAuditId] = useState(audits[0]?.id || '');
+  const activeAudit = audits.find((a) => a.id === selectedAuditId) || audits[0];
+  const passedCount = activeAudit ? activeAudit.checks.filter(Boolean).length : 0;
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-bold text-[#29150B]">15-Point Quality Audit</h2>
+          <p className="text-xs text-[#7C2D12]/80">
+            Pre-publish verification across bilingual accuracy, RPSC/RSSB pattern, and Rajasthan district updates
+          </p>
+        </div>
+        <select
+          value={selectedAuditId}
+          onChange={(e) => setSelectedAuditId(e.target.value)}
+          className="px-3.5 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl text-[#7C2D12]"
+        >
+          {audits.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.examCode} — {a.testTitle}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {activeAudit && (
+        <div className="bg-white border border-[#FED7AA] rounded-2xl p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#FDE68A]">
+            <div>
+              <h3 className="text-base font-bold text-[#29150B]">{activeAudit.testTitle}</h3>
+              <p className="text-xs text-[#7C2D12]/80">
+                Reviewer: {activeAudit.reviewer} · Status: {activeAudit.updatedAt}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-xl font-bold font-mono-num text-[#C2410C]">
+                {passedCount} / 15 Passed
+              </p>
+              <p className="text-xs text-[#7C2D12]/75">
+                {passedCount === 15 ? 'Cleared for Production' : 'Action Required'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {QUALITY_AUDIT_CRITERIA.map((criterion, idx) => {
+              const checked = activeAudit.checks[idx];
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => onToggleCheck(activeAudit.id, idx)}
+                  className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                    checked
+                      ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#29150B]'
+                      : 'bg-[#FEF2F2] border-[#FECACA] text-[#7F1D1D]'
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 ${
+                      checked ? 'bg-[#15803D] text-white' : 'bg-white border border-[#FCA5A5] text-[#B91C1C]'
+                    }`}
+                  >
+                    {checked ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
+                  </span>
+                  <div className="text-xs">
+                    <span className="font-mono-num font-bold mr-1.5">
+                      {String(idx + 1).padStart(2, '0')}.
+                    </span>
+                    <span className="font-medium">{criterion}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const AdminQuestionBankModule: React.FC<{
+  exams: ExamItem[];
+  questions: QuestionItem[];
+  onAddQuestion: (q: QuestionItem) => void;
+}> = ({ exams, questions, onAddQuestion }) => {
+  const [search, setSearch] = useState('');
+  const [examFilter, setExamFilter] = useState<'ALL' | ExamCode>('ALL');
+  const [showAdd, setShowAdd] = useState(false);
+  const [examCode, setExamCode] = useState<ExamCode>(exams[0]?.code || 'RAS');
+  const [subject, setSubject] = useState('Rajasthan History');
+  const [questionEn, setQuestionEn] = useState('');
+  const [questionHi, setQuestionHi] = useState('');
+  const [optA, setOptA] = useState('');
+  const [optB, setOptB] = useState('');
+  const [optC, setOptC] = useState('');
+  const [optD, setOptD] = useState('');
+  const [yearTag, setYearTag] = useState('');
+
+  const filtered = questions.filter((q) => {
+    if (examFilter !== 'ALL' && q.examCode !== examFilter) return false;
+    if (
+      search.trim() &&
+      !q.questionEn.toLowerCase().includes(search.toLowerCase()) &&
+      !q.subject.toLowerCase().includes(search.toLowerCase())
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!questionEn.trim() || !optA.trim() || !optB.trim()) return;
+    onAddQuestion({
+      id: `q-${Date.now()}`,
+      examCode,
+      subject,
+      difficulty: 'Moderate',
+      questionEn: questionEn.trim(),
+      questionHi: questionHi.trim() || questionEn.trim(),
+      optionsEn: [optA, optB, optC || 'Option C', optD || 'Option D'],
+      optionsHi: [optA, optB, optC || 'विकल्प C', optD || 'विकल्प D'],
+      correctIndex: 0,
+      explanationEn: 'Added by Platform Admin.',
+      explanationHi: 'एडमिन पैनल द्वारा जोड़ा गया।',
+      yearTag: yearTag.trim() || 'Admin Entry',
+    });
+    setQuestionEn('');
+    setQuestionHi('');
+    setOptA('');
+    setOptB('');
+    setOptC('');
+    setOptD('');
+    setYearTag('');
+    setShowAdd(false);
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-bold text-[#29150B]">Question Bank ({questions.length})</h2>
+          <p className="text-xs text-[#7C2D12]/80">Manage bilingual RPSC &amp; RSSB questions</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search questions..."
+            className="px-3 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+          />
+          <select
+            value={examFilter}
+            onChange={(e) => setExamFilter(e.target.value as 'ALL' | ExamCode)}
+            className="px-3 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl text-[#7C2D12]"
+          >
+            <option value="ALL">All Exams</option>
+            {exams.map((ex) => (
+              <option key={ex.id} value={ex.code}>{ex.code} — {ex.title}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => setShowAdd((v) => !v)}
+            className="px-3.5 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-xl hover:bg-[#9A3412] flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Question</span>
+          </button>
+        </div>
+      </div>
+
+      {showAdd && (
+        <form onSubmit={handleCreate} className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select
+              value={examCode}
+              onChange={(e) => setExamCode(e.target.value as ExamCode)}
+              className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg bg-[#FFFBEB]"
+            >
+              {exams.map((ex) => (
+                <option key={ex.id} value={ex.code}>{ex.code} — {ex.title}</option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="Subject"
+              className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg"
+            />
+            <input
+              type="text"
+              value={yearTag}
+              onChange={(e) => setYearTag(e.target.value)}
+              placeholder="Source / PYQ Year (optional)"
+              className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg"
+            />
+          </div>
+          <input
+            type="text"
+            value={questionEn}
+            onChange={(e) => setQuestionEn(e.target.value)}
+            placeholder="Question Stem (English)"
+            className="w-full px-3 py-2 text-xs border border-[#FED7AA] rounded-lg"
+          />
+          <input
+            type="text"
+            value={questionHi}
+            onChange={(e) => setQuestionHi(e.target.value)}
+            placeholder="प्रश्न (हिंदी देवनागरी)"
+            className="w-full px-3 py-2 text-xs border border-[#FED7AA] rounded-lg"
+          />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <input type="text" value={optA} onChange={(e) => setOptA(e.target.value)} placeholder="Option A (Correct)" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
+            <input type="text" value={optB} onChange={(e) => setOptB(e.target.value)} placeholder="Option B" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
+            <input type="text" value={optC} onChange={(e) => setOptC(e.target.value)} placeholder="Option C" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
+            <input type="text" value={optD} onChange={(e) => setOptD(e.target.value)} placeholder="Option D" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
+          </div>
+          <button type="submit" className="px-4 py-2 text-xs font-semibold bg-[#7C2D12] text-white rounded-lg cursor-pointer">
+            Save to Bank
+          </button>
+        </form>
+      )}
+
+      <div className="space-y-3">
+        {filtered.map((q) => (
+          <div key={q.id} className="bg-white border border-[#FED7AA] rounded-xl p-4 space-y-2">
+            <div className="flex items-center justify-between text-xs text-[#7C2D12]/80">
+              <span className="font-semibold text-[#C2410C]">{q.examCode} · {q.subject}</span>
+              <span>{q.difficulty} · {q.yearTag || 'Curated'}</span>
+            </div>
+            <p className="text-sm font-semibold text-[#29150B]">{q.questionEn}</p>
+            <p className="text-xs text-[#7C2D12]">{q.questionHi}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export const AdminMockTestsModule: React.FC<{
+  exams: ExamItem[];
+  tests: MockTestItem[];
+  onTogglePublish: (id: string) => void;
+  onAddTest: (test: MockTestItem) => void;
+}> = ({ exams, tests, onTogglePublish, onAddTest }) => {
+  const [title, setTitle] = useState('');
+  const [examCode, setExamCode] = useState<ExamCode>(exams[0]?.code || 'RAS');
+  const [type, setType] = useState<'mock' | 'pyq'>('mock');
+  const [yearInput, setYearInput] = useState('');
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    onAddTest({
+      id: `test-${Date.now()}`,
+      title: title.trim(),
+      titleHi: title.trim(),
+      examCode,
+      type,
+      year: type === 'pyq' && yearInput ? Number(yearInput) : undefined,
+      questionsCount: 5,
+      durationMinutes: 15,
+      totalMarks: 10,
+      isFree: true,
+      attemptsCount: 0,
+      difficulty: 'Moderate',
+      status: 'Published',
+      questionIds: ['q-1', 'q-2', 'q-4', 'q-5', 'q-7'],
+    });
+    setTitle('');
+    setYearInput('');
+  };
+
+  return (
+    <div className="space-y-5">
+      <form onSubmit={handleCreate} className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center gap-3">
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="New Mock Test or PYQ title..."
+          className="flex-1 min-w-[220px] px-3.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+        />
+        <select
+          value={examCode}
+          onChange={(e) => setExamCode(e.target.value as ExamCode)}
+          className="px-3 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+        >
+          {exams.map((ex) => (
+            <option key={ex.id} value={ex.code}>{ex.code} — {ex.title}</option>
+          ))}
+        </select>
+        <select
+          value={type}
+          onChange={(e) => setType(e.target.value as 'mock' | 'pyq')}
+          className="px-3 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+        >
+          <option value="mock">Practice Mock</option>
+          <option value="pyq">Official PYQ</option>
+        </select>
+        {type === 'pyq' && (
+          <input
+            type="number"
+            value={yearInput}
+            onChange={(e) => setYearInput(e.target.value)}
+            placeholder="PYQ Year"
+            className="w-24 px-3 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+          />
+        )}
+        <button type="submit" className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-xl cursor-pointer">
+          Publish Test
+        </button>
+      </form>
+
+      <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
+        <table className="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-[#7C2D12]">
+              <th className="py-3 px-4">Test Title</th>
+              <th className="py-3 px-4">Exam</th>
+              <th className="py-3 px-4">Type</th>
+              <th className="py-3 px-4 text-right">Attempts</th>
+              <th className="py-3 px-4">Status</th>
+              <th className="py-3 px-4 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#FDE68A]">
+            {tests.map((t) => (
+              <tr key={t.id}>
+                <td className="py-3 px-4 font-semibold text-[#29150B]">{t.title}</td>
+                <td className="py-3 px-4 text-[#7C2D12]">{t.examCode}</td>
+                <td className="py-3 px-4 uppercase">{t.type}</td>
+                <td className="py-3 px-4 text-right font-mono-num">{t.attemptsCount.toLocaleString()}</td>
+                <td className="py-3 px-4 font-semibold">{t.status}</td>
+                <td className="py-3 px-4 text-right">
+                  <button
+                    type="button"
+                    onClick={() => onTogglePublish(t.id)}
+                    className="px-3 py-1 rounded-lg border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] font-semibold cursor-pointer"
+                  >
+                    {t.status === 'Published' ? 'Unpublish' : 'Publish'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+export const AdminExtrasBundle: React.FC<{
+  module:
+    | 'referrals'
+    | 'content-register'
+    | 'syllabus'
+    | 'covers-assets'
+    | 'plans-pricing'
+    | 'launch-banners'
+    | 'email-offers'
+    | 'support-tickets'
+    | 'campaigns';
+  exams: ExamItem[];
+  referrals: ReferralRecord[];
+  contentRegister: ContentRegisterItem[];
+  pricingPlans: PricingPlan[];
+  coupons: CouponItem[];
+  banners: BannerItem[];
+  emails: EmailOfferItem[];
+  tickets: SupportTicket[];
+  campaigns: CampaignItem[];
+  onToggleReferralPayout: (id: string) => void;
+  onToggleRegisterStatus: (id: string) => void;
+  onAddSyllabusTopic: (examId: string, topic: string) => void;
+  onUpdateExamSyllabusPdf: (examId: string, url: string) => void;
+  onUpdatePlanPrice: (id: PricingPlan['id'], price: number) => void;
+  onToggleCoupon: (id: string) => void;
+  onToggleBanner: (id: string) => void;
+  onAddBanner: (title: string, subtitle: string) => void;
+  onSendEmailOffer: (subject: string, segment: string) => void;
+  onResolveTicket: (id: string, reply: string) => void;
+  onToggleCampaignStatus: (id: string) => void;
+}> = ({
+  module,
+  exams,
+  referrals,
+  contentRegister,
+  pricingPlans,
+  coupons,
+  banners,
+  emails,
+  tickets,
+  campaigns,
+  onToggleReferralPayout,
+  onToggleRegisterStatus,
+  onAddSyllabusTopic,
+  onUpdateExamSyllabusPdf,
+  onUpdatePlanPrice,
+  onToggleCoupon,
+  onToggleBanner,
+  onAddBanner,
+  onSendEmailOffer,
+  onResolveTicket,
+  onToggleCampaignStatus,
+}) => {
+  const [selectedExamId, setSelectedExamId] = useState(exams[0]?.id || '');
+  const [newTopic, setNewTopic] = useState('');
+  const [pdfUrlInput, setPdfUrlInput] = useState('');
+  const [bannerTitle, setBannerTitle] = useState('');
+  const [bannerSub, setBannerSub] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailSegment, setEmailSegment] = useState('All Registered Aspirants');
+  const [ticketReply, setTicketReply] = useState<Record<string, string>>({});
+
+  if (module === 'referrals') {
+    return (
+      <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#FED7AA]">
+          <h2 className="text-base font-bold text-[#29150B]">Student Referral &amp; Ambassador Ledger</h2>
+        </div>
+        <table className="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-[#7C2D12]">
+              <th className="py-3 px-4">Referrer</th>
+              <th className="py-3 px-4">City</th>
+              <th className="py-3 px-4">Invite Code</th>
+              <th className="py-3 px-4 text-right">Invites</th>
+              <th className="py-3 px-4 text-right">Paid</th>
+              <th className="py-3 px-4 text-right">Reward</th>
+              <th className="py-3 px-4 text-right">Payout</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#FDE68A]">
+            {referrals.map((r) => (
+              <tr key={r.id}>
+                <td className="py-3 px-4 font-semibold">{r.referrerName}</td>
+                <td className="py-3 px-4">{r.city}</td>
+                <td className="py-3 px-4 font-mono-num text-[#C2410C] font-semibold">{r.code}</td>
+                <td className="py-3 px-4 text-right font-mono-num">{r.invites}</td>
+                <td className="py-3 px-4 text-right font-mono-num">{r.paidConversions}</td>
+                <td className="py-3 px-4 text-right font-mono-num">₹{r.rewardEarnedInr}</td>
+                <td className="py-3 px-4 text-right">
+                  <button
+                    type="button"
+                    onClick={() => onToggleReferralPayout(r.id)}
+                    className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${
+                      r.payoutStatus === 'Paid'
+                        ? 'bg-[#DCFCE7] text-[#15803D]'
+                        : 'bg-[#FEF3C7] text-[#B45309]'
+                    }`}
+                  >
+                    {r.payoutStatus}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  if (module === 'content-register') {
+    return (
+      <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#FED7AA]">
+          <h2 className="text-base font-bold text-[#29150B]">Master Content Register</h2>
+        </div>
+        <table className="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-[#7C2D12]">
+              <th className="py-3 px-4">Asset Code</th>
+              <th className="py-3 px-4">Title</th>
+              <th className="py-3 px-4">Format</th>
+              <th className="py-3 px-4">Author</th>
+              <th className="py-3 px-4">Version</th>
+              <th className="py-3 px-4 text-right">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#FDE68A]">
+            {contentRegister.map((c) => (
+              <tr key={c.id}>
+                <td className="py-3 px-4 font-mono-num font-semibold text-[#C2410C]">{c.assetCode}</td>
+                <td className="py-3 px-4 font-semibold text-[#29150B]">{c.title}</td>
+                <td className="py-3 px-4">{c.format}</td>
+                <td className="py-3 px-4">{c.author}</td>
+                <td className="py-3 px-4 font-mono-num">{c.version}</td>
+                <td className="py-3 px-4 text-right">
+                  <button
+                    type="button"
+                    onClick={() => onToggleRegisterStatus(c.id)}
+                    className="px-3 py-1 rounded-lg bg-[#FFFBEB] border border-[#FED7AA] font-semibold text-[#7C2D12] cursor-pointer"
+                  >
+                    {c.status}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  if (module === 'syllabus') {
+    const activeExam = exams.find((e) => e.id === selectedExamId) || exams[0];
+    return (
+      <div className="space-y-4">
+        <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-[#29150B]">Syllabus Blueprint &amp; PDF Manager</h2>
+            <p className="text-xs text-[#7C2D12]/80">Attach official syllabus PDF URLs and manage unit topics per exam</p>
+          </div>
+          <select
+            value={selectedExamId}
+            onChange={(e) => setSelectedExamId(e.target.value)}
+            className="px-3 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl text-[#7C2D12]"
+          >
+            {exams.map((ex) => (
+              <option key={ex.id} value={ex.id}>{ex.title}</option>
+            ))}
+          </select>
+        </div>
+
+        {activeExam && (
+          <div className="bg-white border border-[#FED7AA] rounded-2xl p-6 space-y-5">
+            {/* Official Syllabus PDF URL Editor */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onUpdateExamSyllabusPdf(activeExam.id, pdfUrlInput.trim());
+                setPdfUrlInput('');
+              }}
+              className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-4 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-[#7C2D12]">Official Syllabus PDF Link ({activeExam.code})</span>
+                {activeExam.syllabusPdfUrl ? (
+                  <a
+                    href={activeExam.syllabusPdfUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[#C2410C] font-semibold hover:underline inline-flex items-center gap-1"
+                  >
+                    <span>Current PDF Linked</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                ) : (
+                  <span className="text-[#7C2D12]/70">No PDF linked yet</span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <input
+                  type="url"
+                  value={pdfUrlInput}
+                  onChange={(e) => setPdfUrlInput(e.target.value)}
+                  placeholder={activeExam.syllabusPdfUrl || 'https://rpsc.rajasthan.gov.in/.../syllabus.pdf'}
+                  className="flex-1 min-w-[220px] px-3.5 py-2 text-xs bg-white border border-[#FED7AA] rounded-xl"
+                />
+                <button type="submit" className="px-4 py-2 text-xs font-semibold bg-[#7C2D12] text-white rounded-xl cursor-pointer">
+                  Save PDF URL
+                </button>
+              </div>
+            </form>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newTopic.trim()) return;
+                onAddSyllabusTopic(activeExam.id, newTopic.trim());
+                setNewTopic('');
+              }}
+              className="flex items-center gap-2.5"
+            >
+              <input
+                type="text"
+                value={newTopic}
+                onChange={(e) => setNewTopic(e.target.value)}
+                placeholder={`Add syllabus topic to ${activeExam.code} Unit 1...`}
+                className="flex-1 px-3.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+              />
+              <button type="submit" className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-xl cursor-pointer">
+                Add Topic
+              </button>
+            </form>
+
+            {activeExam.syllabus.map((u, idx) => (
+              <div key={idx} className="border border-[#FDE68A] bg-[#FFFBEB] rounded-xl p-4 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold text-[#7C2D12]">
+                  <span>{u.unitTitle}</span>
+                  <span className="font-mono-num text-[#C2410C]">{u.weightage}</span>
+                </div>
+                <p className="text-xs text-[#3F2417]">{u.topics.join(' · ')}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (module === 'covers-assets') {
+    const assets = [
+      { title: 'RAS Royal Compendium Hardbound Cover', type: '3:4 Book Cover', path: COVER_RAS_GUIDE_PATH },
+      { title: 'Jaipur Sandstone Campus Hero Banner', type: '16:9 Hero Backdrop', path: HERO_IMAGE_PATH },
+      { title: 'Jaipur Metro Editorial Asset', type: '4:3 Editorial Photo', path: '/src/assets/images/ca_jaipur_metro_1797591835090.jpg' },
+      { title: 'Bhadla Solar Park Asset', type: '4:3 Editorial Photo', path: '/src/assets/images/ca_solar_bhadla_1797591835439.jpg' },
+    ];
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {assets.map((asset, i) => (
+          <div key={i} className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
+            <div className="h-44 border-b border-[#FDE68A]">
+              <SafeImage src={asset.path} alt={asset.title} className="w-full h-full object-cover" />
+            </div>
+            <div className="p-4 space-y-1">
+              <p className="text-[11px] font-semibold text-[#C2410C]">{asset.type}</p>
+              <p className="text-xs font-bold text-[#29150B]">{asset.title}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (module === 'plans-pricing') {
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {pricingPlans.map((plan) => (
+            <div key={plan.id} className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-3">
+              <h3 className="text-base font-bold text-[#29150B]">{plan.name}</h3>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[#7C2D12]">Price (₹):</span>
+                <input
+                  type="number"
+                  value={plan.priceInr}
+                  onChange={(e) => onUpdatePlanPrice(plan.id, Math.max(0, Number(e.target.value)))}
+                  className="w-24 px-2.5 py-1 text-sm font-bold font-mono-num bg-[#FFFBEB] border border-[#FED7AA] rounded-lg"
+                />
+              </div>
+              <p className="text-xs text-[#5C3A28]">{plan.cadence}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#FED7AA]">
+            <h3 className="text-sm font-bold text-[#29150B]">Discount Coupons</h3>
+          </div>
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-[#7C2D12]">
+                <th className="py-3 px-4">Code</th>
+                <th className="py-3 px-4">Plan</th>
+                <th className="py-3 px-4 text-right">Discount</th>
+                <th className="py-3 px-4 text-right">Usage</th>
+                <th className="py-3 px-4 text-right">State</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#FDE68A]">
+              {coupons.map((c) => (
+                <tr key={c.id}>
+                  <td className="py-3 px-4 font-mono-num font-bold text-[#C2410C]">
+                    {c.code} {c.isSample ? '[Sample UI]' : ''}
+                  </td>
+                  <td className="py-3 px-4">{c.applicablePlan}</td>
+                  <td className="py-3 px-4 text-right font-mono-num">{c.discountPercent}%</td>
+                  <td className="py-3 px-4 text-right font-mono-num">{c.uses} / {c.maxUses}</td>
+                  <td className="py-3 px-4 text-right">
+                    <button
+                      type="button"
+                      onClick={() => onToggleCoupon(c.id)}
+                      className="px-3 py-1 rounded-lg bg-[#FFFBEB] border border-[#FED7AA] font-semibold cursor-pointer"
+                    >
+                      {c.active ? 'Active' : 'Disabled'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  if (module === 'launch-banners') {
+    return (
+      <div className="space-y-5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!bannerTitle.trim()) return;
+            onAddBanner(bannerTitle.trim(), bannerSub.trim() || 'Published via MaruLakshya Admin');
+            setBannerTitle('');
+            setBannerSub('');
+          }}
+          className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center gap-3"
+        >
+          <input
+            type="text"
+            value={bannerTitle}
+            onChange={(e) => setBannerTitle(e.target.value)}
+            placeholder="Announcement banner headline..."
+            className="flex-1 min-w-[200px] px-3.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+          />
+          <input
+            type="text"
+            value={bannerSub}
+            onChange={(e) => setBannerSub(e.target.value)}
+            placeholder="Subtext..."
+            className="flex-1 min-w-[200px] px-3.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+          />
+          <button type="submit" className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-xl cursor-pointer">
+            Launch Banner
+          </button>
+        </form>
+
+        <div className="space-y-3">
+          {banners.map((b) => (
+            <div key={b.id} className="bg-white border border-[#FED7AA] rounded-xl p-4 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold text-[#C2410C]">{b.placement}</p>
+                <p className="text-sm font-bold text-[#29150B]">{b.title}</p>
+                <p className="text-xs text-[#5C3A28]">{b.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onToggleBanner(b.id)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                  b.active ? 'bg-[#C2410C] text-white' : 'bg-[#FFFBEB] border border-[#FED7AA] text-[#7C2D12]'
+                }`}
+              >
+                {b.active ? 'Live' : 'Paused'}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (module === 'email-offers') {
+    return (
+      <div className="space-y-5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!emailSubject.trim()) return;
+            onSendEmailOffer(emailSubject.trim(), emailSegment);
+            setEmailSubject('');
+          }}
+          className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center gap-3"
+        >
+          <input
+            type="text"
+            value={emailSubject}
+            onChange={(e) => setEmailSubject(e.target.value)}
+            placeholder="Email offer subject line..."
+            className="flex-1 min-w-[220px] px-3.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+          />
+          <select
+            value={emailSegment}
+            onChange={(e) => setEmailSegment(e.target.value)}
+            className="px-3 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+          >
+            <option>All Registered Aspirants</option>
+            <option>RAS &amp; CET Aspirants</option>
+            <option>Free Tier Active Users</option>
+          </select>
+          <button type="submit" className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-xl flex items-center gap-1.5 cursor-pointer">
+            <Send className="w-3.5 h-3.5" />
+            <span>Create Campaign</span>
+          </button>
+        </form>
+
+        <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-[#7C2D12]">
+                <th className="py-3 px-4">Subject</th>
+                <th className="py-3 px-4">Segment</th>
+                <th className="py-3 px-4 text-right">Open Rate</th>
+                <th className="py-3 px-4">Date</th>
+                <th className="py-3 px-4 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#FDE68A]">
+              {emails.map((em) => (
+                <tr key={em.id}>
+                  <td className="py-3 px-4 font-semibold text-[#29150B]">{em.subject}</td>
+                  <td className="py-3 px-4">{em.segment}</td>
+                  <td className="py-3 px-4 text-right font-mono-num">{em.openRate}</td>
+                  <td className="py-3 px-4 font-mono-num">{em.sentDate}</td>
+                  <td className="py-3 px-4 text-right font-semibold text-[#C2410C]">{em.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  if (module === 'support-tickets') {
+    return (
+      <div className="space-y-4">
+        {tickets.map((t) => (
+          <div key={t.id} className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-mono-num font-bold text-[#C2410C]">
+                {t.id} · {t.priority} Priority
+              </span>
+              <span className="font-semibold text-[#7C2D12]">{t.status} · {t.createdAt}</span>
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[#29150B]">{t.subject}</h3>
+              <p className="text-xs text-[#7C2D12]/80 mt-0.5">
+                From: {t.studentName} ({t.city}) · {t.email}
+              </p>
+              <p className="text-sm text-[#3F2417] mt-2">{t.message}</p>
+            </div>
+
+            {t.reply ? (
+              <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3 text-xs text-[#7C2D12]">
+                <strong>Resolution Reply:</strong> {t.reply}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={ticketReply[t.id] || ''}
+                  onChange={(e) => setTicketReply((prev) => ({ ...prev, [t.id]: e.target.value }))}
+                  placeholder="Write resolution reply..."
+                  className="flex-1 px-3 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-lg"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const replyText = (ticketReply[t.id] || '').trim() || 'Issue verified and fixed by Support.';
+                    onResolveTicket(t.id, replyText);
+                  }}
+                  className="px-3.5 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-lg cursor-pointer"
+                >
+                  Resolve Ticket
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
+      <div className="px-6 py-4 border-b border-[#FED7AA]">
+        <h2 className="text-base font-bold text-[#29150B]">Acquisition &amp; Outreach Campaigns</h2>
+      </div>
+      <table className="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-[#7C2D12]">
+            <th className="py-3 px-4">Campaign</th>
+            <th className="py-3 px-4">Channel</th>
+            <th className="py-3 px-4">Region</th>
+            <th className="py-3 px-4 text-right">Budget</th>
+            <th className="py-3 px-4 text-right">Signups</th>
+            <th className="py-3 px-4 text-right">Paid Conv.</th>
+            <th className="py-3 px-4 text-right">Status</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#FDE68A]">
+          {campaigns.map((cmp) => (
+            <tr key={cmp.id}>
+              <td className="py-3 px-4 font-semibold text-[#29150B]">{cmp.name}</td>
+              <td className="py-3 px-4">{cmp.channel}</td>
+              <td className="py-3 px-4">{cmp.region}</td>
+              <td className="py-3 px-4 text-right font-mono-num">₹{cmp.budgetInr.toLocaleString()}</td>
+              <td className="py-3 px-4 text-right font-mono-num">{cmp.signups.toLocaleString()}</td>
+              <td className="py-3 px-4 text-right font-mono-num">{cmp.conversions.toLocaleString()}</td>
+              <td className="py-3 px-4 text-right">
+                <button
+                  type="button"
+                  onClick={() => onToggleCampaignStatus(cmp.id)}
+                  className="px-3 py-1 rounded-lg bg-[#FFFBEB] border border-[#FED7AA] font-semibold text-[#7C2D12] cursor-pointer"
+                >
+                  {cmp.status}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
