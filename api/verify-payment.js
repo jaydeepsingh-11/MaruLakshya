@@ -12,11 +12,34 @@ function getSupabaseAdmin() {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) {
     console.warn('[VerifyPayment] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables.');
-    return null;
+    return { client: null, configError: 'Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY on server.' };
   }
-  return createClient(url, serviceKey, {
+  const anonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
+  if (anonKey && serviceKey.trim() === anonKey.trim()) {
+    console.error('[VerifyPayment] SUPABASE_SERVICE_ROLE_KEY matches the public anon key!');
+    return {
+      client: null,
+      configError:
+        'SUPABASE_SERVICE_ROLE_KEY is set to the public anon key. Please replace it with the secret service_role key in Vercel Environment Variables.',
+    };
+  }
+  const client = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  return { client, configError: null };
+}
+
+function formatDbErrorMessage(dbError, orderId) {
+  if (!dbError) return `Order not found for ID: ${orderId}`;
+  const msg = String(dbError.message || '');
+  const code = String(dbError.code || '');
+  if (code === '42501' || msg.toLowerCase().includes('permission denied')) {
+    return (
+      `Database permission denied for table "orders" (code ${code || '42501'}). ` +
+      'Run the GRANT SQL permissions in Supabase SQL Editor and verify SUPABASE_SERVICE_ROLE_KEY is your secret service_role key (not the anon key).'
+    );
+  }
+  return `Order lookup failed for ID: ${orderId}. DB Error: ${msg}`;
 }
 
 function safeEqualHex(a, b) {
@@ -64,13 +87,19 @@ async function findOrder({ supabaseAdmin, orderId, razorpayOrderId, userId }) {
     });
   }
 
-  // 2. Fallback: If not found with user_id constraint, try searching globally by searchId
-  if (!data) {
+  // 2. Fallback: If not found with user_id constraint (and no permission error), try searching globally by searchId
+  let finalError = error || null;
+  if (!data && (!error || error.code !== '42501')) {
+    const isUuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(searchId));
     const globalQuery = supabaseAdmin
       .from('orders')
       .select('*')
-      .or(`id.eq.${searchId},razorpay_order_id.eq.${searchId}`);
-    
+      .or(
+        isUuidLike
+          ? `id.eq.${searchId},razorpay_order_id.eq.${searchId}`
+          : `razorpay_order_id.eq.${searchId}`
+      );
+
     const globalRes = await globalQuery.maybeSingle();
     if (globalRes.error) {
       console.error('[VerifyPayment] Global Supabase order query error:', {
@@ -79,11 +108,12 @@ async function findOrder({ supabaseAdmin, orderId, razorpayOrderId, userId }) {
         details: globalRes.error.details,
         searchId,
       });
+      finalError = finalError || globalRes.error;
     }
     data = globalRes.data;
   }
 
-  return { order: data, error: error || null };
+  return { order: data, error: finalError };
 }
 
 async function fulfillPaidOrder({ supabaseAdmin, orderId, razorpayPaymentId, paymentMethod = 'razorpay' }) {
@@ -97,9 +127,12 @@ async function fulfillPaidOrder({ supabaseAdmin, orderId, razorpayPaymentId, pay
   }
 
   if (!order) {
+    const isPermissionErr =
+      orderErr?.code === '42501' ||
+      String(orderErr?.message || '').toLowerCase().includes('permission denied');
     return {
-      status: 404,
-      body: { error: `Order not found for ID: ${orderId}. DB Error: ${orderErr?.message || 'None'}` },
+      status: isPermissionErr ? 500 : 404,
+      body: { error: formatDbErrorMessage(orderErr, orderId) },
     };
   }
 
@@ -248,7 +281,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const supabaseAdmin = getSupabaseAdmin();
+  const { client: supabaseAdmin, configError: supabaseConfigError } = getSupabaseAdmin();
   const razorpayKeyId = process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID;
   const razorpaySecret = process.env.RAZORPAY_KEY_SECRET;
   const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
@@ -320,7 +353,9 @@ export default async function handler(req, res) {
   if (!supabaseAdmin) {
     return res.status(503).json({
       configured: false,
-      error: 'Server-side Supabase credentials (SUPABASE_SERVICE_ROLE_KEY) are not configured yet.',
+      error:
+        supabaseConfigError ||
+        'Server-side Supabase credentials (SUPABASE_SERVICE_ROLE_KEY) are not configured yet.',
     });
   }
 
@@ -359,7 +394,12 @@ export default async function handler(req, res) {
     }
 
     if (!order) {
-      return res.status(404).json({ error: `Order not found for ID: ${orderId}. DB Error: ${findErr?.message || 'None'}` });
+      const isPermissionErr =
+        findErr?.code === '42501' ||
+        String(findErr?.message || '').toLowerCase().includes('permission denied');
+      return res.status(isPermissionErr ? 500 : 404).json({
+        error: formatDbErrorMessage(findErr, orderId),
+      });
     }
 
     if (order.razorpay_order_id) {
@@ -449,7 +489,12 @@ export default async function handler(req, res) {
   }
 
   if (!existingOrder) {
-    return res.status(404).json({ error: `Order not found for ID: ${orderId || razorpay_order_id}. DB Error: ${findErr?.message || 'None'}` });
+    const isPermissionErr =
+      findErr?.code === '42501' ||
+      String(findErr?.message || '').toLowerCase().includes('permission denied');
+    return res.status(isPermissionErr ? 500 : 404).json({
+      error: formatDbErrorMessage(findErr, orderId || razorpay_order_id),
+    });
   }
 
   // Zero-rupee checkout covered 100% by coupon/wallet

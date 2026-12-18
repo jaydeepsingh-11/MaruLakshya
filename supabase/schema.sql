@@ -552,3 +552,48 @@ CREATE POLICY "Admin update commissions"
   ON public.creator_commissions FOR UPDATE
   USING (public.is_admin())
   WITH CHECK (public.is_admin());
+
+-- =============================================================================
+-- Explicit PostgreSQL GRANTs (Fixes: "permission denied for table orders")
+-- Ensures service_role (server API), authenticated, and anon roles have access
+-- governed by Row Level Security (RLS) policies above.
+-- =============================================================================
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+
+GRANT ALL PRIVILEGES ON TABLE
+  public.profiles,
+  public.exams,
+  public.current_affairs,
+  public.test_attempts,
+  public.site_settings,
+  public.plans,
+  public.coupons,
+  public.orders,
+  public.wallet_transactions,
+  public.creator_commissions
+TO service_role;
+
+GRANT SELECT ON TABLE
+  public.exams,
+  public.current_affairs,
+  public.site_settings,
+  public.plans
+TO anon;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+  public.profiles,
+  public.exams,
+  public.current_affairs,
+  public.test_attempts,
+  public.site_settings,
+  public.plans,
+  public.coupons,
+  public.orders,
+  public.wallet_transactions,
+  public.creator_commissions
+TO authenticated;
+
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.increment_referral_click(TEXT) TO anon, authenticated, service_role;
+
