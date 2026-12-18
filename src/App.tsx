@@ -278,35 +278,40 @@ export default function App() {
       const { data } = await client.auth.getSession();
       const session = data.session;
       if (!mounted || !session?.user) return;
-      const profile = await fetchProfileById(session.user.id);
-      if (!mounted || !profile) return;
-      await hydrateUserSession(profile, session.access_token, true);
+      if (!currentUser || currentUser.id !== session.user.id) {
+        const profile = await fetchProfileById(session.user.id);
+        if (!mounted || !profile) return;
+        await hydrateUserSession(profile, session.access_token, true);
+      }
     };
 
     void restoreSession();
 
-    const { data: authListener } = client.auth.onAuthStateChange((event, session) => {
+    const { data: authListener } = client.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return;
       if (event === 'SIGNED_OUT' || !session?.user) {
-        setCurrentUser(null);
-        setAuthToken(null);
-        setAttempts([]);
-        setUserOrders([]);
-        setAllOrders([]);
-        setWalletTransactions([]);
-        setUserCommissions([]);
-        setAllCommissions([]);
-        setAdminPreviewTarget('none');
-        setView('guest');
+        if (currentUser) {
+          setCurrentUser(null);
+          setAuthToken(null);
+          setAttempts([]);
+          setUserOrders([]);
+          setAllOrders([]);
+          setWalletTransactions([]);
+          setUserCommissions([]);
+          setAllCommissions([]);
+          setAdminPreviewTarget('none');
+          setView('guest');
+        }
         return;
       }
-      if (event === 'SIGNED_IN' && activeUserIdRef.current !== session.user.id) {
-        void (async () => {
+
+      if (session?.user) {
+        if (!currentUser || currentUser.id !== session.user.id || authToken !== session.access_token) {
           const profile = await fetchProfileById(session.user.id);
           if (mounted && profile) {
             await hydrateUserSession(profile, session.access_token, true);
           }
-        })();
+        }
       }
     });
 

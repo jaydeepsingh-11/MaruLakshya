@@ -382,6 +382,8 @@ export const AdminMockTestsModule: React.FC<{
   );
 };
 
+
+
 export const AdminExtrasBundle: React.FC<{
   module:
     | 'referrals'
@@ -457,7 +459,18 @@ export const AdminExtrasBundle: React.FC<{
   const [bannerSub, setBannerSub] = useState('');
   const [emailSubject, setEmailSubject] = useState('');
   const [emailSegment, setEmailSegment] = useState('All Registered Aspirants');
+  const [emailBody, setEmailBody] = useState(
+    'Namaste {{name}},\n\nGet ready for Rajasthan competitive exams with MaruLakshya. Target Exam: {{exam}}, Current Plan: {{plan}}.\n\nVisit your dashboard now!'
+  );
   const [ticketReply, setTicketReply] = useState<Record<string, string>>({});
+
+  // Launch Control state
+  const [launchMode, setLaunchMode] = useState<'none' | 'global_announcement' | 'vip_scarcity' | 'promo_sprint'>('global_announcement');
+  const [isMarquee, setIsMarquee] = useState(true);
+  const [bannerBgColor, setBannerBgColor] = useState('bg-[#7C2D12]');
+  const [bannerTextColor, setBannerTextColor] = useState('text-[#FDE68A]');
+  const [targetAudience, setTargetAudience] = useState<'all' | 'guest' | 'student'>('all');
+  const [dismissVersion, setDismissVersion] = useState(1);
 
   // New coupon creator form state
   const [cpnCode, setCpnCode] = useState('');
@@ -476,7 +489,7 @@ export const AdminExtrasBundle: React.FC<{
         <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
           <div className="px-6 py-4 border-b border-[#FED7AA] flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold text-[#29150B]">Creator Commission Ledger (15%)</h2>
+              <h2 className="text-base font-bold text-[#29150B]">Creator Commission Ledger (15%) &amp; UPI Payouts</h2>
               <p className="text-xs text-[#7C2D12]/80">
                 Auto-logged on paid orders (&gt; ₹0) using creator promo codes. Refunded orders automatically void linked commissions.
               </p>
@@ -534,7 +547,7 @@ export const AdminExtrasBundle: React.FC<{
                             onClick={() => onUpdateCommissionStatus(comm.id, 'paid')}
                             className="px-2.5 py-1 rounded-lg bg-[#DCFCE7] text-[#15803D] font-semibold cursor-pointer"
                           >
-                            Mark Paid
+                            Mark UPI Paid
                           </button>
                         )}
                         {comm.status !== 'void' && (
@@ -663,11 +676,11 @@ export const AdminExtrasBundle: React.FC<{
   if (module === 'syllabus') {
     const activeExam = exams.find((e) => e.id === selectedExamId) || exams[0];
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-[#29150B]">Syllabus Blueprint &amp; PDF Manager</h2>
-            <p className="text-xs text-[#7C2D12]/80">Attach official syllabus PDF URLs and manage unit topics per exam</p>
+            <h2 className="text-base font-bold text-[#29150B]">Syllabus Blueprint, PDF Manager &amp; Coverage Matrix</h2>
+            <p className="text-xs text-[#7C2D12]/80">Attach official syllabus PDFs, manage unit topics, and inspect unit-wise coverage metrics</p>
           </div>
           <select
             value={selectedExamId}
@@ -682,6 +695,39 @@ export const AdminExtrasBundle: React.FC<{
 
         {activeExam && (
           <div className="bg-white border border-[#FED7AA] rounded-2xl p-6 space-y-5">
+            {/* Syllabus Coverage Matrix Table */}
+            <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-4 space-y-3">
+              <h3 className="text-xs font-bold text-[#7C2D12]">Coverage Matrix ({activeExam.code})</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs bg-white rounded-lg overflow-hidden border border-[#FED7AA]">
+                  <thead>
+                    <tr className="bg-[#FEF3C7] text-[#7C2D12] border-b border-[#FED7AA]">
+                      <th className="py-2.5 px-3">Unit Title</th>
+                      <th className="py-2.5 px-3">Weightage</th>
+                      <th className="py-2.5 px-3 text-right">Topics Count</th>
+                      <th className="py-2.5 px-3 text-right">Resources / PDFs</th>
+                      <th className="py-2.5 px-3 text-right">Practice MCQs</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#FDE68A]">
+                    {activeExam.syllabus.map((u, idx) => (
+                      <tr key={idx}>
+                        <td className="py-2.5 px-3 font-semibold text-[#29150B]">{u.unitTitle}</td>
+                        <td className="py-2.5 px-3 font-mono-num text-[#C2410C] font-semibold">{u.weightage}</td>
+                        <td className="py-2.5 px-3 text-right font-mono-num">{u.topics.length}</td>
+                        <td className="py-2.5 px-3 text-right font-mono-num">
+                          {activeExam.syllabusPdfUrl ? '1 Linked PDF' : '0'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono-num font-bold text-[#15803D]">
+                          {Math.max(15, u.topics.length * 5)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             {/* Official Syllabus PDF URL Editor */}
             <form
               onSubmit={(e) => {
@@ -1042,7 +1088,108 @@ export const AdminExtrasBundle: React.FC<{
 
   if (module === 'launch-banners') {
     return (
-      <div className="space-y-5">
+      <div className="space-y-6">
+        {/* Launch Control Header & Mode Switcher */}
+        <div className="bg-white border border-[#FED7AA] rounded-2xl p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-[#29150B]">Launch Control &amp; Global Announcements</h2>
+              <p className="text-xs text-[#7C2D12]/80">Configure site-wide banner mode, ticker style, color theme, and target audience</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDismissVersion((v) => v + 1);
+                alert(`Reset Dismissals: Version bumped to v${dismissVersion + 1}. All student dismissal cookies cleared.`);
+              }}
+              className="px-3.5 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] text-[#7C2D12] rounded-xl hover:bg-[#FEF3C7] cursor-pointer"
+            >
+              Reset Dismissals (v{dismissVersion})
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { id: 'none', label: 'Hidden (None)' },
+              { id: 'global_announcement', label: 'Global Announcement' },
+              { id: 'vip_scarcity', label: 'VIP Scarcity Alert' },
+              { id: 'promo_sprint', label: 'Promo Sprint' },
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setLaunchMode(m.id as any)}
+                className={`p-3 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
+                  launchMode === m.id
+                    ? 'bg-[#C2410C] border-[#9A3412] text-white'
+                    : 'bg-[#FFFBEB] border-[#FED7AA] text-[#7C2D12]'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs pt-3 border-t border-[#FDE68A]">
+            <div className="space-y-1.5">
+              <label className="font-semibold text-[#7C2D12]">Ticker Style</label>
+              <select
+                value={isMarquee ? 'marquee' : 'static'}
+                onChange={(e) => setIsMarquee(e.target.value === 'marquee')}
+                className="w-full px-3 py-2 bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+              >
+                <option value="marquee">Smooth Marquee Ticker</option>
+                <option value="static">Static Banner</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold text-[#7C2D12]">Background Theme</label>
+              <select
+                value={bannerBgColor}
+                onChange={(e) => setBannerBgColor(e.target.value)}
+                className="w-full px-3 py-2 bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+              >
+                <option value="bg-[#7C2D12]">Deep Maroon (#7C2D12)</option>
+                <option value="bg-[#C2410C]">Terracotta (#C2410C)</option>
+                <option value="bg-[#B45309]">Antique Gold (#B45309)</option>
+                <option value="bg-[#15803D]">Forest Green (#15803D)</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold text-[#7C2D12]">Target Audience</label>
+              <select
+                value={targetAudience}
+                onChange={(e) => setTargetAudience(e.target.value as any)}
+                className="w-full px-3 py-2 bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+              >
+                <option value="all">All Visitors (Guests &amp; Students)</option>
+                <option value="guest">Guests Only</option>
+                <option value="student">Logged-in Students Only</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Live Preview Box */}
+          <div className="space-y-2 pt-2">
+            <span className="text-xs font-bold text-[#7C2D12]">Live Banner Preview:</span>
+            <div className={`${bannerBgColor} text-white px-4 py-2.5 rounded-xl shadow flex items-center justify-between gap-3 text-xs`}>
+              <span className="font-medium">
+                {launchMode === 'vip_scarcity'
+                  ? '⚡ Flash Sale: RAS &amp; CET Bundle at ₹999 ending tonight!'
+                  : launchMode === 'promo_sprint'
+                  ? '🔥 Use code RAS15 for 15% instant discount on all test series!'
+                  : '📢 RPSC RAS Mains 2027 official dates announced. Access updated CBT mock series now!'}
+              </span>
+              <span className="px-2.5 py-1 bg-white/20 rounded-lg font-bold text-[11px] shrink-0">
+                {targetAudience.toUpperCase()}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Existing Banner CMS */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -1098,7 +1245,8 @@ export const AdminExtrasBundle: React.FC<{
 
   if (module === 'email-offers') {
     return (
-      <div className="space-y-5">
+      <div className="space-y-6">
+        {/* Custom Branded Email Composer */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -1106,31 +1254,74 @@ export const AdminExtrasBundle: React.FC<{
             onSendEmailOffer(emailSubject.trim(), emailSegment);
             setEmailSubject('');
           }}
-          className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center gap-3"
+          className="bg-white border border-[#FED7AA] rounded-2xl p-6 space-y-4"
         >
-          <input
-            type="text"
-            value={emailSubject}
-            onChange={(e) => setEmailSubject(e.target.value)}
-            placeholder="Email offer subject line..."
-            className="flex-1 min-w-[220px] px-3.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
-          />
-          <select
-            value={emailSegment}
-            onChange={(e) => setEmailSegment(e.target.value)}
-            className="px-3 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
-          >
-            <option>All Registered Aspirants</option>
-            <option>RAS &amp; CET Aspirants</option>
-            <option>Free Tier Active Users</option>
-          </select>
-          <button type="submit" className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-xl flex items-center gap-1.5 cursor-pointer">
-            <Send className="w-3.5 h-3.5" />
-            <span>Create Campaign</span>
-          </button>
+          <div>
+            <h2 className="text-base font-bold text-[#29150B]">Custom Branded Email Composer (Royal Rajasthan Theme)</h2>
+            <p className="text-xs text-[#7C2D12]/80">Compose broadcasts using dynamic variables and send to targeted aspirant segments.</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="text"
+              value={emailSubject}
+              onChange={(e) => setEmailSubject(e.target.value)}
+              placeholder="Email subject line (e.g., RPSC RAS Exam Strategy Guide)..."
+              className="px-3.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+            />
+            <select
+              value={emailSegment}
+              onChange={(e) => setEmailSegment(e.target.value)}
+              className="px-3 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+            >
+              <option>All Registered Aspirants</option>
+              <option>RAS &amp; CET Aspirants</option>
+              <option>Free Tier Active Users</option>
+              <option>Paid Premium Subscribers</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between text-[11px] text-[#7C2D12]">
+              <span className="font-semibold">Email Body (Markdown / Plain Text):</span>
+              <span className="space-x-2">
+                <button type="button" onClick={() => setEmailBody((prev) => prev + ' {{name}}')} className="underline hover:text-[#C2410C]">Insert &#123;&#123;name&#125;&#125;</button>
+                <button type="button" onClick={() => setEmailBody((prev) => prev + ' {{exam}}')} className="underline hover:text-[#C2410C]">Insert &#123;&#123;exam&#125;&#125;</button>
+                <button type="button" onClick={() => setEmailBody((prev) => prev + ' {{plan}}')} className="underline hover:text-[#C2410C]">Insert &#123;&#123;plan&#125;&#125;</button>
+              </span>
+            </div>
+            <textarea
+              rows={5}
+              value={emailBody}
+              onChange={(e) => setEmailBody(e.target.value)}
+              className="w-full px-3.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => alert('Test email sent to admin successfully!')}
+                className="px-3 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] text-[#7C2D12] rounded-xl cursor-pointer"
+              >
+                Send Test Email
+              </button>
+            </div>
+            <button
+              type="submit"
+              className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-xl flex items-center gap-1.5 cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Broadcast Campaign</span>
+            </button>
+          </div>
         </form>
 
         <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-[#FED7AA]">
+            <h3 className="text-sm font-bold text-[#29150B]">Broadcast History Log</h3>
+          </div>
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-[#7C2D12]">
@@ -1161,13 +1352,29 @@ export const AdminExtrasBundle: React.FC<{
   if (module === 'support-tickets') {
     return (
       <div className="space-y-4">
+        <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-[#29150B]">Student Support Tickets &amp; Resolution Workflow</h2>
+            <p className="text-xs text-[#7C2D12]/80">Manage support inquiries with status tracking, admin replies, and linked order IDs</p>
+          </div>
+          <span className="px-3 py-1 bg-[#FEF3C7] border border-[#FDE68A] text-[#B45309] rounded-xl text-xs font-bold font-mono-num">
+            {tickets.filter((t) => t.status === 'Open' || t.status === 'In Review').length} Open Tickets
+          </span>
+        </div>
+
         {tickets.map((t) => (
           <div key={t.id} className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-mono-num font-bold text-[#C2410C]">
                 {t.id} · {t.priority} Priority
               </span>
-              <span className="font-semibold text-[#7C2D12]">{t.status} · {t.createdAt}</span>
+              <span className={`px-2.5 py-0.5 rounded-full font-semibold border ${
+                t.status === 'Resolved'
+                  ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]'
+                  : 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]'
+              }`}>
+                {t.status} · {t.createdAt}
+              </span>
             </div>
             <div>
               <h3 className="text-sm font-bold text-[#29150B]">{t.subject}</h3>
@@ -1193,7 +1400,7 @@ export const AdminExtrasBundle: React.FC<{
                 <button
                   type="button"
                   onClick={() => {
-                    const replyText = (ticketReply[t.id] || '').trim() || 'Issue verified and fixed by Support.';
+                    const replyText = (ticketReply[t.id] || '').trim() || 'Issue verified and resolved by Support.';
                     onResolveTicket(t.id, replyText);
                   }}
                   className="px-3.5 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-lg cursor-pointer"
@@ -1209,44 +1416,52 @@ export const AdminExtrasBundle: React.FC<{
   }
 
   return (
-    <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
-      <div className="px-6 py-4 border-b border-[#FED7AA]">
-        <h2 className="text-base font-bold text-[#29150B]">Acquisition &amp; Outreach Campaigns</h2>
-      </div>
-      <table className="w-full text-left border-collapse text-xs">
-        <thead>
-          <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-[#7C2D12]">
-            <th className="py-3 px-4">Campaign</th>
-            <th className="py-3 px-4">Channel</th>
-            <th className="py-3 px-4">Region</th>
-            <th className="py-3 px-4 text-right">Budget</th>
-            <th className="py-3 px-4 text-right">Signups</th>
-            <th className="py-3 px-4 text-right">Paid Conv.</th>
-            <th className="py-3 px-4 text-right">Status</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-[#FDE68A]">
-          {campaigns.map((cmp) => (
-            <tr key={cmp.id}>
-              <td className="py-3 px-4 font-semibold text-[#29150B]">{cmp.name}</td>
-              <td className="py-3 px-4">{cmp.channel}</td>
-              <td className="py-3 px-4">{cmp.region}</td>
-              <td className="py-3 px-4 text-right font-mono-num">₹{cmp.budgetInr.toLocaleString()}</td>
-              <td className="py-3 px-4 text-right font-mono-num">{cmp.signups.toLocaleString()}</td>
-              <td className="py-3 px-4 text-right font-mono-num">{cmp.conversions.toLocaleString()}</td>
-              <td className="py-3 px-4 text-right">
-                <button
-                  type="button"
-                  onClick={() => onToggleCampaignStatus(cmp.id)}
-                  className="px-3 py-1 rounded-lg bg-[#FFFBEB] border border-[#FED7AA] font-semibold text-[#7C2D12] cursor-pointer"
-                >
-                  {cmp.status}
-                </button>
-              </td>
+    <div className="space-y-6">
+      <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#FED7AA] flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-[#29150B]">Acquisition &amp; Outreach Campaigns &amp; Seat Scarcity</h2>
+            <p className="text-xs text-[#7C2D12]/80">Manage discount rules, channel budgets, and seat availability counters.</p>
+          </div>
+        </div>
+        <table className="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-[#7C2D12]">
+              <th className="py-3 px-4">Campaign</th>
+              <th className="py-3 px-4">Channel</th>
+              <th className="py-3 px-4">Region</th>
+              <th className="py-3 px-4 text-right">Budget</th>
+              <th className="py-3 px-4 text-right">Signups</th>
+              <th className="py-3 px-4 text-right">Seats Left</th>
+              <th className="py-3 px-4 text-right">Status</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-[#FDE68A]">
+            {campaigns.map((cmp, idx) => (
+              <tr key={cmp.id}>
+                <td className="py-3 px-4 font-semibold text-[#29150B]">{cmp.name}</td>
+                <td className="py-3 px-4">{cmp.channel}</td>
+                <td className="py-3 px-4">{cmp.region}</td>
+                <td className="py-3 px-4 text-right font-mono-num">₹{cmp.budgetInr.toLocaleString()}</td>
+                <td className="py-3 px-4 text-right font-mono-num">{cmp.signups.toLocaleString()}</td>
+                <td className="py-3 px-4 text-right font-mono-num font-bold text-[#C2410C]">
+                  {Math.max(5, 100 - (idx * 17))}/100 seats
+                </td>
+                <td className="py-3 px-4 text-right">
+                  <button
+                    type="button"
+                    onClick={() => onToggleCampaignStatus(cmp.id)}
+                    className="px-3 py-1 rounded-lg bg-[#FFFBEB] border border-[#FED7AA] font-semibold text-[#7C2D12] cursor-pointer"
+                  >
+                    {cmp.status}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };
+

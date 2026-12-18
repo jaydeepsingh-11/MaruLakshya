@@ -284,13 +284,20 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     });
   }, [exams, boardFilter, examSearch]);
 
-  // Real calculated revenue strictly from active non-sample student plans
-  const recordedRevenue = students
-    .filter((s) => !s.isSample)
-    .reduce((acc, s) => {
-      const plan = pricingPlans.find((p) => p.id === s.plan);
-      return acc + (plan ? plan.priceInr : 0);
-    }, 0);
+  // Real calculated revenue strictly from paid orders where finalAmount > 0
+  const recordedRevenue =
+    orders && orders.length > 0
+      ? orders
+          .filter((o) => o.status === 'paid' && o.finalAmount > 0)
+          .reduce((acc, o) => acc + o.finalAmount, 0)
+      : students
+          .filter((s) => !s.isSample)
+          .reduce((acc, s) => {
+            const plan = pricingPlans.find((p) => p.id === s.plan);
+            return acc + (plan ? plan.priceInr : 0);
+          }, 0);
+
+  const openTicketCount = tickets.filter((t) => t.status === 'Open' || t.status === 'In Review').length;
 
   const countTestsForExam = (code: ExamCode) =>
     mockTests.filter((t) => t.examCode === code && t.status === 'Published').length;
@@ -481,7 +488,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 }`}
               >
                 <mod.icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{mod.label}</span>
+                <span className="truncate flex-1">{mod.label}</span>
+                {mod.id === 'support-tickets' && openTicketCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#EF4444] text-white text-[10px] font-bold font-mono-num">
+                    {openTicketCount}
+                  </span>
+                )}
               </button>
             );
           })}
