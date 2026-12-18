@@ -612,7 +612,7 @@ export const INITIAL_CAMPAIGNS: CampaignItem[] = [
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   siteName: 'MaruLakshya',
   tagline: 'Rajasthan ke Har Sarkari Exam ki Taiyari, Ek Hi Jagah',
-  logoUrl: '',
+  logoUrl: '/assets/aistudio/Gemini_Generated_Image_03339219fd3b5937_9fc9ae20.png',
   faviconUrl: '',
   heroHeadline: 'Rajasthan ke Har Sarkari Exam ki Taiyari, Ek Hi Jagah',
   heroSubheadline:
