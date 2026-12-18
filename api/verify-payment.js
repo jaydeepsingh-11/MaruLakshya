@@ -295,7 +295,9 @@ export default async function handler(req, res) {
       .eq('user_id', callerId)
       .maybeSingle();
 
-    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (!order) {
+      return res.status(404).json({ error: `Order not found for ID: ${orderId}` });
+    }
     if (order.razorpay_order_id) {
       return res.status(200).json({ razorpayOrderId: order.razorpay_order_id });
     }
@@ -379,7 +381,7 @@ export default async function handler(req, res) {
     .maybeSingle();
 
   if (!existingOrder) {
-    return res.status(404).json({ error: 'Order not found for this account.' });
+    return res.status(404).json({ error: `Order not found for ID: ${orderId} and account.` });
   }
 
   // Zero-rupee checkout covered 100% by coupon/wallet

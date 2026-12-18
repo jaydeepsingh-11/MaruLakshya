@@ -216,6 +216,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       });
 
       if (createErr || !order) {
+        console.error('[CheckoutModal] Supabase order insert error:', createErr);
         throw new Error(createErr || 'Could not create checkout order in Supabase.');
       }
 
