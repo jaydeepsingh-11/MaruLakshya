@@ -1,9 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowRight,
   Award,
+  BarChart3,
+  BookMarked,
   BookOpen,
   Calendar,
   Check,
+  CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Clock,
   CreditCard,
@@ -15,8 +20,11 @@ import {
   Languages,
   LayoutDashboard,
   LogOut,
+  Menu,
   MessageSquare,
   Newspaper,
+  PanelLeftClose,
+  PanelLeftOpen,
   Play,
   Search,
   Send,
@@ -24,21 +32,24 @@ import {
   Sparkles,
   Target,
   Trophy,
+  X,
 } from 'lucide-react';
 import {
   CurrentAffairsArticle,
   ExamBoardCategory,
-  ExamCode,
   ExamItem,
   ExamStatusBadge,
   LanguageMode,
   LeaderboardEntry,
   MockTestItem,
   PricingPlan,
+  QuestionItem,
+  SiteSettings,
   TestAttemptRecord,
   UserProfile,
 } from '../../types';
-import { JharokhaLogoMark, SafeImage } from '../ui/JharokhaMotif';
+import { askGroqDoubt } from '../../lib/groq';
+import { BrandLogoMark, SafeImage } from '../ui/JharokhaMotif';
 
 export type StudentTabId =
   | 'overview'
@@ -47,6 +58,7 @@ export type StudentTabId =
   | 'current-affairs'
   | 'leaderboard'
   | 'doubt-solver'
+  | 'error-notebook'
   | 'pricing';
 
 interface StudentPortalViewProps {
@@ -55,10 +67,12 @@ interface StudentPortalViewProps {
   attempts: TestAttemptRecord[];
   exams: ExamItem[];
   mockTests: MockTestItem[];
+  questions: QuestionItem[];
   currentAffairs: CurrentAffairsArticle[];
   leaderboard: LeaderboardEntry[];
   pricingPlans: PricingPlan[];
   bookmarkedArticleIds: string[];
+  siteSettings: SiteSettings;
   onChangeActiveExam: (examId: string) => void;
   onToggleBookmark: (id: string) => void;
   onReadArticle: (article: CurrentAffairsArticle) => void;
@@ -93,16 +107,31 @@ const getStatusBadgeClasses = (status: ExamStatusBadge) => {
   return 'bg-[#F5F5F4] text-[#57534E] border-[#D6D3D1]';
 };
 
+const getUserInitials = (name: string) => {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'ML';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+};
+
+const getPlanLabel = (plan: UserProfile['plan']) => {
+  if (plan === 'bundle') return 'All Exams Plan';
+  if (plan === 'single') return 'Single Exam Plan';
+  return 'Free Plan';
+};
+
 export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   user,
   activeExam,
   attempts,
   exams,
   mockTests,
+  questions,
   currentAffairs,
   leaderboard,
   pricingPlans,
   bookmarkedArticleIds,
+  siteSettings,
   onChangeActiveExam,
   onToggleBookmark,
   onReadArticle,
@@ -113,12 +142,16 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   onLogout,
 }) => {
   const [activeTab, setActiveTab] = useState<StudentTabId>('overview');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
   const [examBoardFilter, setExamBoardFilter] = useState<'All' | ExamBoardCategory>('All');
   const [examSearch, setExamSearch] = useState('');
   const [testTypeFilter, setTestTypeFilter] = useState<'all' | 'mock' | 'pyq'>('all');
   const [testLang, setTestLang] = useState<LanguageMode>('en');
   const [newsSearch, setNewsSearch] = useState('');
   const [newsCategory, setNewsCategory] = useState('All');
+  const [masteredQuestionIds, setMasteredQuestionIds] = useState<string[]>([]);
 
   // AI Doubt Solver state
   const [doubtLang, setDoubtLang] = useState<'bilingual' | 'en' | 'hi'>('bilingual');
@@ -128,7 +161,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     {
       id: 'welcome-1',
       role: 'assistant',
-      content: `Namaste ${user.name}! I am your MaruLakshya Subject Mentor. Switch your active exam anytime in the top header—ask any doubt from Rajasthan GK, History, Polity, Law (BNS/BNSS), Economy, Pedagogy, or Technical subjects in Hindi or English.`,
+      content: `Namaste ${user.name}! I am your ${siteSettings.siteName} Subject Mentor. Switch your active exam anytime in the top bar—ask any doubt from Rajasthan GK, History, Polity, Law (BNS/BNSS), Economy, Pedagogy, or Technical subjects in Hindi or English.`,
     },
   ]);
 
@@ -224,7 +257,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
 
   const publishedNews = useMemo(() => {
     return currentAffairs.filter((a) => {
-      if (a.status !== 'Published') return false;
+      if (a.status !== 'published') return false;
       if (newsCategory !== 'All' && a.category !== newsCategory) return false;
       if (
         newsSearch.trim() &&
@@ -237,24 +270,49 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     });
   }, [currentAffairs, newsCategory, newsSearch]);
 
-  const newsCategories = ['All', ...Array.from(new Set(currentAffairs.map((a) => a.category)))];
+  const newsCategories = [
+    'All',
+    ...Array.from(
+      new Set(currentAffairs.filter((a) => a.status === 'published').map((a) => a.category))
+    ),
+  ];
 
   const combinedLeaderboard = useMemo(() => {
-    const matchingSample = leaderboard.filter((row) => row.targetExam === activeExam.code);
-    const sampleRows = matchingSample.length > 0 ? matchingSample : leaderboard.slice(0, 2);
+    const dbRows = leaderboard.filter((row) => row.targetExam === activeExam.code);
+    const hasCurrentUserInDb = dbRows.some((r) => r.isCurrentUser);
+
+    if (hasCurrentUserInDb || activeTestsAttempted === 0) {
+      return dbRows;
+    }
+
     const userRow: LeaderboardEntry = {
-      rank: activeRank ?? sampleRows.length + 1,
+      rank: dbRows.length + 1,
       name: `${user.name} (You)`,
       city: user.city,
       targetExam: activeExam.code,
-      score: activeTestsAttempted > 0 ? Number((activeAverageScore / 10).toFixed(1)) : 0,
+      score: Number((activeAverageScore / 10).toFixed(1)),
       accuracy: activeAverageScore,
-      percentile: activeTestsAttempted > 0 ? Math.min(99, Math.round(activeAverageScore)) : 0,
+      percentile: Math.min(99, Math.round(activeAverageScore)),
       testsCompleted: activeTestsAttempted,
       isCurrentUser: true,
     };
-    return [...sampleRows, userRow].sort((a, b) => a.rank - b.rank);
-  }, [leaderboard, user, activeExam, activeRank, activeTestsAttempted, activeAverageScore]);
+
+    return [...dbRows, userRow]
+      .sort((a, b) => b.accuracy - a.accuracy || b.testsCompleted - a.testsCompleted)
+      .map((item, idx) => ({ ...item, rank: idx + 1 }));
+  }, [leaderboard, user, activeExam, activeTestsAttempted, activeAverageScore]);
+
+  const missedQuestions = useMemo(() => {
+    const ids = new Set<string>();
+    attempts.forEach((att) => {
+      if (att.examId === activeExam.id || att.examCode === activeExam.code) {
+        att.missedQuestionIds?.forEach((qid) => ids.add(qid));
+      }
+    });
+    return Array.from(ids)
+      .map((id) => questions.find((q) => q.id === id))
+      .filter((q): q is QuestionItem => Boolean(q));
+  }, [attempts, activeExam, questions]);
 
   const handleSendDoubt = async (preset?: string) => {
     const text = (preset ?? doubtInput).trim();
@@ -271,48 +329,34 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     setDoubtLoading(true);
 
     try {
-      const response = await fetch('/api/doubt-solver', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          question: text,
-          targetExam: activeExam.code,
-          language: doubtLang,
-          history: updatedHistory.slice(-6).map((m) => ({
-            role: m.role,
-            content: m.content,
-          })),
-        }),
+      const reply = await askGroqDoubt({
+        question: text,
+        targetExam: activeExam.code,
+        language: doubtLang,
+        history: updatedHistory.slice(-6).map((m) => ({
+          role: m.role,
+          content: m.content,
+        })),
       });
-      const data = (await response.json()) as { reply?: string; error?: string };
 
-      if (!response.ok || !data.reply) {
-        setChatHistory((prev) => [
-          ...prev,
-          {
-            id: `err-${Date.now()}`,
-            role: 'assistant',
-            content: data.error || 'Unable to get an answer right now. Please try again.',
-            isError: true,
-          },
-        ]);
-      } else {
-        setChatHistory((prev) => [
-          ...prev,
-          {
-            id: `a-${Date.now()}`,
-            role: 'assistant',
-            content: data.reply as string,
-          },
-        ]);
-      }
-    } catch {
+      setChatHistory((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          content: reply,
+        },
+      ]);
+    } catch (err) {
       setChatHistory((prev) => [
         ...prev,
         {
           id: `err-${Date.now()}`,
           role: 'assistant',
-          content: 'Network error while connecting to AI Doubt Solver. Please check your connection.',
+          content:
+            err instanceof Error
+              ? err.message
+              : 'Unable to get an answer from Groq AI right now. Please try again.',
           isError: true,
         },
       ]);
@@ -321,271 +365,524 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     }
   };
 
-  const navItems: { id: StudentTabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'exams', label: 'RPSC & RSSB Exams', icon: GraduationCap },
-    { id: 'tests', label: 'Mock Tests & PYQs', icon: FileText },
-    { id: 'current-affairs', label: 'Current Affairs', icon: Newspaper },
-    { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
-    { id: 'doubt-solver', label: 'AI Doubt Solver', icon: MessageSquare },
-    { id: 'pricing', label: 'Pricing Plans', icon: CreditCard },
+  const launchPrimaryMock = () => {
+    const firstTest = activeExamTests[0];
+    if (firstTest) onLaunchTest(firstTest, testLang, activeExam);
+    else setActiveTab('tests');
+  };
+
+  const navItems: {
+    id: StudentTabId;
+    label: string;
+    shortLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: 'overview', label: 'Overview / Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
+    { id: 'exams', label: 'RPSC & RSSB Exams', shortLabel: 'Exams', icon: GraduationCap },
+    { id: 'tests', label: 'Mock Tests & PYQs', shortLabel: 'Tests', icon: FileText },
+    { id: 'current-affairs', label: 'Current Affairs', shortLabel: 'Affairs', icon: Newspaper },
+    { id: 'leaderboard', label: 'Leaderboard', shortLabel: 'Ranks', icon: Trophy },
+    { id: 'doubt-solver', label: 'AI Doubt Solver', shortLabel: 'Doubts', icon: MessageSquare },
+    { id: 'error-notebook', label: 'Error Notebook', shortLabel: 'Mistakes', icon: BookMarked },
+    { id: 'pricing', label: 'Pricing / Plan', shortLabel: 'Plan', icon: CreditCard },
   ];
 
+  const activeNavMeta = navItems.find((item) => item.id === activeTab) || navItems[0];
+  const userInitials = getUserInitials(user.name);
+  const firstName = user.name.trim().split(/\s+/)[0] || user.name;
+  const planLabel = getPlanLabel(user.plan);
+
+  const selectTabAndCloseDrawer = (tab: StudentTabId) => {
+    setActiveTab(tab);
+    setDrawerOpen(false);
+  };
+
   return (
-    <div className="min-h-screen bg-[#FFFBEB] text-[#29150B] flex flex-col lg:flex-row">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-white border-r border-[#FED7AA] shrink-0 justify-between">
+    <div className="min-h-screen bg-[#FFFBEB] text-[#29150B] flex flex-col md:flex-row">
+      {/* Desktop Collapsible Sidebar (md+) */}
+      <aside
+        className={`hidden md:flex md:flex-col bg-white border-r border-[#FED7AA] shrink-0 justify-between transition-[width] duration-200 ${
+          sidebarCollapsed ? 'md:w-[76px]' : 'md:w-64'
+        }`}
+      >
         <div>
-          <div className="h-16 px-5 border-b border-[#FED7AA] flex items-center gap-2.5">
-            <JharokhaLogoMark className="w-8 h-8" />
-            <span className="text-lg font-bold text-[#7C2D12] font-display">MaruLakshya</span>
+          <div
+            className={`h-14 sm:h-16 border-b border-[#FED7AA] flex items-center ${
+              sidebarCollapsed ? 'justify-center px-2' : 'px-5 gap-2.5'
+            }`}
+          >
+            <BrandLogoMark
+              logoUrl={siteSettings.logoUrl}
+              siteName={siteSettings.siteName}
+              className="w-8 h-8"
+            />
+            {!sidebarCollapsed && (
+              <span className="text-lg font-bold text-[#7C2D12] font-display truncate">
+                {siteSettings.siteName}
+              </span>
+            )}
           </div>
 
-          <div className="p-4 border-b border-[#FDE68A] bg-[#FFFBEB] space-y-1">
-            <p className="text-xs font-semibold text-[#C2410C]">Aspirant Profile</p>
-            <p className="text-sm font-bold text-[#29150B] truncate">{user.name}</p>
-            <p className="text-xs text-[#7C2D12]/80">
-              {user.city} · Active: <strong>{activeExam.code}</strong>
-            </p>
-            <p className="text-[11px] font-semibold text-[#C2410C]">
-              {activeExam.mode === 'OMR' ? 'OMR Mode • 5 Options' : 'CBT Mode • Online'}
-            </p>
-          </div>
+          {!sidebarCollapsed && (
+            <div className="p-4 border-b border-[#FDE68A] bg-[#FFFBEB]/80 space-y-1">
+              <p className="text-[11px] font-semibold text-[#C2410C]">Aspirant Profile</p>
+              <p className="text-sm font-bold text-[#29150B] truncate">{user.name}</p>
+              <p className="text-xs text-[#7C2D12]/80 truncate">
+                {user.city} · <strong>{activeExam.code}</strong>
+              </p>
+              <p className="text-[11px] font-semibold text-[#C2410C]">
+                {activeExam.mode === 'OMR' ? 'OMR Mode • 5 Options' : 'CBT Mode • Online'}
+              </p>
+            </div>
+          )}
 
-          <nav className="p-3 space-y-1">
+          <nav className="p-2.5 space-y-1">
             {navItems.map((item) => {
               const active = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
+                  title={sidebarCollapsed ? item.label : undefined}
                   onClick={() => setActiveTab(item.id)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                  className={`w-full flex items-center rounded-xl text-sm font-medium transition-colors cursor-pointer min-h-[42px] ${
+                    sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3.5 py-2'
+                  } ${
                     active
                       ? 'bg-[#C2410C] text-white'
                       : 'text-[#7C2D12] hover:bg-[#FFFBEB]'
                   }`}
                 >
                   <item.icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                 </button>
               );
             })}
           </nav>
         </div>
 
-        <div className="p-3 border-t border-[#FED7AA] space-y-1.5">
+        <div className="p-2.5 border-t border-[#FED7AA] space-y-1">
           <button
             type="button"
+            title={sidebarCollapsed ? 'Home Page' : undefined}
             onClick={() => onSwitchView('guest')}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[#7C2D12] hover:bg-[#FFFBEB] cursor-pointer"
+            className={`w-full flex items-center rounded-xl text-xs font-semibold text-[#7C2D12] hover:bg-[#FFFBEB] cursor-pointer min-h-[40px] ${
+              sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5 py-2'
+            }`}
           >
-            <Home className="w-4 h-4 text-[#C2410C]" />
-            <span>Back to Guest Home</span>
+            <Home className="w-4 h-4 text-[#C2410C] shrink-0" />
+            {!sidebarCollapsed && <span>Home Page</span>}
           </button>
+
+          {user.role === 'admin' && (
+            <button
+              type="button"
+              title={sidebarCollapsed ? 'Admin View' : undefined}
+              onClick={() => onSwitchView('admin')}
+              className={`w-full flex items-center rounded-xl text-xs font-semibold text-[#7C2D12] bg-[#FFFBEB] border border-[#FDE68A] hover:border-[#C2410C] cursor-pointer min-h-[40px] ${
+                sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5 py-2'
+              }`}
+            >
+              <ShieldCheck className="w-4 h-4 text-[#C2410C] shrink-0" />
+              {!sidebarCollapsed && <span>Admin View</span>}
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => onSwitchView('admin')}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[#7C2D12] hover:bg-[#FFFBEB] cursor-pointer"
-          >
-            <ShieldCheck className="w-4 h-4 text-[#C2410C]" />
-            <span>Switch to Admin Panel</span>
-          </button>
-          <button
-            type="button"
+            title={sidebarCollapsed ? 'Logout' : undefined}
             onClick={onLogout}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
+            className={`w-full flex items-center rounded-xl text-xs font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer min-h-[40px] ${
+              sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5 py-2'
+            }`}
           >
-            <LogOut className="w-4 h-4" />
-            <span>Logout</span>
+            <LogOut className="w-4 h-4 shrink-0" />
+            {!sidebarCollapsed && <span>Logout</span>}
           </button>
         </div>
       </aside>
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="bg-white border-b border-[#FED7AA] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="lg:hidden">
-              <JharokhaLogoMark className="w-7 h-7" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-bold text-[#29150B] truncate">
-                Namaste, {user.name}
-              </h1>
-              <p className="text-xs text-[#7C2D12]/80 truncate">
-                {user.city} · Plan: <span className="capitalize font-medium">{user.plan}</span>
-              </p>
-            </div>
-          </div>
-
-          {/* Single Active Exam Switcher Dropdown + Subtle Mode Badge */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2">
-              <label htmlFor="header-active-exam" className="hidden sm:inline text-xs font-semibold text-[#7C2D12]">
-                Active Exam:
-              </label>
-              <select
-                id="header-active-exam"
-                value={activeExam.id}
-                onChange={(e) => onChangeActiveExam(e.target.value)}
-                aria-label="Switch Active Target Exam"
-                className="px-3 py-1.5 text-xs font-bold bg-[#FFFBEB] border border-[#FED7AA] hover:border-[#C2410C] text-[#7C2D12] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C2410C]/25 max-w-[215px] sm:max-w-[260px] cursor-pointer"
-              >
-                {exams.map((ex) => (
-                  <option key={ex.id} value={ex.id}>
-                    {ex.title} ({ex.mode})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <span
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md border whitespace-nowrap ${
-                activeExam.mode === 'OMR'
-                  ? 'bg-[#FFFBEB] border-[#D97706]/50 text-[#7C2D12]'
-                  : 'bg-[#F0FDF4] border-[#16A34A]/35 text-[#15803D]'
-              }`}
-            >
-              {activeExam.mode === 'OMR' ? 'OMR Mode • 5 Options' : 'CBT Mode • Online'}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => onSwitchView('guest')}
-              className="lg:hidden px-2.5 py-1.5 text-xs font-semibold border border-[#FED7AA] rounded-lg text-[#7C2D12]"
-            >
-              Home
-            </button>
-            <button
-              type="button"
-              onClick={() => onSwitchView('admin')}
-              className="px-3 py-1.5 text-xs font-semibold bg-[#7C2D12] text-white rounded-lg hover:bg-[#5B1F0B] whitespace-nowrap cursor-pointer"
-            >
-              Admin View
-            </button>
-          </div>
-        </header>
-
-        <div className="lg:hidden bg-white border-b border-[#FED7AA] px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
-                activeTab === item.id
-                  ? 'bg-[#C2410C] text-white'
-                  : 'bg-[#FFFBEB] text-[#7C2D12] border border-[#FED7AA]'
-              }`}
-            >
-              <item.icon className="w-3.5 h-3.5" />
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </div>
-
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
-          {activeTab === 'overview' && (
-            <>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-[#7C2D12]/80">
-                    <span>{activeExam.code} Tests Attempted</span>
-                    <FileText className="w-4 h-4 text-[#C2410C]" />
-                  </div>
-                  <p className="text-2xl font-bold text-[#29150B] font-mono-num">
-                    {activeTestsAttempted}
-                  </p>
-                  <p className="text-xs text-[#7C2D12]/70">
-                    {activeTestsAttempted === 0
-                      ? `Ready for ${activeExam.mode} mock`
-                      : `${activeExam.mode} & PYQ attempts`}
-                  </p>
+      {/* Mobile Slide-Out Hamburger Drawer Menu */}
+      {drawerOpen && (
+        <div
+          className="fixed inset-0 z-50 md:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Student navigation menu"
+        >
+          <div
+            className="w-72 max-w-[84vw] bg-white h-full border-r border-[#FED7AA] shadow-2xl flex flex-col justify-between overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <div className="h-14 px-4 border-b border-[#FED7AA] flex items-center justify-between gap-2 bg-[#FFFBEB]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <BrandLogoMark
+                    logoUrl={siteSettings.logoUrl}
+                    siteName={siteSettings.siteName}
+                    className="w-7 h-7"
+                  />
+                  <span className="text-base font-bold text-[#7C2D12] font-display truncate">
+                    {siteSettings.siteName}
+                  </span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#7C2D12] hover:bg-white cursor-pointer"
+                  aria-label="Close navigation menu"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
 
-                <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-[#7C2D12]/80">
-                    <span>{activeExam.code} Avg Score</span>
-                    <Target className="w-4 h-4 text-[#C2410C]" />
-                  </div>
-                  <p className="text-2xl font-bold text-[#29150B] font-mono-num">
-                    {activeTestsAttempted > 0 ? `${activeAverageScore}%` : '—'}
-                  </p>
-                  <p className="text-xs text-[#7C2D12]/70">
-                    {activeTestsAttempted > 0 ? 'From completed attempts' : 'Attempt a test to score'}
-                  </p>
+              <div className="p-4 border-b border-[#FDE68A] bg-[#FFFBEB]/60 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#7C2D12] text-[#FFFBEB] text-xs font-bold flex items-center justify-center shrink-0">
+                  {userInitials}
                 </div>
-
-                <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-[#7C2D12]/80">
-                    <span>{activeExam.code} Rank</span>
-                    <Trophy className="w-4 h-4 text-[#D97706]" />
-                  </div>
-                  <p className="text-2xl font-bold text-[#29150B] font-mono-num">
-                    {activeRank !== null ? `#${activeRank}` : 'Unranked'}
-                  </p>
-                  <p className="text-xs text-[#7C2D12]/70">Updated on test submit</p>
-                </div>
-
-                <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-[#7C2D12]/80">
-                    <span>Active Exam Mode</span>
-                    <Flame className="w-4 h-4 text-[#C2410C]" />
-                  </div>
-                  <p className="text-2xl font-bold text-[#29150B] font-mono-num">
-                    {activeExam.mode}
-                  </p>
-                  <p className="text-xs text-[#7C2D12]/70">
-                    {activeExam.mode === 'OMR' ? '5 Options (+10m OMR)' : 'Online CBT Engine'}
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#29150B] truncate">{user.name}</p>
+                  <p className="text-xs text-[#7C2D12]/80 truncate">
+                    {activeExam.code} · {activeExam.mode} · {planLabel}
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-7 bg-white border border-[#FED7AA] rounded-2xl p-6 space-y-4">
+              <nav className="p-3 space-y-1">
+                {navItems.map((item) => {
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => selectTabAndCloseDrawer(item.id)}
+                      className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#C2410C] text-white font-semibold'
+                          : 'text-[#7C2D12] hover:bg-[#FFFBEB]'
+                      }`}
+                    >
+                      <item.icon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+
+                <div className="pt-2 mt-2 border-t border-[#FDE68A] space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      onSwitchView('guest');
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-[#7C2D12] hover:bg-[#FFFBEB] cursor-pointer"
+                  >
+                    <Home className="w-4 h-4 text-[#C2410C] shrink-0" />
+                    <span>Home Page</span>
+                  </button>
+
+                  {user.role === 'admin' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        onSwitchView('admin');
+                      }}
+                      className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-semibold text-[#7C2D12] bg-[#FFFBEB] border border-[#FDE68A] cursor-pointer"
+                    >
+                      <ShieldCheck className="w-4 h-4 text-[#C2410C] shrink-0" />
+                      <span>Admin View</span>
+                    </button>
+                  )}
+                </div>
+              </nav>
+            </div>
+
+            <div className="p-3 border-t border-[#FED7AA]">
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onLogout();
+                }}
+                className="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-semibold text-[#B91C1C] bg-[#FEF2F2]/70 hover:bg-[#FEF2F2] cursor-pointer"
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="flex-1 bg-[#29150B]/50 backdrop-blur-xs"
+            onClick={() => setDrawerOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Clean Slim Top App Bar */}
+        <header className="h-14 sm:h-16 bg-white/95 backdrop-blur-md border-b border-[#FED7AA] px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-30">
+          {/* Left: Hamburger + Compact Logo (Mobile) / Collapse Toggle + Section Title (Desktop) */}
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="md:hidden min-h-[44px] min-w-[44px] -ml-1.5 flex items-center justify-center rounded-xl text-[#7C2D12] hover:bg-[#FFFBEB] cursor-pointer"
+              aria-label="Open navigation menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <div className="md:hidden flex items-center gap-2">
+              <BrandLogoMark
+                logoUrl={siteSettings.logoUrl}
+                siteName={siteSettings.siteName}
+                className="w-7 h-7"
+              />
+              <span className="hidden sm:inline text-sm font-bold text-[#7C2D12] font-display">
+                {siteSettings.siteName}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((c) => !c)}
+              className="hidden md:flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] hover:border-[#C2410C] cursor-pointer"
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
+            </button>
+
+            <span className="hidden md:inline text-sm font-bold text-[#29150B] truncate">
+              {activeNavMeta.label}
+            </span>
+          </div>
+
+          {/* Center: Compact Active Exam Pill Switcher with OMR/CBT indicator */}
+          <div className="relative inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 min-h-[38px] rounded-full bg-[#FFFBEB] border border-[#FED7AA] hover:border-[#C2410C] focus-within:ring-2 focus-within:ring-[#C2410C]/25 transition-colors max-w-[195px] sm:max-w-[300px]">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                activeExam.mode === 'OMR' ? 'bg-[#C2410C]' : 'bg-[#15803D]'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="text-xs font-bold text-[#29150B] truncate sm:hidden">
+              {activeExam.code}
+            </span>
+            <span className="hidden sm:inline text-xs font-bold text-[#29150B] truncate">
+              {activeExam.title}
+            </span>
+            <span
+              className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full leading-none shrink-0 ${
+                activeExam.mode === 'OMR'
+                  ? 'bg-[#FED7AA]/70 text-[#7C2D12]'
+                  : 'bg-[#DCFCE7] text-[#15803D]'
+              }`}
+            >
+              {activeExam.mode}
+            </span>
+            <ChevronDown className="w-3.5 h-3.5 text-[#7C2D12] shrink-0" />
+
+            <select
+              id="header-active-exam"
+              value={activeExam.id}
+              onChange={(e) => onChangeActiveExam(e.target.value)}
+              aria-label="Switch Active Target Exam"
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+            >
+              {exams.map((ex) => (
+                <option key={ex.id} value={ex.id}>
+                  {ex.title} ({ex.mode})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Right: User Avatar Initials Circle */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (window.innerWidth < 768) {
+                  setDrawerOpen(true);
+                } else {
+                  setActiveTab('overview');
+                }
+              }}
+              className="w-9 h-9 rounded-full bg-[#7C2D12] hover:bg-[#C2410C] text-[#FFFBEB] text-xs font-bold flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              aria-label={`${user.name} profile`}
+              title={`${user.name} · ${planLabel}`}
+            >
+              {userInitials}
+            </button>
+          </div>
+        </header>
+
+        {/* Scrollable Content */}
+        <main className="flex-1 p-3.5 sm:p-6 lg:p-8 pb-20 md:pb-8 max-w-6xl w-full mx-auto space-y-4 sm:space-y-6">
+          {/* Compact Hero Greeting Strip */}
+          <section className="bg-white border border-[#FED7AA] rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3">
+            <div className="min-w-0 flex items-center gap-2">
+              <h1 className="text-sm sm:text-base font-bold text-[#29150B] truncate">
+                Namaste, {firstName} 👋
+              </h1>
+              <span className="hidden sm:inline text-xs text-[#7C2D12]/70 truncate">
+                · {user.city}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="px-2.5 py-1 rounded-full bg-[#FFFBEB] border border-[#FDE68A] text-[11px] font-semibold text-[#7C2D12] whitespace-nowrap">
+                {activeExam.code} • {activeExam.mode} Mode
+              </span>
+              <span className="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-[#FEF3C7]/70 border border-[#FDE68A] text-[11px] font-semibold text-[#B45309] whitespace-nowrap">
+                {planLabel}
+              </span>
+            </div>
+          </section>
+
+          {activeTab === 'overview' && (
+            <>
+              {/* Redesigned Compact & Balanced 2x2 / 4-col Stats Grid */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div className="bg-white border border-[#FED7AA] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] sm:text-xs font-semibold text-[#7C2D12]/80 truncate">
+                      Tests Taken
+                    </span>
+                    <span className="w-7 h-7 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#C2410C] flex items-center justify-center shrink-0">
+                      <FileText className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-xl sm:text-2xl font-bold text-[#29150B] font-mono-num leading-tight">
+                      {activeTestsAttempted}
+                    </p>
+                    <p className="text-[11px] text-[#7C2D12]/70 truncate mt-0.5">
+                      {activeTestsAttempted === 0
+                        ? `Ready for ${activeExam.mode}`
+                        : `${activeExam.code} completed`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#FED7AA] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] sm:text-xs font-semibold text-[#7C2D12]/80 truncate">
+                      Avg Score
+                    </span>
+                    <span className="w-7 h-7 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#C2410C] flex items-center justify-center shrink-0">
+                      <Target className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-xl sm:text-2xl font-bold text-[#29150B] font-mono-num leading-tight">
+                      {activeTestsAttempted > 0 ? `${activeAverageScore}%` : '—'}
+                    </p>
+                    <p className="text-[11px] text-[#7C2D12]/70 truncate mt-0.5">
+                      {activeTestsAttempted > 0 ? 'Across attempts' : 'Attempt to score'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#FED7AA] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] sm:text-xs font-semibold text-[#7C2D12]/80 truncate">
+                      Current Rank
+                    </span>
+                    <span className="w-7 h-7 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-[#B45309] flex items-center justify-center shrink-0">
+                      <Trophy className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-xl sm:text-2xl font-bold text-[#29150B] font-mono-num leading-tight truncate">
+                      {activeRank !== null ? `#${activeRank}` : 'Unranked'}
+                    </p>
+                    <p className="text-[11px] text-[#7C2D12]/70 truncate mt-0.5">
+                      Updates on submit
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#FED7AA] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] sm:text-xs font-semibold text-[#7C2D12]/80 truncate">
+                      Exam Mode
+                    </span>
+                    <span
+                      className={`w-7 h-7 rounded-xl border flex items-center justify-center shrink-0 ${
+                        activeExam.mode === 'OMR'
+                          ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#C2410C]'
+                          : 'bg-[#F0FDF4] border-[#BBF7D0] text-[#15803D]'
+                      }`}
+                    >
+                      <Flame className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-xl sm:text-2xl font-bold text-[#29150B] font-mono-num leading-tight">
+                      {activeExam.mode}
+                    </p>
+                    <p className="text-[11px] text-[#7C2D12]/70 truncate mt-0.5">
+                      {activeExam.mode === 'OMR' ? '5 Options • +10m' : 'Online CBT Engine'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Score Progression + Active Exam Snapshot */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+                <div className="lg:col-span-7 bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-base font-bold text-[#29150B]">
+                    <div className="min-w-0">
+                      <h2 className="text-sm sm:text-base font-bold text-[#29150B] truncate">
                         {activeExam.code} {activeExam.mode} Score Progression
                       </h2>
-                      <p className="text-xs text-[#7C2D12]/75">
-                        Live chart populated strictly from your submitted {activeExam.title} tests
+                      <p className="text-xs text-[#7C2D12]/75 truncate">
+                        Live trend from your submitted {activeExam.title} tests
                       </p>
                     </div>
-                    <span className="text-xs font-semibold text-[#C2410C] font-mono-num">
+                    <span className="text-xs font-semibold text-[#C2410C] font-mono-num whitespace-nowrap shrink-0">
                       {activeAttempts.length} Recorded
                     </span>
                   </div>
 
                   {activeAttempts.length === 0 ? (
-                    <div className="h-48 border border-dashed border-[#FED7AA] bg-[#FFFBEB] rounded-xl flex flex-col items-center justify-center p-6 text-center space-y-3">
-                      <p className="text-sm font-semibold text-[#7C2D12]">
-                        No completed {activeExam.code} scores recorded yet
-                      </p>
-                      <p className="text-xs text-[#5C3A28] max-w-sm">
-                        Launch a {activeExam.mode === 'OMR' ? 'Digital OMR Practice (5-option)' : 'Standard Online CBT'} test to track your real accuracy here.
-                      </p>
+                    <div className="border border-dashed border-[#FED7AA] bg-[#FFFBEB]/75 rounded-xl px-4 py-6 flex flex-col items-center justify-center text-center space-y-3">
+                      <div className="w-11 h-11 rounded-2xl bg-white border border-[#FED7AA] text-[#C2410C] flex items-center justify-center shadow-xs">
+                        <BarChart3 className="w-5 h-5" />
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-[#29150B]">
+                          No {activeExam.code} scores recorded yet
+                        </p>
+                        <p className="text-xs text-[#5C3A28] max-w-sm leading-relaxed">
+                          Complete a {activeExam.mode === 'OMR' ? '5-option Digital OMR' : 'Standard Online CBT'} mock test to chart your real accuracy.
+                        </p>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          const firstTest = activeExamTests[0];
-                          if (firstTest) onLaunchTest(firstTest, testLang, activeExam);
-                          else setActiveTab('tests');
-                        }}
-                        className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-lg hover:bg-[#9A3412] cursor-pointer"
+                        onClick={launchPrimaryMock}
+                        className="min-h-[42px] px-4 py-2 text-xs font-bold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-xl inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
-                        Start {activeExam.code} {activeExam.mode} Mock Test
+                        <span>Start First {activeExam.mode} Mock Test</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   ) : (
-                    <div className="h-48 flex items-end justify-start gap-4 pt-4 border-t border-[#FDE68A]">
+                    <div className="h-44 flex items-end justify-start gap-3 sm:gap-4 pt-4 border-t border-[#FDE68A]">
                       {activeAttempts.slice(-7).map((att, i) => (
                         <div key={i} className="flex-1 max-w-[56px] flex flex-col items-center gap-2 h-full justify-end">
                           <span className="text-[11px] font-semibold text-[#7C2D12] font-mono-num">
                             {att.scorePercent}%
                           </span>
-                          <div className="w-full bg-[#FFFBEB] border border-[#FED7AA] rounded-t-lg h-32 flex items-end overflow-hidden">
+                          <div className="w-full bg-[#FFFBEB] border border-[#FED7AA] rounded-t-lg h-28 flex items-end overflow-hidden">
                             <div
                               className="w-full bg-[#C2410C] rounded-t-md transition-all"
                               style={{ height: `${Math.max(12, att.scorePercent)}%` }}
@@ -598,21 +895,21 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   )}
                 </div>
 
-                <div className="lg:col-span-5 bg-white border border-[#FED7AA] rounded-2xl p-6 flex flex-col justify-between gap-4">
+                <div className="lg:col-span-5 bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4">
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#C2410C]">
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      <span className="font-semibold text-[#C2410C] truncate">
                         {activeExam.boardCategory} · {activeExam.mode} Mode
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold ${getStatusBadgeClasses(
+                        className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap shrink-0 ${getStatusBadgeClasses(
                           activeExam.status
                         )}`}
                       >
                         {activeExam.statusDetail || activeExam.status}
                       </span>
                     </div>
-                    <h2 className="text-lg font-bold text-[#29150B]">
+                    <h2 className="text-base sm:text-lg font-bold text-[#29150B]">
                       {activeExam.title}
                     </h2>
 
@@ -654,22 +951,18 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 pt-2">
+                  <div className="flex items-center gap-2.5 pt-1">
                     <button
                       type="button"
-                      onClick={() => {
-                        const firstTest = activeExamTests[0];
-                        if (firstTest) onLaunchTest(firstTest, testLang, activeExam);
-                        else setActiveTab('tests');
-                      }}
-                      className="flex-1 py-2.5 px-4 text-xs font-semibold bg-[#C2410C] text-white rounded-xl hover:bg-[#9A3412] transition-colors cursor-pointer"
+                      onClick={launchPrimaryMock}
+                      className="flex-1 min-h-[42px] py-2 px-4 text-xs font-semibold bg-[#C2410C] text-white rounded-xl hover:bg-[#9A3412] transition-colors cursor-pointer"
                     >
                       Start {activeExam.mode} Mock
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab('doubt-solver')}
-                      className="py-2.5 px-3 text-xs font-semibold border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] rounded-xl hover:bg-[#FEF3C7] cursor-pointer"
+                      className="min-h-[42px] py-2 px-3 text-xs font-semibold border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] rounded-xl hover:bg-[#FEF3C7] cursor-pointer whitespace-nowrap"
                     >
                       Ask AI Mentor
                     </button>
@@ -677,44 +970,47 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 </div>
               </div>
 
-              <div className="bg-white border border-[#FED7AA] rounded-2xl p-6 space-y-4">
+              <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-6 space-y-4">
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-base font-bold text-[#29150B]">
+                  <h2 className="text-sm sm:text-base font-bold text-[#29150B]">
                     Rajasthan Current Affairs Briefs
                   </h2>
                   <button
                     type="button"
                     onClick={() => setActiveTab('current-affairs')}
-                    className="text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap"
                   >
                     View All &rarr;
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {currentAffairs.slice(0, 3).map((article) => (
-                    <div
-                      key={article.id}
-                      className="border border-[#FED7AA] bg-[#FFFBEB] rounded-xl p-4 flex flex-col justify-between gap-3"
-                    >
-                      <div className="space-y-1.5">
-                        <p className="text-[11px] font-medium text-[#C2410C]">
-                          {article.category} · {article.isSample ? '[Sample UI]' : article.date}
-                        </p>
-                        <h3 className="text-sm font-bold text-[#29150B] line-clamp-2">
-                          {article.title}
-                        </h3>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onReadArticle(article)}
-                        className="text-xs font-semibold text-[#7C2D12] hover:text-[#C2410C] inline-flex items-center gap-1 cursor-pointer"
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+                  {currentAffairs
+                    .filter((article) => article.status === 'published')
+                    .slice(0, 3)
+                    .map((article) => (
+                      <div
+                        key={article.id}
+                        className="border border-[#FED7AA] bg-[#FFFBEB] rounded-xl p-3.5 sm:p-4 flex flex-col justify-between gap-2.5"
                       >
-                        <span>Read More</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                        <div className="space-y-1">
+                          <p className="text-[11px] font-medium text-[#C2410C]">
+                            {article.category} · {article.isSample ? '[Sample UI]' : article.date}
+                          </p>
+                          <h3 className="text-sm font-bold text-[#29150B] line-clamp-2">
+                            {article.title}
+                          </h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onReadArticle(article)}
+                          className="text-xs font-semibold text-[#7C2D12] hover:text-[#C2410C] inline-flex items-center gap-1 cursor-pointer self-start"
+                        >
+                          <span>Read More</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
                 </div>
               </div>
             </>
@@ -722,9 +1018,9 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
 
           {/* RPSC & RSSB Exams Catalog Tab */}
           {activeTab === 'exams' && (
-            <div className="space-y-5">
-              <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex items-center gap-1 p-1 bg-[#FFFBEB] border border-[#FED7AA] rounded-xl self-start">
+            <div className="space-y-4 sm:space-y-5">
+              <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+                <div className="flex items-center gap-1 p-1 bg-[#FFFBEB] border border-[#FED7AA] rounded-xl self-start overflow-x-auto max-w-full">
                   {([
                     { id: 'All', label: 'All Exams' },
                     { id: 'RPSC', label: 'RPSC' },
@@ -734,7 +1030,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                       key={tab.id}
                       type="button"
                       onClick={() => setExamBoardFilter(tab.id)}
-                      className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                         examBoardFilter === tab.id
                           ? 'bg-[#C2410C] text-white'
                           : 'text-[#7C2D12] hover:bg-white'
@@ -757,17 +1053,17 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 {filteredCatalogExams.map((exam) => {
                   const isCurrentActive = exam.id === activeExam.id;
                   return (
                     <div
                       key={exam.id}
-                      className={`bg-white rounded-2xl p-5 flex flex-col justify-between gap-4 border ${
+                      className={`bg-white rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 border ${
                         isCurrentActive ? 'border-2 border-[#C2410C]' : 'border-[#FED7AA]'
                       }`}
                     >
-                      <div className="space-y-2.5">
+                      <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-[#C2410C]">
                             {exam.boardCategory} · {exam.mode}
@@ -790,7 +1086,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onViewSyllabus(exam)}
-                            className="flex-1 py-2 px-3 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] text-[#7C2D12] rounded-lg hover:bg-[#FEF3C7] cursor-pointer"
+                            className="flex-1 min-h-[38px] py-2 px-3 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] text-[#7C2D12] rounded-lg hover:bg-[#FEF3C7] cursor-pointer"
                           >
                             Syllabus &amp; Pattern
                           </button>
@@ -800,7 +1096,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                               onChangeActiveExam(exam.id);
                               setActiveTab('tests');
                             }}
-                            className={`py-2 px-3 text-xs font-semibold rounded-lg cursor-pointer ${
+                            className={`min-h-[38px] py-2 px-3 text-xs font-semibold rounded-lg cursor-pointer ${
                               isCurrentActive
                                 ? 'bg-[#7C2D12] text-white'
                                 : 'bg-[#C2410C] text-white hover:bg-[#9A3412]'
@@ -827,9 +1123,9 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
           )}
 
           {activeTab === 'tests' && (
-            <div className="space-y-5">
+            <div className="space-y-4 sm:space-y-5">
               {/* Active Exam Mode Context Strip */}
-              <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-[#C2410C]">
                     Active Exam Context: {activeExam.title} ({activeExam.mode} Mode)
@@ -845,7 +1141,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   <div className="flex items-center gap-1 p-1 bg-[#FFFBEB] border border-[#FED7AA] rounded-xl">
                     {([
                       { id: 'all', label: 'All Sets' },
-                      { id: 'mock', label: 'Practice Mock Tests' },
+                      { id: 'mock', label: 'Mock Tests' },
                       { id: 'pyq', label: 'PYQs' },
                     ] as const).map((tab) => (
                       <button
@@ -889,11 +1185,11 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 {activeExamTests.map((test) => (
                   <div
                     key={test.id}
-                    className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-col justify-between gap-4"
+                    className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between text-xs text-[#7C2D12]/80">
@@ -930,7 +1226,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onLaunchTest(test, testLang, activeExam)}
-                      className="w-full py-2.5 px-4 bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full min-h-[42px] py-2.5 px-4 bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5" />
                       <span>
@@ -945,8 +1241,8 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
           )}
 
           {activeTab === 'current-affairs' && (
-            <div className="space-y-5">
-              <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-4 sm:space-y-5">
+              <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="relative flex-1 max-w-md">
                   <Search className="w-4 h-4 text-[#7C2D12]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -976,7 +1272,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
                 {publishedNews.map((article) => {
                   const bookmarked = bookmarkedArticleIds.includes(article.id);
                   return (
@@ -993,7 +1289,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                             className="w-full h-full object-cover"
                           />
                         </div>
-                        <div className="p-5 space-y-2">
+                        <div className="p-4 sm:p-5 space-y-2">
                           <div className="text-xs text-[#7C2D12]/80 flex items-center gap-2">
                             <span className="font-semibold text-[#C2410C]">{article.category}</span>
                             <span>·</span>
@@ -1006,7 +1302,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="px-5 pb-5 pt-2 flex items-center justify-between">
+                      <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 flex items-center justify-between">
                         <button
                           type="button"
                           onClick={() => onReadArticle(article)}
@@ -1032,13 +1328,13 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
 
           {activeTab === 'leaderboard' && (
             <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
-              <div className="px-6 py-5 border-b border-[#FED7AA] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-[#FED7AA] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-lg font-bold text-[#29150B]">
+                  <h2 className="text-base sm:text-lg font-bold text-[#29150B]">
                     {activeExam.code} Leaderboard ({activeExam.mode} Mode)
                   </h2>
                   <p className="text-xs text-[#7C2D12]/80">
-                    Your live score updates upon completing {activeExam.title} tests; placeholder rows are marked [Sample UI].
+                    Live rankings calculated directly from submitted {activeExam.title} test attempts.
                   </p>
                 </div>
                 <span className="text-xs font-semibold text-[#C2410C] font-mono-num">
@@ -1046,17 +1342,26 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 </span>
               </div>
 
+              {combinedLeaderboard.length === 0 ? (
+                <div className="px-6 py-12 text-center">
+                  <Trophy className="w-8 h-8 text-[#D97706] mx-auto mb-2 opacity-80" />
+                  <p className="text-sm font-bold text-[#29150B]">No {activeExam.code} test attempts recorded yet</p>
+                  <p className="text-xs text-[#7C2D12]/80 mt-1 max-w-md mx-auto">
+                    Complete your first {activeExam.title} ({activeExam.mode}) mock test to publish your live score and claim Rank #1 on the leaderboard.
+                  </p>
+                </div>
+              ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-xs font-semibold text-[#7C2D12]">
-                      <th className="py-3 px-5">Rank</th>
-                      <th className="py-3 px-5">Aspirant</th>
-                      <th className="py-3 px-5">City</th>
-                      <th className="py-3 px-5">Exam Track</th>
-                      <th className="py-3 px-5 text-right">Score</th>
-                      <th className="py-3 px-5 text-right">Accuracy</th>
-                      <th className="py-3 px-5 text-right">Percentile</th>
+                      <th className="py-3 px-4 sm:px-5">Rank</th>
+                      <th className="py-3 px-4 sm:px-5">Aspirant</th>
+                      <th className="py-3 px-4 sm:px-5">City</th>
+                      <th className="py-3 px-4 sm:px-5">Exam Track</th>
+                      <th className="py-3 px-4 sm:px-5 text-right">Score</th>
+                      <th className="py-3 px-4 sm:px-5 text-right">Accuracy</th>
+                      <th className="py-3 px-4 sm:px-5 text-right">Percentile</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#FDE68A] text-sm">
@@ -1065,15 +1370,15 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                         key={`${row.rank}-${row.name}`}
                         className={row.isCurrentUser ? 'bg-[#FEF3C7]/60 font-semibold' : 'hover:bg-[#FFFBEB]/60'}
                       >
-                        <td className="py-3 px-5 font-mono-num font-bold text-[#C2410C]">
+                        <td className="py-3 px-4 sm:px-5 font-mono-num font-bold text-[#C2410C]">
                           #{row.rank}
                         </td>
-                        <td className="py-3 px-5 text-[#29150B]">{row.name}</td>
-                        <td className="py-3 px-5 text-[#5C3A28]">{row.city}</td>
-                        <td className="py-3 px-5 text-[#7C2D12]">{row.targetExam}</td>
-                        <td className="py-3 px-5 text-right font-mono-num">{row.score}</td>
-                        <td className="py-3 px-5 text-right font-mono-num">{row.accuracy}%</td>
-                        <td className="py-3 px-5 text-right font-mono-num text-[#15803D]">
+                        <td className="py-3 px-4 sm:px-5 text-[#29150B]">{row.name}</td>
+                        <td className="py-3 px-4 sm:px-5 text-[#5C3A28]">{row.city}</td>
+                        <td className="py-3 px-4 sm:px-5 text-[#7C2D12]">{row.targetExam}</td>
+                        <td className="py-3 px-4 sm:px-5 text-right font-mono-num">{row.score}</td>
+                        <td className="py-3 px-4 sm:px-5 text-right font-mono-num">{row.accuracy}%</td>
+                        <td className="py-3 px-4 sm:px-5 text-right font-mono-num text-[#15803D]">
                           {row.percentile}%
                         </td>
                       </tr>
@@ -1081,19 +1386,20 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   </tbody>
                 </table>
               </div>
+              )}
             </div>
           )}
 
           {activeTab === 'doubt-solver' && (
-            <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden flex flex-col h-[620px]">
-              <div className="px-6 py-4 bg-[#FFFBEB] border-b border-[#FED7AA] flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden flex flex-col h-[560px] sm:h-[620px]">
+              <div className="px-4 sm:px-6 py-4 bg-[#FFFBEB] border-b border-[#FED7AA] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#C2410C] text-white flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-xl bg-[#C2410C] text-white flex items-center justify-center shrink-0">
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
                     <h2 className="text-sm sm:text-base font-bold text-[#29150B]">
-                      MaruLakshya AI Doubt Solver
+                      {siteSettings.siteName} AI Doubt Solver
                     </h2>
                     <p className="text-xs text-[#7C2D12]/80">
                       Instant {activeExam.title} mentoring in Hindi &amp; English
@@ -1119,7 +1425,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 </div>
               </div>
 
-              <div className="px-6 py-2.5 bg-white border-b border-[#FDE68A] flex items-center gap-2 overflow-x-auto">
+              <div className="px-4 sm:px-6 py-2.5 bg-white border-b border-[#FDE68A] flex items-center gap-2 overflow-x-auto">
                 <span className="text-xs font-semibold text-[#7C2D12] shrink-0">Try asking:</span>
                 {DOUBT_STARTERS.map((starter, idx) => (
                   <button
@@ -1133,7 +1439,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 ))}
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-[#FFFBEB]/40">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#FFFBEB]/40">
                 {chatHistory.map((msg) => (
                   <div
                     key={msg.id}
@@ -1166,19 +1472,19 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   e.preventDefault();
                   handleSendDoubt();
                 }}
-                className="p-4 bg-white border-t border-[#FED7AA] flex items-center gap-3"
+                className="p-3 sm:p-4 bg-white border-t border-[#FED7AA] flex items-center gap-2 sm:gap-3"
               >
                 <input
                   type="text"
                   value={doubtInput}
                   onChange={(e) => setDoubtInput(e.target.value)}
                   placeholder="Ask any Rajasthan GK, Law, Polity, Maths, or Pedagogy doubt..."
-                  className="flex-1 px-4 py-2.5 text-sm bg-[#FFFBEB] border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-[#FFFBEB] border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
                 />
                 <button
                   type="submit"
                   disabled={doubtLoading || !doubtInput.trim()}
-                  className="px-4 py-2.5 bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
+                  className="min-h-[42px] px-4 py-2.5 bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                   <span>Ask</span>
@@ -1187,16 +1493,110 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
             </div>
           )}
 
-          {activeTab === 'pricing' && (
-            <div className="space-y-6">
-              <div className="bg-white border border-[#FED7AA] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Error Notebook Tab */}
+          {activeTab === 'error-notebook' && (
+            <div className="space-y-4 sm:space-y-5">
+              <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-[#29150B]">
+                  <h2 className="text-base sm:text-lg font-bold text-[#29150B]">
+                    {activeExam.code} Error Notebook
+                  </h2>
+                  <p className="text-xs text-[#5C3A28]">
+                    Incorrect answers from your completed {activeExam.mode} tests are saved here automatically for quick revision.
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-[#C2410C] font-mono-num whitespace-nowrap">
+                  {missedQuestions.length} Logged · {masteredQuestionIds.filter((id) => missedQuestions.some((q) => q.id === id)).length} Mastered
+                </span>
+              </div>
+
+              {missedQuestions.length === 0 ? (
+                <div className="bg-white border border-dashed border-[#FED7AA] rounded-2xl p-8 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-[#FFFBEB] border border-[#FED7AA] text-[#C2410C] flex items-center justify-center mx-auto">
+                    <BookMarked className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-bold text-[#29150B]">
+                      Your {activeExam.code} Error Notebook is clean
+                    </h3>
+                    <p className="text-xs text-[#5C3A28] max-w-md mx-auto leading-relaxed">
+                      Whenever you miss a question in a {activeExam.mode} mock test or PYQ, it appears here with bilingual explanations so you never repeat the same mistake.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={launchPrimaryMock}
+                    className="min-h-[42px] px-4 py-2 text-xs font-bold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Start {activeExam.code} {activeExam.mode} Test</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3 sm:space-y-4">
+                  {missedQuestions.map((q) => {
+                    const isMastered = masteredQuestionIds.includes(q.id);
+                    return (
+                      <div
+                        key={q.id}
+                        className={`bg-white border rounded-2xl p-4 sm:p-5 space-y-3 ${
+                          isMastered ? 'border-[#86EFAC] bg-[#F0FDF4]/40' : 'border-[#FED7AA]'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#C2410C]">
+                            {q.subject} · {q.difficulty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMasteredQuestionIds((prev) =>
+                                prev.includes(q.id)
+                                  ? prev.filter((item) => item !== q.id)
+                                  : [...prev, q.id]
+                              )
+                            }
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer border ${
+                              isMastered
+                                ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]'
+                                : 'bg-[#FFFBEB] border-[#FED7AA] text-[#7C2D12]'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{isMastered ? 'Mastered' : 'Mark Mastered'}</span>
+                          </button>
+                        </div>
+
+                        <div className="space-y-1">
+                          <p className="text-sm font-bold text-[#29150B]">{q.questionEn}</p>
+                          <p className="text-xs text-[#7C2D12]">{q.questionHi}</p>
+                        </div>
+
+                        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3 space-y-1 text-xs">
+                          <p className="font-bold text-[#15803D]">
+                            Correct Answer: {String.fromCharCode(65 + q.correctIndex)}.{' '}
+                            {q.optionsEn[q.correctIndex]}
+                          </p>
+                          <p className="text-[#3F2417] leading-relaxed">{q.explanationEn}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'pricing' && (
+            <div className="space-y-5 sm:space-y-6">
+              <div className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-[#29150B]">
                     Subscription Plans
                   </h2>
                   <p className="text-sm text-[#5C3A28]">
                     Your current active tier:{' '}
-                    <strong className="text-[#C2410C] capitalize">{user.plan}</strong>
+                    <strong className="text-[#C2410C]">{planLabel}</strong>
                   </p>
                 </div>
                 <span className="text-xs text-[#7C2D12]/80">
@@ -1204,13 +1604,13 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
                 {pricingPlans.map((plan) => {
                   const isCurrent = user.plan === plan.id;
                   return (
                     <div
                       key={plan.id}
-                      className={`rounded-2xl p-6 flex flex-col justify-between gap-6 border ${
+                      className={`rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-6 border ${
                         plan.featured
                           ? 'bg-[#7C2D12] text-white border-[#7C2D12]'
                           : 'bg-white text-[#29150B] border-[#FED7AA]'
@@ -1243,7 +1643,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                         type="button"
                         disabled={isCurrent}
                         onClick={() => onUpgradePlan(plan.id)}
-                        className={`w-full py-2.5 px-4 text-sm font-semibold rounded-xl transition-colors cursor-pointer ${
+                        className={`w-full min-h-[42px] py-2.5 px-4 text-sm font-semibold rounded-xl transition-colors cursor-pointer ${
                           isCurrent
                             ? 'bg-white/20 text-current opacity-80 cursor-default'
                             : plan.featured
@@ -1261,6 +1661,49 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
           )}
         </main>
       </div>
+
+      {/* Mobile Sticky Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile bottom navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/95 backdrop-blur-md border-t border-[#FED7AA] px-1 grid grid-cols-5 items-center"
+      >
+        {(
+          [
+            { id: 'overview', label: 'Home', icon: Home },
+            { id: 'tests', label: 'Tests', icon: FileText },
+            { id: 'current-affairs', label: 'Affairs', icon: Newspaper },
+            { id: 'leaderboard', label: 'Ranks', icon: Trophy },
+          ] as const
+        ).map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg transition-colors cursor-pointer ${
+                active ? 'text-[#C2410C]' : 'text-[#7C2D12]/75 hover:text-[#7C2D12]'
+              }`}
+            >
+              <tab.icon className="w-[18px] h-[18px] shrink-0" />
+              <span className={`text-[10px] leading-none whitespace-nowrap ${active ? 'font-bold' : 'font-medium'}`}>
+                {tab.label}
+              </span>
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg transition-colors cursor-pointer ${
+            drawerOpen ? 'text-[#C2410C]' : 'text-[#7C2D12]/75 hover:text-[#7C2D12]'
+          }`}
+        >
+          <Menu className="w-[18px] h-[18px] shrink-0" />
+          <span className="text-[10px] font-medium leading-none whitespace-nowrap">Menu</span>
+        </button>
+      </nav>
     </div>
   );
 };

@@ -11,12 +11,15 @@ import {
   FileText,
   Globe,
   Layers,
+  Mail,
+  MapPin,
   Menu,
+  MessageCircle,
+  Phone,
   Play,
   Search,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
   Trophy,
   X,
 } from 'lucide-react';
@@ -29,9 +32,15 @@ import {
   ExamStatusBadge,
   MockTestItem,
   PricingPlan,
+  SiteSettings,
 } from '../../types';
 import { HERO_IMAGE_PATH } from '../../data/mockData';
-import { JharokhaDivider, JharokhaLogoMark, SafeImage } from '../ui/JharokhaMotif';
+import {
+  BrandLogoMark,
+  JharokhaDivider,
+  SafeImage,
+  sanitizeBrandUrl,
+} from '../ui/JharokhaMotif';
 
 interface GuestHomeViewProps {
   exams: ExamItem[];
@@ -39,12 +48,11 @@ interface GuestHomeViewProps {
   mockTests: MockTestItem[];
   pricingPlans: PricingPlan[];
   activeBanners: BannerItem[];
+  siteSettings: SiteSettings;
   onOpenAuth: (mode: 'login' | 'register', targetExam?: ExamCode) => void;
   onReadArticle: (article: CurrentAffairsArticle) => void;
   onViewSyllabus: (exam: ExamItem) => void;
   onLaunchTest: (test: MockTestItem, exam?: ExamItem) => void;
-  onQuickSwitchStudent: () => void;
-  onQuickSwitchAdmin: () => void;
 }
 
 const getStatusBadgeClasses = (status: ExamStatusBadge) => {
@@ -63,17 +71,17 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
   mockTests,
   pricingPlans,
   activeBanners,
+  siteSettings,
   onOpenAuth,
   onReadArticle,
   onViewSyllabus,
   onLaunchTest,
-  onQuickSwitchStudent,
-  onQuickSwitchAdmin,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [teaserTab, setTeaserTab] = useState<'mock' | 'pyq'>('mock');
   const [examBoardFilter, setExamBoardFilter] = useState<'All' | ExamBoardCategory>('All');
   const [examSearch, setExamSearch] = useState('');
+  const [activeLegalModal, setActiveLegalModal] = useState<'privacy' | 'terms' | 'refund' | null>(null);
 
   const filteredExams = useMemo(() => {
     return exams.filter((exam) => {
@@ -94,7 +102,7 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
     });
   }, [exams, examBoardFilter, examSearch]);
 
-  const publishedNews = currentAffairs.filter((a) => a.status === 'Published').slice(0, 3);
+  const publishedNews = currentAffairs.filter((a) => a.status === 'published').slice(0, 3);
   const teaserTests = mockTests.filter((t) => t.type === teaserTab && t.status === 'Published').slice(0, 3);
   const heroBanner = activeBanners.find((b) => b.placement === 'Hero Ribbon' && b.active);
 
@@ -133,10 +141,18 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
       {/* Sticky Navbar */}
       <header className="sticky top-0 z-40 bg-[#FFFBEB]/95 backdrop-blur-sm border-b border-[#FED7AA]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
-          <a href="#home" className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-            <JharokhaLogoMark className="w-8 h-8" />
+          <a
+            href="#home"
+            title={siteSettings.tagline}
+            className="flex items-center gap-2.5 whitespace-nowrap shrink-0"
+          >
+            <BrandLogoMark
+              logoUrl={siteSettings.logoUrl}
+              siteName={siteSettings.siteName}
+              className="w-8 h-8"
+            />
             <span className="text-xl font-bold tracking-tight text-[#7C2D12] font-display">
-              MaruLakshya
+              {siteSettings.siteName}
             </span>
           </a>
 
@@ -206,28 +222,6 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                 Login
               </button>
             </div>
-            <div className="pt-2 border-t border-[#FDE68A] flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onQuickSwitchStudent();
-                }}
-                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#FFFBEB] border border-[#FED7AA] text-[#7C2D12]"
-              >
-                Student Portal
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onQuickSwitchAdmin();
-                }}
-                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#7C2D12] text-white"
-              >
-                Admin Panel
-              </button>
-            </div>
           </div>
         )}
       </header>
@@ -256,13 +250,13 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
             <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
               <div className="space-y-3">
                 <p className="text-xs sm:text-sm font-semibold text-[#C2410C] tracking-wide">
-                  RPSC · RSSB / RSMSSB · Rajasthan Competitive Exams
+                  {siteSettings.tagline}
                 </p>
                 <h1 className="text-3xl sm:text-5xl font-bold text-[#29150B] leading-[1.12] tracking-tight text-balance">
-                  Rajasthan ke Har Sarkari Exam ki Taiyari, Ek Hi Jagah
+                  {siteSettings.heroHeadline}
                 </h1>
                 <p className="text-base sm:text-lg text-[#5C3A28] max-w-2xl leading-relaxed">
-                  Verified RPSC &amp; RSSB exam schedules, bilingual Hindi &amp; English CBT mock tests, PYQ archives, daily state current affairs, and an AI Doubt Solver built for Rajasthan aspirants.
+                  {siteSettings.heroSubheadline}
                 </p>
               </div>
 
@@ -283,24 +277,6 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                   <ArrowRight className="w-4 h-4" />
                 </a>
               </div>
-
-              <div className="pt-2 flex flex-wrap items-center gap-3 text-xs text-[#7C2D12]">
-                <span className="font-medium">Quick Workspace Switcher:</span>
-                <button
-                  type="button"
-                  onClick={onQuickSwitchStudent}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-[#FED7AA] hover:border-[#C2410C] font-semibold transition-colors cursor-pointer"
-                >
-                  Open Student Portal
-                </button>
-                <button
-                  type="button"
-                  onClick={onQuickSwitchAdmin}
-                  className="px-3 py-1.5 rounded-lg bg-[#7C2D12] text-white hover:bg-[#5B1F0B] font-semibold transition-colors cursor-pointer"
-                >
-                  Open 16-Module Admin Panel
-                </button>
-              </div>
             </div>
 
             <div className="lg:col-span-5 relative flex flex-col">
@@ -308,7 +284,7 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                 <SafeImage
                   src={HERO_IMAGE_PATH}
                   alt="Jaipur sandstone heritage courtyard study center"
-                  fallbackLabel="MaruLakshya Royal Rajasthan Campus"
+                  fallbackLabel={`${siteSettings.siteName} Royal Rajasthan Campus`}
                   className="w-full h-full object-cover min-h-[340px]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#29150B]/85 via-[#29150B]/20 to-transparent" />
@@ -823,11 +799,15 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-3">
             <div className="flex items-center gap-2.5">
-              <JharokhaLogoMark className="w-8 h-8" />
-              <span className="text-lg font-bold font-display">MaruLakshya</span>
+              <BrandLogoMark
+                logoUrl={siteSettings.logoUrl}
+                siteName={siteSettings.siteName}
+                className="w-8 h-8"
+              />
+              <span className="text-lg font-bold font-display">{siteSettings.siteName}</span>
             </div>
             <p className="text-xs text-[#FED7AA]/85 leading-relaxed">
-              Dedicated Rajasthan competitive exam preparation portal for RPSC &amp; RSSB / RSMSSB aspirants.
+              {siteSettings.footerAbout}
             </p>
           </div>
 
@@ -854,50 +834,189 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
             <h4 className="text-sm font-semibold text-[#FDE68A]">Portal Access</h4>
             <ul className="space-y-1.5 text-xs text-[#FED7AA]/90">
               <li>
+                <button type="button" onClick={() => onOpenAuth('login')} className="hover:text-white cursor-pointer">
+                  Login to Account
+                </button>
+              </li>
+              <li>
                 <button type="button" onClick={() => onOpenAuth('register')} className="hover:text-white cursor-pointer">
                   Free Student Registration
                 </button>
               </li>
-              <li>
-                <button type="button" onClick={onQuickSwitchStudent} className="hover:text-white cursor-pointer">
-                  Student Dashboard Portal
-                </button>
-              </li>
-              <li>
-                <button type="button" onClick={onQuickSwitchAdmin} className="hover:text-white cursor-pointer">
-                  16-Module Admin Panel
-                </button>
-              </li>
+              <li><a href="#mock-tests" className="hover:text-white">Mock Tests &amp; PYQs</a></li>
               <li><a href="#pricing" className="hover:text-white">Plans &amp; Pricing</a></li>
             </ul>
           </div>
 
           <div className="space-y-2.5">
             <h4 className="text-sm font-semibold text-[#FDE68A]">Contact &amp; Support</h4>
-            <p className="text-xs text-[#FED7AA]/90 leading-relaxed">
-              Jaipur, Rajasthan (Editable in Admin Panel)
-            </p>
-            <p className="text-xs text-[#FED7AA]/90">
-              support@marulakshya.in
-            </p>
-            <div className="flex items-center gap-3 pt-1 text-xs text-[#FDE68A]">
-              <span>YouTube</span>
-              <span>·</span>
-              <span>Telegram</span>
-              <span>·</span>
-              <span>Instagram</span>
-            </div>
+            {siteSettings.officeAddress && (
+              <p className="text-xs text-[#FED7AA]/90 leading-relaxed flex items-start gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#D97706] shrink-0 mt-0.5" />
+                <span>{siteSettings.officeAddress}</span>
+              </p>
+            )}
+            {siteSettings.supportEmail && (
+              <p className="text-xs text-[#FED7AA]/90">
+                <a
+                  href={`mailto:${siteSettings.supportEmail}`}
+                  className="hover:text-white inline-flex items-center gap-1.5"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+                  <span>{siteSettings.supportEmail}</span>
+                </a>
+              </p>
+            )}
+            {siteSettings.supportPhone && (
+              <p className="text-xs text-[#FED7AA]/90">
+                <a
+                  href={`tel:${siteSettings.supportPhone.replace(/[^\d+]/g, '')}`}
+                  className="hover:text-white inline-flex items-center gap-1.5 font-mono-num"
+                >
+                  <Phone className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+                  <span>{siteSettings.supportPhone}</span>
+                </a>
+              </p>
+            )}
+            {siteSettings.whatsappNumber && (
+              <p className="text-xs text-[#FED7AA]/90">
+                <a
+                  href={`https://wa.me/${siteSettings.whatsappNumber.replace(/\D/g, '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-white inline-flex items-center gap-1.5 font-mono-num"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+                  <span>WhatsApp: {siteSettings.whatsappNumber}</span>
+                </a>
+              </p>
+            )}
+
+            {(() => {
+              const socials = [
+                { label: 'Telegram', url: sanitizeBrandUrl(siteSettings.telegramUrl, false) },
+                { label: 'YouTube', url: sanitizeBrandUrl(siteSettings.youtubeUrl, false) },
+                { label: 'Instagram', url: sanitizeBrandUrl(siteSettings.instagramUrl, false) },
+                { label: 'Facebook / X', url: sanitizeBrandUrl(siteSettings.socialXUrl, false) },
+              ].filter((s) => Boolean(s.url));
+
+              if (socials.length === 0) {
+                return (
+                  <p className="text-[11px] text-[#FED7AA]/65 pt-1">
+                    Telegram · YouTube · Instagram (Link URLs in Admin Settings)
+                  </p>
+                );
+              }
+
+              return (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1 text-xs text-[#FDE68A]">
+                  {socials.map((s) => (
+                    <a
+                      key={s.label}
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-white underline underline-offset-2 inline-flex items-center gap-1"
+                    >
+                      <span>{s.label}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 pt-6 border-t border-[#7C2D12] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#FED7AA]/75">
-          <span>© 2026 MaruLakshya. All rights reserved.</span>
-          <span className="flex items-center gap-1.5">
-            <TrendingUp className="w-3.5 h-3.5 text-[#D97706]" />
-            <span>Built for Rajasthan Aspirants</span>
-          </span>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 pt-6 border-t border-[#7C2D12] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#FED7AA]/80">
+          <span>{siteSettings.copyrightText}</span>
+
+          <div className="flex flex-wrap items-center gap-4">
+            {(
+              [
+                { key: 'privacy' as const, label: 'Privacy Policy', url: siteSettings.privacyPolicyUrl },
+                { key: 'terms' as const, label: 'Terms & Conditions', url: siteSettings.termsUrl },
+                { key: 'refund' as const, label: 'Refund Policy', url: siteSettings.refundPolicyUrl },
+              ]
+            ).map((item) => {
+              const safeHref = sanitizeBrandUrl(item.url, false);
+              if (safeHref && !safeHref.startsWith('#')) {
+                return (
+                  <a
+                    key={item.key}
+                    href={safeHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white hover:underline underline-offset-2"
+                  >
+                    {item.label}
+                  </a>
+                );
+              }
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setActiveLegalModal(item.key)}
+                  className="hover:text-white hover:underline underline-offset-2 cursor-pointer"
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </footer>
+
+      {activeLegalModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#29150B]/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setActiveLegalModal(null)}
+        >
+          <div
+            className="bg-white border border-[#FED7AA] rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#FDE68A]">
+              <h3 className="text-base font-bold text-[#7C2D12]">
+                {siteSettings.siteName} —{' '}
+                {activeLegalModal === 'privacy'
+                  ? 'Privacy Policy'
+                  : activeLegalModal === 'terms'
+                    ? 'Terms & Conditions'
+                    : 'Refund Policy'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setActiveLegalModal(null)}
+                className="p-1.5 rounded-lg border border-[#FED7AA] text-[#7C2D12] hover:bg-[#FFFBEB] cursor-pointer"
+                aria-label="Close policy dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-[#3F2417] leading-relaxed">
+              {activeLegalModal === 'privacy' &&
+                `${siteSettings.siteName} respects aspirant privacy and uses registration details solely for exam preparation workspaces, test analytics, and support communication. For privacy queries, contact ${siteSettings.supportEmail}.`}
+              {activeLegalModal === 'terms' &&
+                `All mock tests, syllabus summaries, and study tools on ${siteSettings.siteName} are designed for competitive exam practice. Candidates should verify official schedules and notifications directly on RPSC and RSSB portals.`}
+              {activeLegalModal === 'refund' &&
+                `For subscription support or refund requests on ${siteSettings.siteName}, please write to ${siteSettings.supportEmail}${siteSettings.supportPhone ? ` or call ${siteSettings.supportPhone}` : ''}.`}
+            </p>
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setActiveLegalModal(null)}
+                className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-lg cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

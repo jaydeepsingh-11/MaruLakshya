@@ -28,6 +28,7 @@ interface CbtTestModalProps {
     scorePercent: number;
     correct: number;
     total: number;
+    missedQuestionIds: string[];
   }) => void;
   onPromptRegister?: () => void;
 }
@@ -173,6 +174,13 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
 
   const finalizeSubmit = () => {
     const stats = calculateStats();
+    const missedQuestionIds = testQuestions
+      .filter((q, idx) => {
+        const ans = answers[idx];
+        return ans !== undefined && ans !== OPTION_E_INDEX && ans !== q.correctIndex;
+      })
+      .map((q) => q.id);
+
     setShowOptionEWarning(false);
     setSubmitted(true);
     if (onCompleteTest) {
@@ -183,6 +191,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
         scorePercent: stats.scorePercent,
         correct: stats.correct,
         total: testQuestions.length,
+        missedQuestionIds,
       });
     }
   };

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Eye } from 'lucide-react';
 import {
   AppView,
   BannerItem,
@@ -11,17 +12,19 @@ import {
   ExamCode,
   ExamItem,
   LanguageMode,
+  LeaderboardEntry,
   MockTestItem,
   PricingPlan,
   QualityAuditItem,
   QuestionItem,
   ReferralRecord,
+  SiteSettings,
   SupportTicket,
   TestAttemptRecord,
   UserProfile,
 } from './types';
 import {
-  DEMO_STUDENT,
+  DEFAULT_SITE_SETTINGS,
   INITIAL_BANNERS,
   INITIAL_CAMPAIGNS,
   INITIAL_CONTENT_REGISTER,
@@ -29,7 +32,6 @@ import {
   INITIAL_CURRENT_AFFAIRS,
   INITIAL_EMAIL_OFFERS,
   INITIAL_EXAMS,
-  INITIAL_LEADERBOARD,
   INITIAL_MOCK_TESTS,
   INITIAL_PRICING_PLANS,
   INITIAL_QUALITY_AUDITS,
@@ -38,6 +40,25 @@ import {
   INITIAL_REGISTERED_STUDENTS,
   INITIAL_SUPPORT_TICKETS,
 } from './data/mockData';
+import { isSupabaseConfigured, supabase } from './lib/supabase.js';
+import {
+  deleteCurrentAffairsInSupabase,
+  fetchAllStudentProfiles,
+  fetchCurrentAffairsFromSupabase,
+  fetchExamsFromSupabase,
+  fetchLeaderboardFromSupabase,
+  fetchProfileById,
+  fetchSiteSettingsFromSupabase,
+  fetchUserAttemptsFromSupabase,
+  saveSiteSettingsToSupabase,
+  saveTestAttemptToSupabase,
+  seedExamsIfEmptyInSupabase,
+  signOutFromSupabase,
+  updateProfileInSupabase,
+  upsertCurrentAffairsInSupabase,
+  upsertExamInSupabase,
+} from './lib/supabaseData';
+import { sanitizeBrandUrl } from './components/ui/JharokhaMotif';
 import { GuestHomeView } from './components/landing/GuestHomeView';
 import { StudentPortalView } from './components/student/StudentPortalView';
 import { AdminPanelView } from './components/admin/AdminPanelView';
@@ -46,48 +67,28 @@ import { CurrentAffairsModal } from './components/modals/CurrentAffairsModal';
 import { SyllabusModal } from './components/modals/SyllabusModal';
 import { CbtTestModal } from './components/test/CbtTestModal';
 
-const STORAGE_USER_KEY = 'marulakshya_user_v3';
-const STORAGE_BOOKMARKS_KEY = 'marulakshya_bookmarks_v2';
-const STORAGE_EXAMS_KEY = 'marulakshya_cms_exams_v4';
-const STORAGE_NEWS_KEY = 'marulakshya_cms_news_v2';
-const STORAGE_ACTIVE_EXAM_KEY = 'marulakshya_active_exam_v1';
-const STORAGE_ATTEMPTS_KEY = 'marulakshya_attempts_v3';
-
-function loadStored<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 export default function App() {
   const [view, setView] = useState<AppView>('guest');
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() =>
-    loadStored<UserProfile | null>(STORAGE_USER_KEY, null)
-  );
-  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() =>
-    loadStored<string[]>(STORAGE_BOOKMARKS_KEY, [])
-  );
-  const [attempts, setAttempts] = useState<TestAttemptRecord[]>(() =>
-    loadStored<TestAttemptRecord[]>(STORAGE_ATTEMPTS_KEY, [])
-  );
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [adminPreviewTarget, setAdminPreviewTarget] = useState<'none' | 'guest' | 'student'>('none');
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
+  const [attempts, setAttempts] = useState<TestAttemptRecord[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
 
-  // Shared Interactive Platform State (Admin CMS edits persist locally and reflect across Guest & Student views)
-  const [exams, setExams] = useState<ExamItem[]>(() => {
-    const loaded = loadStored<ExamItem[]>(STORAGE_EXAMS_KEY, INITIAL_EXAMS);
-    return loaded.map((ex) => ({ ...ex, mode: ex.mode || 'OMR' }));
-  });
-  const [activeExamId, setActiveExamId] = useState<string>(() =>
-    loadStored<string>(
-      STORAGE_ACTIVE_EXAM_KEY,
-      loadStored<UserProfile | null>(STORAGE_USER_KEY, null)?.activeExamId || INITIAL_EXAMS[0].id
-    )
+  // Shared Interactive Platform State backed by Supabase
+  const [exams, setExams] = useState<ExamItem[]>(() =>
+    INITIAL_EXAMS.map((ex) => ({ ...ex, mode: ex.mode || 'OMR' }))
   );
+  const [activeExamId, setActiveExamId] = useState<string>(INITIAL_EXAMS[0].id);
   const [students, setStudents] = useState<UserProfile[]>(INITIAL_REGISTERED_STUDENTS);
   const [currentAffairs, setCurrentAffairs] = useState<CurrentAffairsArticle[]>(() =>
-    loadStored<CurrentAffairsArticle[]>(STORAGE_NEWS_KEY, INITIAL_CURRENT_AFFAIRS)
+    INITIAL_CURRENT_AFFAIRS.map((a) => ({
+      ...a,
+      status: a.status === 'published' || (a.status as string) === 'Published' ? 'published' : 'draft',
+      aiGenerated: Boolean(a.aiGenerated),
+      mcqs: Array.isArray(a.mcqs) ? a.mcqs : [],
+    }))
   );
   const [questions, setQuestions] = useState<QuestionItem[]>(INITIAL_QUESTIONS);
   const [mockTests, setMockTests] = useState<MockTestItem[]>(INITIAL_MOCK_TESTS);
@@ -100,6 +101,7 @@ export default function App() {
   const [emails, setEmails] = useState<EmailOfferItem[]>(INITIAL_EMAIL_OFFERS);
   const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_SUPPORT_TICKETS);
   const [campaigns, setCampaigns] = useState<CampaignItem[]>(INITIAL_CAMPAIGNS);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
   // Modals
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -111,62 +113,179 @@ export default function App() {
   const [activeTestExam, setActiveTestExam] = useState<ExamItem | null>(null);
   const [activeTestLang, setActiveTestLang] = useState<LanguageMode>('en');
 
+  const activeUserIdRef = useRef<string | null>(null);
+  activeUserIdRef.current = currentUser?.id ?? null;
+
   const activeExam =
     exams.find((ex) => ex.id === activeExamId) ||
     exams.find((ex) => ex.code === currentUser?.targetExam) ||
     exams[0];
 
-  useEffect(() => {
-    try {
-      if (currentUser) {
-        localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(currentUser));
-      } else {
-        localStorage.removeItem(STORAGE_USER_KEY);
+  const isAdminAuthenticated = Boolean(currentUser && currentUser.role === 'admin' && authToken);
+  const isStudentAuthenticated = Boolean(currentUser && authToken);
+
+  const hydrateUserSession = useCallback(
+    async (user: UserProfile, token: string, shouldRedirect: boolean) => {
+      setCurrentUser(user);
+      setAuthToken(token);
+      if (user.activeExamId) {
+        setActiveExamId(user.activeExamId);
       }
-    } catch {
-      // ignore storage errors
-    }
-  }, [currentUser]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_BOOKMARKS_KEY, JSON.stringify(bookmarkedIds));
-    } catch {
-      // ignore
-    }
-  }, [bookmarkedIds]);
+      if (user.role === 'admin') {
+        setAdminPreviewTarget('none');
+      }
+      if (shouldRedirect) {
+        setView(user.role === 'admin' ? 'admin' : 'student');
+      }
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_EXAMS_KEY, JSON.stringify(exams));
-    } catch {
-      // ignore
-    }
-  }, [exams]);
+      const [userAttempts, adminNews, allProfiles] = await Promise.all([
+        fetchUserAttemptsFromSupabase(user.id),
+        user.role === 'admin' ? fetchCurrentAffairsFromSupabase(true) : Promise.resolve(null),
+        user.role === 'admin' ? fetchAllStudentProfiles() : Promise.resolve(null),
+      ]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_NEWS_KEY, JSON.stringify(currentAffairs));
-    } catch {
-      // ignore
-    }
-  }, [currentAffairs]);
+      if (userAttempts) {
+        setAttempts(userAttempts);
+      }
+      if (adminNews && adminNews.length > 0) {
+        setCurrentAffairs(adminNews);
+      }
+      if (allProfiles) {
+        setStudents(allProfiles.filter((p) => p.role !== 'admin'));
+      }
+      if (user.role === 'admin' && isSupabaseConfigured) {
+        await seedExamsIfEmptyInSupabase(INITIAL_EXAMS);
+        const refreshedExams = await fetchExamsFromSupabase();
+        if (refreshedExams && refreshedExams.length > 0) {
+          setExams(refreshedExams);
+        }
+      }
+    },
+    []
+  );
 
+  // Bootstrap public Supabase data + Auth session listener
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_ATTEMPTS_KEY, JSON.stringify(attempts));
-    } catch {
-      // ignore
-    }
-  }, [attempts]);
+    let mounted = true;
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_ACTIVE_EXAM_KEY, JSON.stringify(activeExamId));
-    } catch {
-      // ignore
+    const loadPublicData = async () => {
+      if (!isSupabaseConfigured) return;
+
+      const [dbSettings, dbExams, dbNews] = await Promise.all([
+        fetchSiteSettingsFromSupabase(),
+        fetchExamsFromSupabase(),
+        fetchCurrentAffairsFromSupabase(false),
+      ]);
+
+      if (!mounted) return;
+
+      if (dbSettings) {
+        setSiteSettings(dbSettings);
+      }
+      if (dbExams && dbExams.length > 0) {
+        setExams(dbExams);
+      }
+      if (dbNews && dbNews.length > 0) {
+        setCurrentAffairs(dbNews);
+      }
+    };
+
+    void loadPublicData();
+
+    const client = supabase;
+    if (!client) {
+      return () => {
+        mounted = false;
+      };
     }
-  }, [activeExamId]);
+
+    const restoreSession = async () => {
+      const { data } = await client.auth.getSession();
+      const session = data.session;
+      if (!mounted || !session?.user) return;
+      const profile = await fetchProfileById(session.user.id);
+      if (!mounted || !profile) return;
+      await hydrateUserSession(profile, session.access_token, true);
+    };
+
+    void restoreSession();
+
+    const { data: authListener } = client.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+      if (event === 'SIGNED_OUT' || !session?.user) {
+        setCurrentUser(null);
+        setAuthToken(null);
+        setAttempts([]);
+        setAdminPreviewTarget('none');
+        setView('guest');
+        return;
+      }
+      if (event === 'SIGNED_IN' && activeUserIdRef.current !== session.user.id) {
+        void (async () => {
+          const profile = await fetchProfileById(session.user.id);
+          if (mounted && profile) {
+            await hydrateUserSession(profile, session.access_token, true);
+          }
+        })();
+      }
+    });
+
+    return () => {
+      mounted = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, [hydrateUserSession]);
+
+  // Keep Leaderboard synced from Supabase test_attempts for the active exam
+  useEffect(() => {
+    let active = true;
+    const refreshLeaderboard = async () => {
+      if (!isSupabaseConfigured || !activeExam?.code) return;
+      const rows = await fetchLeaderboardFromSupabase(activeExam.code, currentUser?.id);
+      if (active && rows) {
+        setLeaderboard(rows);
+      }
+    };
+    void refreshLeaderboard();
+    return () => {
+      active = false;
+    };
+  }, [activeExam?.code, currentUser?.id, attempts.length]);
+
+  // Route protection guard
+  useEffect(() => {
+    if (view === 'admin' && !isAdminAuthenticated) {
+      setAdminPreviewTarget('none');
+      setView(isStudentAuthenticated ? 'student' : 'guest');
+    } else if (view === 'student' && !isStudentAuthenticated) {
+      setView('guest');
+    }
+  }, [view, isAdminAuthenticated, isStudentAuthenticated]);
+
+  // Sync browser document title & favicon with live siteSettings
+  useEffect(() => {
+    document.title = siteSettings.tagline
+      ? `${siteSettings.siteName} — ${siteSettings.tagline}`
+      : siteSettings.siteName;
+
+    const iconHref =
+      sanitizeBrandUrl(siteSettings.faviconUrl, true) ||
+      sanitizeBrandUrl(siteSettings.logoUrl, true);
+    const existingIcon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (iconHref) {
+      if (existingIcon) {
+        existingIcon.href = iconHref;
+      } else {
+        const link = document.createElement('link');
+        link.rel = 'icon';
+        link.href = iconHref;
+        document.head.appendChild(link);
+      }
+    } else if (existingIcon) {
+      existingIcon.remove();
+    }
+  }, [siteSettings]);
 
   const handleOpenAuth = (mode: 'login' | 'register', targetExam: ExamCode = 'RAS') => {
     setAuthMode(mode);
@@ -188,30 +307,24 @@ export default function App() {
       setStudents((prev) =>
         prev.map((s) => (s.id === currentUser.id ? updatedUser : s))
       );
-    }
-  };
-
-  const handleAuthSuccess = (user: UserProfile) => {
-    setCurrentUser(user);
-    setActiveExamId(user.activeExamId);
-    setStudents((prev) => (prev.some((s) => s.email === user.email) ? prev : [user, ...prev]));
-    setAuthModalOpen(false);
-    setView(user.role === 'admin' ? 'admin' : 'student');
-  };
-
-  const handleQuickSwitchStudent = () => {
-    if (!currentUser) {
-      setCurrentUser({
-        ...DEMO_STUDENT,
-        activeExamId: activeExam.id,
-        targetExam: activeExam.code,
+      void updateProfileInSupabase(currentUser.id, {
+        active_exam_id: nextExam.id,
+        target_exam: nextExam.code,
       });
     }
-    setView('student');
   };
 
-  const handleLogout = () => {
+  const handleAuthSuccess = (user: UserProfile, token: string) => {
+    setAuthModalOpen(false);
+    void hydrateUserSession(user, token, true);
+  };
+
+  const handleLogout = async () => {
+    await signOutFromSupabase();
     setCurrentUser(null);
+    setAuthToken(null);
+    setAttempts([]);
+    setAdminPreviewTarget('none');
     setView('guest');
   };
 
@@ -266,6 +379,7 @@ export default function App() {
     scorePercent,
     correct,
     total,
+    missedQuestionIds,
   }: {
     testId: string;
     examCode: string;
@@ -273,6 +387,7 @@ export default function App() {
     scorePercent: number;
     correct: number;
     total: number;
+    missedQuestionIds?: string[];
   }) => {
     const resolvedExam =
       activeTestExam || exams.find((ex) => ex.code === examCode) || activeExam;
@@ -284,6 +399,7 @@ export default function App() {
       scorePercent,
       correct,
       total,
+      missedQuestionIds,
       completedAt: new Date().toISOString(),
     };
     setAttempts((prev) => [...prev, record]);
@@ -304,6 +420,14 @@ export default function App() {
         rank: computedRank,
         streakDays: Math.max(1, currentUser.streakDays),
       });
+
+      void (async () => {
+        await saveTestAttemptToSupabase({ user: currentUser, record });
+        const freshBoard = await fetchLeaderboardFromSupabase(resolvedExam.code, currentUser.id);
+        if (freshBoard) {
+          setLeaderboard(freshBoard);
+        }
+      })();
     }
   };
 
@@ -321,41 +445,141 @@ export default function App() {
           mockTests={mockTests}
           pricingPlans={pricingPlans}
           activeBanners={banners}
+          siteSettings={siteSettings}
           onOpenAuth={handleOpenAuth}
           onReadArticle={(article) => setActiveArticle(article)}
           onViewSyllabus={(exam) => setActiveSyllabusExam(exam)}
           onLaunchTest={(test, examOverride) => handleLaunchTest(test, 'en', examOverride)}
-          onQuickSwitchStudent={handleQuickSwitchStudent}
-          onQuickSwitchAdmin={() => setView('admin')}
         />
       )}
 
-      {view === 'student' && (
+      {view === 'student' && isStudentAuthenticated && currentUser && (
         <StudentPortalView
-          user={currentUser || { ...DEMO_STUDENT, activeExamId: activeExam.id, targetExam: activeExam.code }}
+          user={{ ...currentUser, activeExamId: activeExam.id, targetExam: activeExam.code }}
           activeExam={activeExam}
           attempts={attempts}
           exams={exams}
           mockTests={mockTests}
+          questions={questions}
           currentAffairs={currentAffairs}
-          leaderboard={INITIAL_LEADERBOARD}
+          leaderboard={leaderboard}
           pricingPlans={pricingPlans}
           bookmarkedArticleIds={bookmarkedIds}
+          siteSettings={siteSettings}
           onChangeActiveExam={handleChangeActiveExam}
           onToggleBookmark={handleToggleBookmark}
           onReadArticle={(article) => setActiveArticle(article)}
           onViewSyllabus={(exam) => setActiveSyllabusExam(exam)}
           onLaunchTest={handleLaunchTest}
           onUpgradePlan={(planId) => {
-            const base = currentUser || DEMO_STUDENT;
-            setCurrentUser({ ...base, plan: planId });
+            setCurrentUser({ ...currentUser, plan: planId });
+            void updateProfileInSupabase(currentUser.id, { plan: planId });
           }}
           onSwitchView={(target) => setView(target)}
-          onLogout={handleLogout}
+          onLogout={() => {
+            void handleLogout();
+          }}
         />
       )}
 
-      {view === 'admin' && (
+      {view === 'admin' && isAdminAuthenticated && currentUser && adminPreviewTarget !== 'none' && (
+        <div className="min-h-screen flex flex-col bg-[#FFFBEB]">
+          {/* Compact Floating Admin Live Preview Bar */}
+          <div className="sticky top-0 z-50 bg-[#451A03] text-[#FFFBEB] border-b-2 border-[#D97706] px-4 sm:px-6 py-2.5 shadow-md">
+            <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FDE68A]">
+                  <Eye className="w-4 h-4 text-[#D97706]" />
+                  <span>Admin Preview Mode — Viewing as:</span>
+                </span>
+                <div className="flex items-center gap-1 p-0.5 bg-[#29150B] border border-[#7C2D12] rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setAdminPreviewTarget('guest')}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                      adminPreviewTarget === 'guest'
+                        ? 'bg-[#C2410C] text-white'
+                        : 'text-[#FED7AA] hover:text-white'
+                    }`}
+                  >
+                    Guest Home
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdminPreviewTarget('student')}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                      adminPreviewTarget === 'student'
+                        ? 'bg-[#C2410C] text-white'
+                        : 'text-[#FED7AA] hover:text-white'
+                    }`}
+                  >
+                    Student Dashboard
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setAdminPreviewTarget('none')}
+                className="px-3.5 py-1.5 text-xs font-bold bg-[#D97706] hover:bg-[#B45309] text-white rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Admin Panel</span>
+              </button>
+            </div>
+          </div>
+
+          {adminPreviewTarget === 'guest' ? (
+            <GuestHomeView
+              exams={exams}
+              currentAffairs={currentAffairs}
+              mockTests={mockTests}
+              pricingPlans={pricingPlans}
+              activeBanners={banners}
+              siteSettings={siteSettings}
+              onOpenAuth={handleOpenAuth}
+              onReadArticle={(article) => setActiveArticle(article)}
+              onViewSyllabus={(exam) => setActiveSyllabusExam(exam)}
+              onLaunchTest={(test, examOverride) => handleLaunchTest(test, 'en', examOverride)}
+            />
+          ) : (
+            <StudentPortalView
+              user={{ ...currentUser, activeExamId: activeExam.id, targetExam: activeExam.code }}
+              activeExam={activeExam}
+              attempts={attempts}
+              exams={exams}
+              mockTests={mockTests}
+              questions={questions}
+              currentAffairs={currentAffairs}
+              leaderboard={leaderboard}
+              pricingPlans={pricingPlans}
+              bookmarkedArticleIds={bookmarkedIds}
+              siteSettings={siteSettings}
+              onChangeActiveExam={handleChangeActiveExam}
+              onToggleBookmark={handleToggleBookmark}
+              onReadArticle={(article) => setActiveArticle(article)}
+              onViewSyllabus={(exam) => setActiveSyllabusExam(exam)}
+              onLaunchTest={handleLaunchTest}
+              onUpgradePlan={(planId) => {
+                setCurrentUser({ ...currentUser, plan: planId });
+                void updateProfileInSupabase(currentUser.id, { plan: planId });
+              }}
+              onSwitchView={(target) => {
+                if (target === 'admin') {
+                  setAdminPreviewTarget('none');
+                } else {
+                  setAdminPreviewTarget('guest');
+                }
+              }}
+              onLogout={() => {
+                void handleLogout();
+              }}
+            />
+          )}
+        </div>
+      )}
+
+      {view === 'admin' && isAdminAuthenticated && adminPreviewTarget === 'none' && (
         <AdminPanelView
           exams={exams}
           students={students}
@@ -371,29 +595,49 @@ export default function App() {
           emails={emails}
           tickets={tickets}
           campaigns={campaigns}
-          onSwitchView={(target) => {
-            if (target === 'student' && !currentUser) {
-              setCurrentUser(DEMO_STUDENT);
-            }
-            setView(target);
+          siteSettings={siteSettings}
+          onOpenLivePreview={(target) => setAdminPreviewTarget(target)}
+          onLogout={() => {
+            void handleLogout();
           }}
-          onUpdateExam={(updated) =>
-            setExams((prev) => prev.map((ex) => (ex.id === updated.id ? updated : ex)))
-          }
-          onAddExam={(exam) => setExams((prev) => [exam, ...prev])}
-          onAddCurrentAffairs={(article) => setCurrentAffairs((prev) => [article, ...prev])}
-          onToggleArticleStatus={(id) =>
-            setCurrentAffairs((prev) =>
-              prev.map((a) =>
-                a.id === id
-                  ? { ...a, status: a.status === 'Published' ? 'Draft' : 'Published' }
-                  : a
-              )
-            )
-          }
-          onDeleteArticle={(id) =>
-            setCurrentAffairs((prev) => prev.filter((a) => a.id !== id))
-          }
+          onSaveSiteSettings={(next) => {
+            setSiteSettings(next);
+            void saveSiteSettingsToSupabase(next);
+          }}
+          onResetSiteSettings={() => {
+            setSiteSettings(DEFAULT_SITE_SETTINGS);
+            void saveSiteSettingsToSupabase(DEFAULT_SITE_SETTINGS);
+          }}
+          onUpdateExam={(updated) => {
+            setExams((prev) => prev.map((ex) => (ex.id === updated.id ? updated : ex)));
+            void upsertExamInSupabase(updated);
+          }}
+          onAddExam={(exam) => {
+            setExams((prev) => [exam, ...prev]);
+            void upsertExamInSupabase(exam);
+          }}
+          onAddCurrentAffairs={(article) => {
+            setCurrentAffairs((prev) => [article, ...prev]);
+            void upsertCurrentAffairsInSupabase(article);
+          }}
+          onUpdateCurrentAffairs={(updated) => {
+            setCurrentAffairs((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+            void upsertCurrentAffairsInSupabase(updated);
+          }}
+          onToggleArticleStatus={(id) => {
+            const target = currentAffairs.find((a) => a.id === id);
+            if (!target) return;
+            const updated: CurrentAffairsArticle = {
+              ...target,
+              status: target.status === 'published' ? 'draft' : 'published',
+            };
+            setCurrentAffairs((prev) => prev.map((a) => (a.id === id ? updated : a)));
+            void upsertCurrentAffairsInSupabase(updated);
+          }}
+          onDeleteArticle={(id) => {
+            setCurrentAffairs((prev) => prev.filter((a) => a.id !== id));
+            void deleteCurrentAffairsInSupabase(id);
+          }}
           onToggleAuditCheck={(auditId, checkIndex) =>
             setAudits((prev) =>
               prev.map((a) =>
@@ -435,21 +679,25 @@ export default function App() {
               )
             )
           }
-          onAddSyllabusTopic={(examId, topic) =>
-            setExams((prev) =>
-              prev.map((ex) => {
-                if (ex.id !== examId || ex.syllabus.length === 0) return ex;
-                const updated = [...ex.syllabus];
-                updated[0] = { ...updated[0], topics: [...updated[0].topics, topic] };
-                return { ...ex, syllabus: updated };
-              })
-            )
-          }
-          onUpdateExamSyllabusPdf={(examId, url) =>
-            setExams((prev) =>
-              prev.map((ex) => (ex.id === examId ? { ...ex, syllabusPdfUrl: url } : ex))
-            )
-          }
+          onAddSyllabusTopic={(examId, topic) => {
+            const target = exams.find((ex) => ex.id === examId);
+            if (!target || target.syllabus.length === 0) return;
+            const updatedSyllabus = [...target.syllabus];
+            updatedSyllabus[0] = {
+              ...updatedSyllabus[0],
+              topics: [...updatedSyllabus[0].topics, topic],
+            };
+            const updatedExam: ExamItem = { ...target, syllabus: updatedSyllabus };
+            setExams((prev) => prev.map((ex) => (ex.id === examId ? updatedExam : ex)));
+            void upsertExamInSupabase(updatedExam);
+          }}
+          onUpdateExamSyllabusPdf={(examId, url) => {
+            const target = exams.find((ex) => ex.id === examId);
+            if (!target) return;
+            const updatedExam: ExamItem = { ...target, syllabusPdfUrl: url };
+            setExams((prev) => prev.map((ex) => (ex.id === examId ? updatedExam : ex)));
+            void upsertExamInSupabase(updatedExam);
+          }}
           onUpdatePlanPrice={(id, price) =>
             setPricingPlans((prev) =>
               prev.map((p) => (p.id === id ? { ...p, priceInr: price } : p))
@@ -517,15 +765,17 @@ export default function App() {
               )
             )
           }
-          onUpdateStudentPlan={(studentId, plan) =>
-            setStudents((prev) => prev.map((s) => (s.id === studentId ? { ...s, plan } : s)))
-          }
+          onUpdateStudentPlan={(studentId, plan) => {
+            setStudents((prev) => prev.map((s) => (s.id === studentId ? { ...s, plan } : s)));
+            void updateProfileInSupabase(studentId, { plan });
+          }}
         />
       )}
 
       {/* Global Modals */}
       <CurrentAffairsModal
         article={activeArticle}
+        siteSettings={siteSettings}
         onClose={() => setActiveArticle(null)}
         isBookmarked={activeArticle ? bookmarkedIds.includes(activeArticle.id) : false}
         onToggleBookmark={handleToggleBookmark}
@@ -536,12 +786,9 @@ export default function App() {
         initialMode={authMode}
         defaultTargetExam={authDefaultExam}
         exams={exams}
+        siteSettings={siteSettings}
         onClose={() => setAuthModalOpen(false)}
         onAuthSuccess={handleAuthSuccess}
-        onSwitchToAdmin={() => {
-          setAuthModalOpen(false);
-          setView('admin');
-        }}
       />
 
       <SyllabusModal

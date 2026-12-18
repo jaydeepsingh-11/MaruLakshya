@@ -1,15 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
+  AlertCircle,
   Award,
   BarChart3,
   BookOpen,
   CheckCircle2,
   CheckSquare,
+  ChevronDown,
+  ChevronUp,
   ClipboardList,
   CreditCard,
   Edit3,
   ExternalLink,
+  Eye,
   FileCheck2,
   FolderOpen,
   GraduationCap,
@@ -17,13 +21,17 @@ import {
   Home,
   Image as ImageIcon,
   LayoutDashboard,
+  Loader2,
+  LogOut,
   Mail,
   Megaphone,
   Menu,
   Newspaper,
   Plus,
   Search,
+  Settings,
   Share2,
+  Sparkles,
   Tag,
   Ticket,
   Trash2,
@@ -48,16 +56,19 @@ import {
   QualityAuditItem,
   QuestionItem,
   ReferralRecord,
+  SiteSettings,
   SupportTicket,
   UserProfile,
 } from '../../types';
-import { JharokhaLogoMark } from '../ui/JharokhaMotif';
+import { BrandLogoMark } from '../ui/JharokhaMotif';
+import { generateGroqCurrentAffairs } from '../../lib/groq';
 import {
   AdminExtrasBundle,
   AdminMockTestsModule,
   AdminQualityAuditModule,
   AdminQuestionBankModule,
 } from './AdminSecondaryModules';
+import { AdminWebsiteSettingsModule } from './AdminWebsiteSettingsModule';
 
 interface AdminPanelViewProps {
   exams: ExamItem[];
@@ -74,10 +85,15 @@ interface AdminPanelViewProps {
   emails: EmailOfferItem[];
   tickets: SupportTicket[];
   campaigns: CampaignItem[];
-  onSwitchView: (view: 'guest' | 'student') => void;
+  siteSettings: SiteSettings;
+  onOpenLivePreview: (target: 'guest' | 'student') => void;
+  onLogout: () => void;
+  onSaveSiteSettings: (next: SiteSettings) => void;
+  onResetSiteSettings: () => void;
   onUpdateExam: (updated: ExamItem) => void;
   onAddExam: (exam: ExamItem) => void;
   onAddCurrentAffairs: (article: CurrentAffairsArticle) => void;
+  onUpdateCurrentAffairs: (article: CurrentAffairsArticle) => void;
   onToggleArticleStatus: (id: string) => void;
   onDeleteArticle: (id: string) => void;
   onToggleAuditCheck: (auditId: string, checkIndex: number) => void;
@@ -119,6 +135,7 @@ const ADMIN_MODULES: {
   { id: 'email-offers', label: '14. Email & Offers', icon: Mail },
   { id: 'support-tickets', label: '15. Support Tickets', icon: Ticket },
   { id: 'campaigns', label: '16. Campaigns', icon: BarChart3 },
+  { id: 'website-settings', label: '17. Website Settings', icon: Settings },
 ];
 
 export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
@@ -136,10 +153,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   emails,
   tickets,
   campaigns,
-  onSwitchView,
+  siteSettings,
+  onOpenLivePreview,
+  onLogout,
+  onSaveSiteSettings,
+  onResetSiteSettings,
   onUpdateExam,
   onAddExam,
   onAddCurrentAffairs,
+  onUpdateCurrentAffairs,
   onToggleArticleStatus,
   onDeleteArticle,
   onToggleAuditCheck,
@@ -212,12 +234,20 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   // Module 4: Student filter
   const [studentSearch, setStudentSearch] = useState('');
 
-  // Module 5: Content Management form
+  // Module 5: Content Management & AI Automation Draft Queue state
   const [newsTitle, setNewsTitle] = useState('');
   const [newsTitleHi, setNewsTitleHi] = useState('');
   const [newsCategory, setNewsCategory] = useState('State Policy');
   const [newsDate, setNewsDate] = useState('');
   const [newsSummary, setNewsSummary] = useState('');
+  const [aiTopicHint, setAiTopicHint] = useState('');
+  const [aiTargetDate, setAiTargetDate] = useState('');
+  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
+  const [aiGenError, setAiGenError] = useState('');
+  const [expandedDraftId, setExpandedDraftId] = useState<string | null>(null);
+
+  const draftArticles = currentAffairs.filter((a) => a.status === 'draft');
+  const publishedArticles = currentAffairs.filter((a) => a.status === 'published');
 
   const activeModuleMeta = ADMIN_MODULES.find((m) => m.id === activeModule) || ADMIN_MODULES[0];
   const upcomingExamCount = exams.filter((e) => e.status === 'Upcoming').length;
@@ -322,10 +352,43 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     setEditingExam(null);
   };
 
-  const handleCreateNews = (e: React.FormEvent) => {
+  const handleGenerateAiCurrentAffairs = async () => {
+    if (isGeneratingAi) return;
+    setIsGeneratingAi(true);
+    setAiGenError('');
+    try {
+      const createdDraft = await generateGroqCurrentAffairs({
+        topicHint: aiTopicHint.trim() || undefined,
+        targetDate: aiTargetDate.trim() || undefined,
+      });
+      onAddCurrentAffairs(createdDraft);
+      setExpandedDraftId(createdDraft.id);
+      setAiTopicHint('');
+      triggerNotice('Groq AI draft generated with 3 MCQs and saved to Draft Queue for review.');
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Unable to generate AI draft right now.';
+      setAiGenError(message);
+    } finally {
+      setIsGeneratingAi(false);
+    }
+  };
+
+  const handleApproveAndPublishDraft = (article: CurrentAffairsArticle) => {
+    onUpdateCurrentAffairs({
+      ...article,
+      status: 'published',
+    });
+    if (expandedDraftId === article.id) {
+      setExpandedDraftId(null);
+    }
+    triggerNotice(`Approved & published "${article.title}" to Guest Home & Student Dashboard.`);
+  };
+
+  const handleCreateNews = (e: React.FormEvent, saveAs: 'published' | 'draft' = 'published') => {
     e.preventDefault();
     if (!newsTitle.trim() || !newsSummary.trim()) return;
-    onAddCurrentAffairs({
+    const created: CurrentAffairsArticle = {
       id: `ca-${Date.now()}`,
       title: newsTitle.trim(),
       titleHi: newsTitleHi.trim() || newsTitle.trim(),
@@ -340,10 +403,19 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       fullContent: [newsSummary.trim()],
       fullContentHi: [newsSummary.trim()],
       examRelevance: 'RAS, CET, REET, Patwari',
-      keyFacts: ['Published via MaruLakshya Admin Panel'],
-      status: 'Published',
+      keyFacts: [`Published via ${siteSettings.siteName} Admin Panel`],
+      mcqs: [],
+      status: saveAs,
+      aiGenerated: false,
       isSample: false,
-    });
+    };
+    onAddCurrentAffairs(created);
+    if (saveAs === 'draft') {
+      setExpandedDraftId(created.id);
+      triggerNotice('Manual article saved to Draft Queue.');
+    } else {
+      triggerNotice('Article published to Guest Home & Student Dashboard.');
+    }
     setNewsTitle('');
     setNewsTitleHi('');
     setNewsDate('');
@@ -355,9 +427,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       <div>
         <div className="h-16 px-4 border-b border-[#9A3412]/50 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <JharokhaLogoMark className="w-8 h-8 shrink-0" />
+            <BrandLogoMark
+              logoUrl={siteSettings.logoUrl}
+              siteName={siteSettings.siteName}
+              className="w-8 h-8"
+            />
             <div className="min-w-0">
-              <p className="text-sm font-bold text-white truncate font-display">MaruLakshya</p>
+              <p className="text-sm font-bold text-white truncate font-display">
+                {siteSettings.siteName}
+              </p>
               <p className="text-[11px] text-[#FDE68A] truncate">Admin Console</p>
             </div>
           </div>
@@ -399,19 +477,19 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       <div className="p-3 border-t border-[#9A3412]/50 space-y-1">
         <button
           type="button"
-          onClick={() => onSwitchView('student')}
+          onClick={() => onOpenLivePreview('guest')}
           className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-[#FDE68A] hover:bg-[#5B1F0B] cursor-pointer"
         >
-          <GraduationCap className="w-4 h-4" />
-          <span>Student Portal</span>
+          <Eye className="w-4 h-4" />
+          <span>Preview Website (Live)</span>
         </button>
         <button
           type="button"
-          onClick={() => onSwitchView('guest')}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-[#FED7AA] hover:bg-[#5B1F0B] cursor-pointer"
+          onClick={onLogout}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-[#FECACA] hover:bg-[#5B1F0B] cursor-pointer"
         >
-          <Home className="w-4 h-4" />
-          <span>Guest Home</span>
+          <LogOut className="w-4 h-4" />
+          <span>Logout</span>
         </button>
       </div>
     </div>
@@ -443,7 +521,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             </button>
             <div className="min-w-0">
               <p className="text-[11px] font-semibold text-[#C2410C]">
-                MaruLakshya Admin · 16 Modules
+                {siteSettings.siteName} Admin · 17 Modules
               </p>
               <h1 className="text-base sm:text-lg font-bold text-[#29150B] truncate">
                 {activeModuleMeta.label}
@@ -454,17 +532,19 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => onSwitchView('student')}
-              className="px-3 py-1.5 text-xs font-semibold border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] rounded-lg hover:bg-[#FEF3C7] whitespace-nowrap cursor-pointer"
+              onClick={() => onOpenLivePreview('guest')}
+              className="px-3.5 py-2 text-xs font-bold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-xl inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shadow-xs"
             >
-              Student View
+              <Eye className="w-3.5 h-3.5 text-[#FDE68A]" />
+              <span>Preview Website (Live)</span>
             </button>
             <button
               type="button"
-              onClick={() => onSwitchView('guest')}
-              className="px-3 py-1.5 text-xs font-semibold bg-[#7C2D12] text-white rounded-lg hover:bg-[#5B1F0B] whitespace-nowrap cursor-pointer"
+              onClick={onLogout}
+              className="px-3 py-2 text-xs font-semibold border border-[#FED7AA] bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#7C2D12] rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
-              Guest Home
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Logout</span>
             </button>
           </div>
         </header>
@@ -482,7 +562,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   <p className="text-2xl font-bold font-mono-num text-[#29150B]">
                     {students.length}
                   </p>
-                  <p className="text-xs text-[#7C2D12]/75">Live registered + demo state</p>
+                  <p className="text-xs text-[#7C2D12]/75">Registered student accounts</p>
                 </div>
 
                 <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-1">
@@ -1260,12 +1340,454 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             </div>
           )}
 
-          {/* 5. CONTENT MANAGEMENT */}
+          {/* 5. CONTENT MANAGEMENT (AI AUTOMATION & DRAFT QUEUE) */}
           {activeModule === 'content-management' && (
-            <div className="space-y-5">
-              <form onSubmit={handleCreateNews} className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-3">
+            <div className="space-y-6">
+              {/* AI Automation Generator Panel */}
+              <div className="bg-white border-2 border-[#D97706]/50 rounded-2xl p-5 sm:p-6 space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C2410C]">
+                      <Sparkles className="w-4 h-4 text-[#D97706]" />
+                      <span>AI Automation &amp; Draft Queue (Groq AI · Llama 3.3)</span>
+                    </div>
+                    <h2 className="text-lg font-bold text-[#29150B]">
+                      Daily Rajasthan Current Affairs &amp; 3-MCQ Generator
+                    </h2>
+                    <p className="text-xs text-[#5C3A28] max-w-2xl">
+                      Generates a bilingual headline, summary, full article, key revision facts, and 3 practice MCQs. Output is always saved as a <strong>Draft</strong> for your review before going live.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleGenerateAiCurrentAffairs}
+                    disabled={isGeneratingAi}
+                    className="px-5 py-3 text-xs sm:text-sm font-bold bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-65 text-white rounded-xl transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {isGeneratingAi ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Generating Bilingual Draft &amp; 3 MCQs...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4 text-[#FDE68A]" />
+                        <span>Generate Today&apos;s Rajasthan Current Affairs (AI)</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[#FDE68A]">
+                  <input
+                    type="text"
+                    value={aiTopicHint}
+                    onChange={(e) => setAiTopicHint(e.target.value)}
+                    placeholder="Optional topic focus (e.g., Rajasthan Solar Policy, Tourism, Budget)..."
+                    className="sm:col-span-2 px-3.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
+                  />
+                  <input
+                    type="text"
+                    value={aiTargetDate}
+                    onChange={(e) => setAiTargetDate(e.target.value)}
+                    placeholder="Date override (default: Today)"
+                    className="px-3.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
+                  />
+                </div>
+
+                {aiGenError && (
+                  <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{aiGenError}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Draft Queue Section */}
+              <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-bold text-[#29150B] flex items-center gap-2">
+                      <span>Draft Queue — Pending Admin Approval</span>
+                      <span className="px-2 py-0.5 text-xs font-bold rounded-md bg-[#FEF3C7] text-[#B45309] border border-[#F59E0B]/40 tabular-nums">
+                        {draftArticles.length} Draft{draftArticles.length === 1 ? '' : 's'}
+                      </span>
+                    </h3>
+                    <p className="text-xs text-[#7C2D12]/80 mt-0.5">
+                      Verify dates, facts, and MCQs directly below, then click Approve &amp; Publish to make it live immediately.
+                    </p>
+                  </div>
+                </div>
+
+                {draftArticles.length === 0 ? (
+                  <div className="border border-dashed border-[#FED7AA] bg-[#FFFBEB] rounded-xl p-6 text-center space-y-1.5">
+                    <p className="text-sm font-semibold text-[#7C2D12]">Draft Queue is clear</p>
+                    <p className="text-xs text-[#5C3A28]">
+                      Click &ldquo;Generate Today&apos;s Rajasthan Current Affairs (AI)&rdquo; above to draft a new bilingual article and 3 MCQs for review.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {draftArticles.map((draft) => {
+                      const isExpanded = expandedDraftId === draft.id;
+                      return (
+                        <div
+                          key={draft.id}
+                          className="border border-[#F59E0B]/50 bg-[#FFFBEB] rounded-2xl p-5 space-y-4"
+                        >
+                          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                            <div className="space-y-1.5 min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                                <span className="px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[#B45309] border border-[#F59E0B]/40">
+                                  Draft · Pending Approval
+                                </span>
+                                {draft.aiGenerated && (
+                                  <span className="px-2 py-0.5 rounded-md bg-[#7C2D12] text-[#FDE68A] inline-flex items-center gap-1">
+                                    <Sparkles className="w-3 h-3" />
+                                    <span>AI Generated</span>
+                                  </span>
+                                )}
+                                <span className="text-[#C2410C]">{draft.category}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-[#7C2D12] tabular-nums">{draft.date}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-[#7C2D12] tabular-nums">
+                                  {draft.mcqs.length} MCQs
+                                </span>
+                              </div>
+                              <h4 className="text-base font-bold text-[#29150B]">{draft.title}</h4>
+                              <p className="text-xs font-medium text-[#7C2D12]">{draft.titleHi}</p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setExpandedDraftId(isExpanded ? null : draft.id)}
+                                className="px-3 py-2 text-xs font-semibold border border-[#FED7AA] bg-white hover:bg-[#FEF3C7] text-[#7C2D12] rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>{isExpanded ? 'Hide Editor' : 'Quick Edit & Review MCQs'}</span>
+                                {isExpanded ? (
+                                  <ChevronUp className="w-3.5 h-3.5" />
+                                ) : (
+                                  <ChevronDown className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleApproveAndPublishDraft(draft)}
+                                className="px-4 py-2 text-xs font-bold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Approve &amp; Publish</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onDeleteArticle(draft.id);
+                                  triggerNotice('Draft discarded.');
+                                }}
+                                className="px-3 py-2 text-xs font-semibold border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B91C1C] rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Discard</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Quick inline Fact & Date Edit fields (always accessible, expanded details for full article & MCQs) */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[#FDE68A]">
+                            <div>
+                              <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">
+                                Verify / Edit Date
+                              </label>
+                              <input
+                                type="text"
+                                value={draft.date}
+                                onChange={(e) =>
+                                  onUpdateCurrentAffairs({ ...draft, date: e.target.value })
+                                }
+                                className="w-full px-3 py-1.5 text-xs bg-white border border-[#FED7AA] rounded-lg focus:outline-none focus:border-[#C2410C]"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">
+                                Category
+                              </label>
+                              <input
+                                type="text"
+                                value={draft.category}
+                                onChange={(e) =>
+                                  onUpdateCurrentAffairs({ ...draft, category: e.target.value })
+                                }
+                                className="w-full px-3 py-1.5 text-xs bg-white border border-[#FED7AA] rounded-lg focus:outline-none focus:border-[#C2410C]"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">
+                                Exam Relevance
+                              </label>
+                              <input
+                                type="text"
+                                value={draft.examRelevance}
+                                onChange={(e) =>
+                                  onUpdateCurrentAffairs({ ...draft, examRelevance: e.target.value })
+                                }
+                                className="w-full px-3 py-1.5 text-xs bg-white border border-[#FED7AA] rounded-lg focus:outline-none focus:border-[#C2410C]"
+                              />
+                            </div>
+                          </div>
+
+                          {isExpanded && (
+                            <div className="space-y-4 pt-3 border-t border-[#FDE68A]">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                  <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">
+                                    Headline (English)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={draft.title}
+                                    onChange={(e) =>
+                                      onUpdateCurrentAffairs({ ...draft, title: e.target.value })
+                                    }
+                                    className="w-full px-3 py-1.5 text-xs bg-white border border-[#FED7AA] rounded-lg"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">
+                                    Headline (हिंदी)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={draft.titleHi}
+                                    onChange={(e) =>
+                                      onUpdateCurrentAffairs({ ...draft, titleHi: e.target.value })
+                                    }
+                                    className="w-full px-3 py-1.5 text-xs bg-white border border-[#FED7AA] rounded-lg"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                  <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">
+                                    Short Summary (English)
+                                  </label>
+                                  <textarea
+                                    rows={2}
+                                    value={draft.summary}
+                                    onChange={(e) =>
+                                      onUpdateCurrentAffairs({ ...draft, summary: e.target.value })
+                                    }
+                                    className="w-full px-3 py-1.5 text-xs bg-white border border-[#FED7AA] rounded-lg"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">
+                                    Short Summary (हिंदी)
+                                  </label>
+                                  <textarea
+                                    rows={2}
+                                    value={draft.summaryHi}
+                                    onChange={(e) =>
+                                      onUpdateCurrentAffairs({ ...draft, summaryHi: e.target.value })
+                                    }
+                                    className="w-full px-3 py-1.5 text-xs bg-white border border-[#FED7AA] rounded-lg"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                  <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">
+                                    Full Article Paragraphs (English — separate paragraphs by blank line)
+                                  </label>
+                                  <textarea
+                                    rows={5}
+                                    value={draft.fullContent.join('\n\n')}
+                                    onChange={(e) =>
+                                      onUpdateCurrentAffairs({
+                                        ...draft,
+                                        fullContent: e.target.value
+                                          .split(/\n{2,}/)
+                                          .map((p) => p.trim())
+                                          .filter(Boolean),
+                                      })
+                                    }
+                                    className="w-full px-3 py-2 text-xs bg-white border border-[#FED7AA] rounded-lg leading-relaxed"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">
+                                    Full Article Paragraphs (हिंदी — रिक्त पंक्ति से पैराग्राफ अलग करें)
+                                  </label>
+                                  <textarea
+                                    rows={5}
+                                    value={draft.fullContentHi.join('\n\n')}
+                                    onChange={(e) =>
+                                      onUpdateCurrentAffairs({
+                                        ...draft,
+                                        fullContentHi: e.target.value
+                                          .split(/\n{2,}/)
+                                          .map((p) => p.trim())
+                                          .filter(Boolean),
+                                      })
+                                    }
+                                    className="w-full px-3 py-2 text-xs bg-white border border-[#FED7AA] rounded-lg leading-relaxed"
+                                  />
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">
+                                  Key Revision Facts (one fact per line)
+                                </label>
+                                <textarea
+                                  rows={3}
+                                  value={draft.keyFacts.join('\n')}
+                                  onChange={(e) =>
+                                    onUpdateCurrentAffairs({
+                                      ...draft,
+                                      keyFacts: e.target.value
+                                        .split('\n')
+                                        .map((f) => f.trim())
+                                        .filter(Boolean),
+                                    })
+                                  }
+                                  className="w-full px-3 py-2 text-xs bg-white border border-[#FED7AA] rounded-lg"
+                                />
+                              </div>
+
+                              {draft.mcqs.length > 0 && (
+                                <div className="space-y-3 pt-2 border-t border-[#FDE68A]">
+                                  <p className="text-xs font-bold text-[#7C2D12]">
+                                    Review &amp; Edit Generated Practice MCQs ({draft.mcqs.length})
+                                  </p>
+                                  {draft.mcqs.map((mcq, mIdx) => (
+                                    <div
+                                      key={mcq.id}
+                                      className="bg-white border border-[#FED7AA] rounded-xl p-3.5 space-y-2.5 text-xs"
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="font-bold text-[#C2410C]">MCQ {mIdx + 1}</span>
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="text-[11px] text-[#7C2D12]/80">Correct Option:</span>
+                                          <select
+                                            value={mcq.correctIndex}
+                                            onChange={(e) => {
+                                              const nextMcqs = draft.mcqs.map((item, idx) =>
+                                                idx === mIdx
+                                                  ? {
+                                                      ...item,
+                                                      correctIndex: Number(e.target.value) as 0 | 1 | 2 | 3,
+                                                    }
+                                                  : item
+                                              );
+                                              onUpdateCurrentAffairs({ ...draft, mcqs: nextMcqs });
+                                            }}
+                                            className="px-2 py-1 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-lg"
+                                          >
+                                            <option value={0}>Option A</option>
+                                            <option value={1}>Option B</option>
+                                            <option value={2}>Option C</option>
+                                            <option value={3}>Option D</option>
+                                          </select>
+                                        </div>
+                                      </div>
+
+                                      <input
+                                        type="text"
+                                        value={mcq.questionEn}
+                                        onChange={(e) => {
+                                          const nextMcqs = draft.mcqs.map((item, idx) =>
+                                            idx === mIdx ? { ...item, questionEn: e.target.value } : item
+                                          );
+                                          onUpdateCurrentAffairs({ ...draft, mcqs: nextMcqs });
+                                        }}
+                                        placeholder="Question (English)"
+                                        className="w-full px-3 py-1.5 bg-[#FFFBEB] border border-[#FED7AA] rounded-lg font-medium"
+                                      />
+                                      <input
+                                        type="text"
+                                        value={mcq.questionHi}
+                                        onChange={(e) => {
+                                          const nextMcqs = draft.mcqs.map((item, idx) =>
+                                            idx === mIdx ? { ...item, questionHi: e.target.value } : item
+                                          );
+                                          onUpdateCurrentAffairs({ ...draft, mcqs: nextMcqs });
+                                        }}
+                                        placeholder="Question (Hindi)"
+                                        className="w-full px-3 py-1.5 bg-[#FFFBEB] border border-[#FED7AA] rounded-lg"
+                                      />
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        {mcq.optionsEn.map((opt, oIdx) => (
+                                          <div key={oIdx} className="flex items-center gap-1.5">
+                                            <span
+                                              className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                                                mcq.correctIndex === oIdx
+                                                  ? 'bg-[#16A34A] text-white'
+                                                  : 'bg-[#FFFBEB] border border-[#FED7AA] text-[#7C2D12]'
+                                              }`}
+                                            >
+                                              {String.fromCharCode(65 + oIdx)}
+                                            </span>
+                                            <input
+                                              type="text"
+                                              value={opt}
+                                              onChange={(e) => {
+                                                const nextOpts = [...mcq.optionsEn] as [
+                                                  string,
+                                                  string,
+                                                  string,
+                                                  string,
+                                                ];
+                                                nextOpts[oIdx] = e.target.value;
+                                                const nextMcqs = draft.mcqs.map((item, idx) =>
+                                                  idx === mIdx ? { ...item, optionsEn: nextOpts } : item
+                                                );
+                                                onUpdateCurrentAffairs({ ...draft, mcqs: nextMcqs });
+                                              }}
+                                              className="w-full px-2.5 py-1 bg-[#FFFBEB] border border-[#FED7AA] rounded-lg"
+                                            />
+                                          </div>
+                                        ))}
+                                      </div>
+                                      <input
+                                        type="text"
+                                        value={mcq.explanationEn}
+                                        onChange={(e) => {
+                                          const nextMcqs = draft.mcqs.map((item, idx) =>
+                                            idx === mIdx
+                                              ? { ...item, explanationEn: e.target.value }
+                                              : item
+                                          );
+                                          onUpdateCurrentAffairs({ ...draft, mcqs: nextMcqs });
+                                        }}
+                                        placeholder="Explanation (English)"
+                                        className="w-full px-3 py-1.5 bg-[#FFFBEB] border border-[#FED7AA] rounded-lg text-[#5C3A28]"
+                                      />
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Manual Article Composer */}
+              <form
+                onSubmit={(e) => handleCreateNews(e, 'published')}
+                className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-3"
+              >
                 <h2 className="text-sm font-bold text-[#29150B]">
-                  Publish Verified Rajasthan Current Affairs Article
+                  Manual Current Affairs Entry
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
@@ -1306,27 +1828,60 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                     className="sm:col-span-2 px-3.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
                   />
                 </div>
-                <button type="submit" className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-xl cursor-pointer">
-                  Publish to Guest &amp; Student Feed
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="submit"
+                    className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-xl cursor-pointer"
+                  >
+                    Publish to Guest &amp; Student Feed
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => handleCreateNews(e, 'draft')}
+                    className="px-4 py-2 text-xs font-semibold border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] rounded-xl cursor-pointer"
+                  >
+                    Save to Draft Queue
+                  </button>
+                </div>
               </form>
 
+              {/* Published Current Affairs Feed */}
               <div className="space-y-3">
-                {currentAffairs.map((a) => (
-                  <div key={a.id} className="bg-white border border-[#FED7AA] rounded-xl p-4 flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-semibold text-[#C2410C]">
-                        {a.category} · {a.isSample ? '[Sample UI]' : a.date}
-                      </p>
-                      <p className="text-sm font-bold text-[#29150B] truncate">{a.title}</p>
+                <h3 className="text-sm font-bold text-[#29150B]">
+                  Live Published Articles ({publishedArticles.length})
+                </h3>
+                {publishedArticles.map((a) => (
+                  <div
+                    key={a.id}
+                    className="bg-white border border-[#FED7AA] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                        <span className="text-[#C2410C]">{a.category}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-[#7C2D12]">{a.isSample ? '[Sample UI]' : a.date}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#15803D]">
+                          Published
+                        </span>
+                        {a.aiGenerated && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#B45309] inline-flex items-center gap-1">
+                            <Sparkles className="w-3 h-3" />
+                            <span>AI Generated</span>
+                          </span>
+                        )}
+                        <span className="text-[#7C2D12]/75 tabular-nums">
+                          {a.mcqs.length} MCQs
+                        </span>
+                      </div>
+                      <p className="text-sm font-bold text-[#29150B] truncate mt-1">{a.title}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => onToggleArticleStatus(a.id)}
-                        className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] cursor-pointer"
+                        className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] hover:bg-[#FEF3C7] cursor-pointer"
                       >
-                        {a.status}
+                        Move to Draft
                       </button>
                       <button
                         type="button"
@@ -1395,6 +1950,25 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               onResolveTicket={onResolveTicket}
               onToggleCampaignStatus={onToggleCampaignStatus}
             />
+          )}
+
+          {/* 17. WEBSITE SETTINGS & GLOBAL BRANDING */}
+          {activeModule === 'website-settings' && (
+            <div className="space-y-5">
+              {saveNotice && (
+                <div className="bg-[#DCFCE7] border border-[#86EFAC] text-[#15803D] rounded-xl px-4 py-3 text-xs font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{saveNotice}</span>
+                </div>
+              )}
+              <AdminWebsiteSettingsModule
+                siteSettings={siteSettings}
+                onSaveSiteSettings={onSaveSiteSettings}
+                onResetSiteSettings={onResetSiteSettings}
+                onOpenLivePreview={onOpenLivePreview}
+                onNotify={triggerNotice}
+              />
+            </div>
           )}
         </main>
       </div>

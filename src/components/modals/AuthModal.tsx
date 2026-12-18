@@ -1,17 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, ShieldCheck, UserCheck, X } from 'lucide-react';
-import { ExamCode, ExamItem, UserProfile } from '../../types';
-import { DEMO_ADMIN, DEMO_STUDENT, RAJASTHAN_CITIES } from '../../data/mockData';
-import { JharokhaLogoMark } from '../ui/JharokhaMotif';
+import { ArrowRight, Loader2, X } from 'lucide-react';
+import { ExamCode, ExamItem, SiteSettings, UserProfile } from '../../types';
+import { RAJASTHAN_CITIES } from '../../data/mockData';
+import { loginWithSupabase, registerWithSupabase } from '../../lib/supabaseData';
+import { BrandLogoMark } from '../ui/JharokhaMotif';
 
 interface AuthModalProps {
   isOpen: boolean;
   initialMode?: 'login' | 'register';
   defaultTargetExam?: ExamCode;
   exams: ExamItem[];
+  siteSettings: SiteSettings;
   onClose: () => void;
-  onAuthSuccess: (user: UserProfile) => void;
-  onSwitchToAdmin: () => void;
+  onAuthSuccess: (user: UserProfile, token: string) => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -19,9 +20,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   initialMode = 'register',
   defaultTargetExam = 'RAS',
   exams,
+  siteSettings,
   onClose,
   onAuthSuccess,
-  onSwitchToAdmin,
 }) => {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [fullName, setFullName] = useState('');
@@ -29,7 +30,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [password, setPassword] = useState('');
   const [city, setCity] = useState('Jaipur');
   const [selectedExamId, setSelectedExamId] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     setMode(initialMode);
@@ -39,22 +42,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       exams[0];
     setSelectedExamId(matched ? matched.id : '');
     setError('');
+    setNotice('');
   }, [initialMode, defaultTargetExam, isOpen, exams]);
 
   if (!isOpen) return null;
 
   const chosenExam = exams.find((ex) => ex.id === selectedExamId) || exams[0];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError('');
+    setNotice('');
 
     if (!email.trim() || !email.includes('@')) {
       setError('Please enter a valid email address.');
       return;
     }
-    if (password.trim().length < 4) {
-      setError('Password must be at least 4 characters.');
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
       return;
     }
 
@@ -67,44 +73,55 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setError('Please select your primary Target Exam.');
         return;
       }
-
-      const newUser: UserProfile = {
-        id: `stu-${Date.now()}`,
-        name: fullName.trim(),
-        email: email.trim().toLowerCase(),
-        city,
-        activeExamId: chosenExam.id,
-        targetExam: chosenExam.code,
-        role: 'student',
-        plan: 'free',
-        testsAttempted: 0,
-        averageScore: 0,
-        rank: null,
-        streakDays: 1,
-        joinedAt: new Date().toLocaleDateString('en-IN', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-        }),
-      };
-      onAuthSuccess(newUser);
-      return;
     }
 
-    const loggedInName = email.split('@')[0].replace(/[._-]/g, ' ');
-    const formattedName = loggedInName
-      .split(' ')
-      .filter(Boolean)
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-      .join(' ');
+    setIsSubmitting(true);
+    try {
+      if (mode === 'register') {
+        const result = await registerWithSupabase({
+          fullName: fullName.trim(),
+          email: email.trim().toLowerCase(),
+          password,
+          city,
+          activeExamId: chosenExam.id,
+          targetExam: chosenExam.code,
+        });
 
-    onAuthSuccess({
-      ...DEMO_STUDENT,
-      name: formattedName || DEMO_STUDENT.name,
-      email: email.trim().toLowerCase(),
-      activeExamId: chosenExam ? chosenExam.id : DEMO_STUDENT.activeExamId,
-      targetExam: chosenExam ? chosenExam.code : DEMO_STUDENT.targetExam,
-    });
+        if (result.requiresEmailConfirm) {
+          setPassword('');
+          setNotice(result.error || 'Account created! Please check your email to confirm, then log in.');
+          setMode('login');
+          return;
+        }
+
+        if (result.error || !result.user || !result.token) {
+          throw new Error(result.error || 'Registration failed. Please check your details.');
+        }
+
+        setPassword('');
+        onAuthSuccess(result.user, result.token);
+      } else {
+        const result = await loginWithSupabase({
+          email: email.trim().toLowerCase(),
+          password,
+        });
+
+        if (result.error || !result.user || !result.token) {
+          throw new Error(result.error || 'Invalid email or password.');
+        }
+
+        setPassword('');
+        onAuthSuccess(result.user, result.token);
+      }
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to sign in right now. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -121,9 +138,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       >
         <div className="px-6 py-4 bg-[#FFFBEB] border-b border-[#FED7AA] flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <JharokhaLogoMark className="w-7 h-7" />
+            <BrandLogoMark
+              logoUrl={siteSettings.logoUrl}
+              siteName={siteSettings.siteName}
+              className="w-7 h-7"
+            />
             <span id="auth-modal-heading" className="text-base font-bold text-[#7C2D12]">
-              MaruLakshya Account
+              {siteSettings.siteName} Account
             </span>
           </div>
           <button
@@ -164,7 +185,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   : 'text-[#7C2D12] hover:bg-white/70'
               }`}
             >
-              Student Login
+              Login
             </button>
           </div>
 
@@ -208,7 +229,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 4 characters"
+                placeholder="Minimum 6 characters"
                 className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#FED7AA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C2410C]/30 focus:border-[#C2410C]"
               />
             </div>
@@ -270,6 +291,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
             )}
 
+            {notice && (
+              <p className="text-xs font-medium text-[#15803D] bg-[#F0FDF4] border border-[#86EFAC] rounded-lg px-3 py-2">
+                {notice}
+              </p>
+            )}
+
             {error && (
               <p className="text-xs font-medium text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-3 py-2">
                 {error}
@@ -278,39 +305,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <button
               type="submit"
-              className="w-full py-2.5 px-4 bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              disabled={isSubmitting}
+              className="w-full py-2.5 px-4 bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-65 text-white text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>{mode === 'register' ? 'Create Free Account & Enter Portal' : 'Login to Student Portal'}</span>
-              <ArrowRight className="w-4 h-4" />
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{mode === 'register' ? 'Creating Account...' : 'Signing In...'}</span>
+                </>
+              ) : (
+                <>
+                  <span>{mode === 'register' ? 'Create Free Account & Enter Portal' : 'Login'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </form>
-
-          <div className="pt-4 border-t border-[#FDE68A] space-y-2.5">
-            <p className="text-xs font-medium text-[#7C2D12]/80">
-              Instant Demo Access
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => onAuthSuccess(DEMO_STUDENT)}
-                className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] rounded-lg hover:bg-[#FEF3C7] transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <UserCheck className="w-3.5 h-3.5 text-[#C2410C]" />
-                <span>Demo Student [Sample UI]</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onAuthSuccess(DEMO_ADMIN);
-                  onSwitchToAdmin();
-                }}
-                className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold border border-[#7C2D12] bg-[#7C2D12] text-white rounded-lg hover:bg-[#5B1F0B] transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-[#FDE68A]" />
-                <span>16-Module Admin Panel</span>
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </div>

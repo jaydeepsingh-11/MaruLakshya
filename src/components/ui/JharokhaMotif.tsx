@@ -1,5 +1,23 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
+
+export function sanitizeBrandUrl(rawUrl: string | undefined, allowDataImage = false): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/') || trimmed.startsWith('#')) return trimmed;
+  if (allowDataImage && /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,/i.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
 
 export const JharokhaLogoMark: React.FC<{ className?: string }> = ({ className = 'w-8 h-8' }) => (
   <svg
@@ -24,6 +42,39 @@ export const JharokhaLogoMark: React.FC<{ className?: string }> = ({ className =
     <circle cx="20" cy="11.2" r="1.3" fill="#D97706" />
   </svg>
 );
+
+interface BrandLogoMarkProps {
+  logoUrl?: string;
+  siteName?: string;
+  className?: string;
+}
+
+export const BrandLogoMark: React.FC<BrandLogoMarkProps> = ({
+  logoUrl,
+  siteName = 'MaruLakshya',
+  className = 'w-8 h-8',
+}) => {
+  const safeSrc = sanitizeBrandUrl(logoUrl, true);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [safeSrc]);
+
+  if (safeSrc && !imgFailed) {
+    return (
+      <img
+        src={safeSrc}
+        alt={`${siteName} logo`}
+        referrerPolicy="no-referrer"
+        onError={() => setImgFailed(true)}
+        className={`${className} object-contain rounded-lg bg-white p-0.5 border border-[#FED7AA] shrink-0`}
+      />
+    );
+  }
+
+  return <JharokhaLogoMark className={`${className} shrink-0`} />;
+};
 
 export const JharokhaDivider: React.FC<{ className?: string }> = ({ className = '' }) => (
   <div className={`flex items-center gap-3 w-full ${className}`} aria-hidden="true">

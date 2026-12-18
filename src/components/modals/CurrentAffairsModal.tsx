@@ -1,10 +1,21 @@
-import React, { useState } from 'react';
-import { Bookmark, Check, Languages, X } from 'lucide-react';
-import { CurrentAffairsArticle } from '../../types';
+import React, { useEffect, useState } from 'react';
+import {
+  Bookmark,
+  Check,
+  CheckCircle2,
+  HelpCircle,
+  Languages,
+  RotateCcw,
+  Sparkles,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { CurrentAffairsArticle, SiteSettings } from '../../types';
 import { SafeImage } from '../ui/JharokhaMotif';
 
 interface CurrentAffairsModalProps {
   article: CurrentAffairsArticle | null;
+  siteSettings: SiteSettings;
   onClose: () => void;
   isBookmarked?: boolean;
   onToggleBookmark?: (id: string) => void;
@@ -12,13 +23,23 @@ interface CurrentAffairsModalProps {
 
 export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
   article,
+  siteSettings,
   onClose,
   isBookmarked = false,
   onToggleBookmark,
 }) => {
   const [lang, setLang] = useState<'bilingual' | 'en' | 'hi'>('bilingual');
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    setQuizAnswers({});
+  }, [article?.id]);
 
   if (!article) return null;
+
+  const mcqs = Array.isArray(article.mcqs) ? article.mcqs : [];
+  const answeredCount = mcqs.filter((q) => quizAnswers[q.id] !== undefined).length;
+  const correctCount = mcqs.filter((q) => quizAnswers[q.id] === q.correctIndex).length;
 
   return (
     <div
@@ -39,6 +60,15 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
             <span className="tabular-nums">{article.date}</span>
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">{article.readTime}</span>
+            {article.aiGenerated && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 text-[#C2410C] font-semibold">
+                  <Sparkles className="w-3 h-3 text-[#D97706]" />
+                  <span>AI Verified Digest</span>
+                </span>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -151,11 +181,143 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
               ))}
             </ul>
           </div>
+
+          {/* Interactive Quick 3-MCQ Quiz */}
+          {mcqs.length > 0 && (
+            <div className="border-2 border-[#FED7AA] bg-[#FFFBEB] rounded-2xl p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#FDE68A]">
+                <div className="space-y-0.5">
+                  <h4 className="text-sm font-bold text-[#7C2D12] flex items-center gap-2">
+                    <HelpCircle className="w-4 h-4 text-[#C2410C]" />
+                    <span>Quick {mcqs.length}-MCQ Quiz — Test Yourself Now</span>
+                  </h4>
+                  <p className="text-xs text-[#5C3A28]">
+                    Select an option below to check your understanding with instant explanations.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-lg bg-white border border-[#FED7AA] text-xs font-bold text-[#C2410C] tabular-nums">
+                    Score: {correctCount}/{mcqs.length} ({answeredCount} answered)
+                  </span>
+                  {answeredCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setQuizAnswers({})}
+                      className="px-2.5 py-1 rounded-lg border border-[#FED7AA] bg-white hover:bg-[#FEF3C7] text-xs font-semibold text-[#7C2D12] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Reset</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {mcqs.map((q, qIdx) => {
+                  const picked = quizAnswers[q.id];
+                  const isAnswered = picked !== undefined;
+
+                  return (
+                    <div
+                      key={q.id}
+                      className="bg-white border border-[#FED7AA] rounded-xl p-4 space-y-3"
+                    >
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold text-[#C2410C]">Question {qIdx + 1}</p>
+                        {(lang === 'en' || lang === 'bilingual') && (
+                          <p className="text-sm font-semibold text-[#29150B] leading-snug">
+                            {q.questionEn}
+                          </p>
+                        )}
+                        {(lang === 'hi' || lang === 'bilingual') && q.questionHi && (
+                          <p className="text-xs font-medium text-[#7C2D12] leading-snug">
+                            {q.questionHi}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {q.optionsEn.map((optEn, oIdx) => {
+                          const optHi = q.optionsHi?.[oIdx];
+                          const isPicked = picked === oIdx;
+                          const isCorrectOption = q.correctIndex === oIdx;
+
+                          let btnClasses =
+                            'border-[#FED7AA] bg-[#FFFBEB]/60 hover:border-[#C2410C] text-[#29150B]';
+                          if (isAnswered) {
+                            if (isCorrectOption) {
+                              btnClasses =
+                                'border-[#16A34A] bg-[#DCFCE7] text-[#14532D] font-semibold';
+                            } else if (isPicked) {
+                              btnClasses =
+                                'border-[#DC2626] bg-[#FEF2F2] text-[#991B1B]';
+                            } else {
+                              btnClasses =
+                                'border-[#FED7AA]/60 bg-white text-[#5C3A28]/80 opacity-80';
+                            }
+                          }
+
+                          return (
+                            <button
+                              key={oIdx}
+                              type="button"
+                              disabled={isAnswered}
+                              onClick={() =>
+                                setQuizAnswers((prev) => ({ ...prev, [q.id]: oIdx }))
+                              }
+                              className={`text-left px-3 py-2.5 rounded-xl border text-xs transition-colors flex items-start gap-2 ${
+                                isAnswered ? 'cursor-default' : 'cursor-pointer'
+                              } ${btnClasses}`}
+                            >
+                              <span className="font-bold shrink-0">
+                                {String.fromCharCode(65 + oIdx)}.
+                              </span>
+                              <span className="flex-1 space-y-0.5">
+                                {(lang === 'en' || lang === 'bilingual') && (
+                                  <span className="block">{optEn}</span>
+                                )}
+                                {(lang === 'hi' || lang === 'bilingual') &&
+                                  optHi &&
+                                  optHi !== optEn && (
+                                    <span className="block text-[11px] opacity-85">{optHi}</span>
+                                  )}
+                              </span>
+                              {isAnswered && isCorrectOption && (
+                                <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0 mt-0.5" />
+                              )}
+                              {isAnswered && isPicked && !isCorrectOption && (
+                                <XCircle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {isAnswered && (
+                        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-lg p-3 text-xs space-y-1">
+                          <p className="font-bold text-[#7C2D12]">
+                            {picked === q.correctIndex ? 'Correct Answer!' : 'Explanation'}
+                          </p>
+                          {(lang === 'en' || lang === 'bilingual') && (
+                            <p className="text-[#3F2417] leading-relaxed">{q.explanationEn}</p>
+                          )}
+                          {(lang === 'hi' || lang === 'bilingual') && q.explanationHi && (
+                            <p className="text-[#7C2D12] leading-relaxed">{q.explanationHi}</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="px-6 py-4 border-t border-[#FED7AA] bg-[#FFFBEB] flex items-center justify-between gap-4">
           <span className="text-xs text-[#7C2D12]/80">
-            MaruLakshya Daily Rajasthan Current Affairs
+            {siteSettings.siteName} Daily Rajasthan Current Affairs
           </span>
           <button
             type="button"

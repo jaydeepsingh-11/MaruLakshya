@@ -35,6 +35,7 @@ export interface TestAttemptRecord {
   scorePercent: number;
   correct: number;
   total: number;
+  missedQuestionIds?: string[];
   completedAt: string;
 }
 
@@ -72,6 +73,17 @@ export interface ExamItem {
   syllabus: SyllabusUnit[];
 }
 
+export interface CurrentAffairsMcq {
+  id: string;
+  questionEn: string;
+  questionHi: string;
+  optionsEn: [string, string, string, string];
+  optionsHi: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanationEn: string;
+  explanationHi: string;
+}
+
 export interface CurrentAffairsArticle {
   id: string;
   title: string;
@@ -86,7 +98,9 @@ export interface CurrentAffairsArticle {
   fullContentHi: string[];
   examRelevance: string;
   keyFacts: string[];
-  status: 'Published' | 'Draft';
+  mcqs: CurrentAffairsMcq[];
+  status: 'draft' | 'published';
+  aiGenerated: boolean;
   isSample?: boolean;
 }
 
@@ -165,7 +179,8 @@ export type AdminModuleId =
   | 'launch-banners'
   | 'email-offers'
   | 'support-tickets'
-  | 'campaigns';
+  | 'campaigns'
+  | 'website-settings';
 
 export interface QualityAuditItem {
   id: string;
@@ -257,4 +272,26 @@ export interface ContentRegisterItem {
   version: string;
   status: 'Verified' | 'Reviewing';
   isSample?: boolean;
+}
+
+export interface SiteSettings {
+  siteName: string;
+  tagline: string;
+  logoUrl: string;
+  faviconUrl: string;
+  heroHeadline: string;
+  heroSubheadline: string;
+  supportEmail: string;
+  supportPhone: string;
+  whatsappNumber: string;
+  officeAddress: string;
+  telegramUrl: string;
+  youtubeUrl: string;
+  instagramUrl: string;
+  socialXUrl: string;
+  footerAbout: string;
+  copyrightText: string;
+  privacyPolicyUrl: string;
+  termsUrl: string;
+  refundPolicyUrl: string;
 }

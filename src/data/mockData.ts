@@ -11,6 +11,7 @@ import {
   QualityAuditItem,
   QuestionItem,
   ReferralRecord,
+  SiteSettings,
   SupportTicket,
   UserProfile,
 } from '../types';
@@ -64,19 +65,52 @@ export const INITIAL_CURRENT_AFFAIRS: CurrentAffairsArticle[] = [
     fullContent: [
       'Study Reference: Jaipur Metro Rail Corporation (JMRC) began Phase-1A operations between Mansarovar and Chandpole in June 2015.',
       'For Rajasthan Geography & Infrastructure units, aspirants focus on urban mobility corridors, multimodal integration, and heritage conservation norms inside Jaipur’s walled city.',
-      'Note for Platform Admin: This is a [Sample UI] editorial template. You can edit, unpublish, or publish live verified Rajasthan current affairs directly from Module 5 (Content Management) in the Admin Panel.',
+      'Note for Platform Admin: This is a [Sample UI] editorial template. You can generate live drafts using AI or publish verified Rajasthan current affairs directly from Module 5 (Content Management) in the Admin Panel.',
     ],
     fullContentHi: [
       'अध्ययन संदर्भ: जयपुर मेट्रो रेल कॉर्पोरेशन (JMRC) ने जून 2015 में मानसरोवर से चांदपोल (फेज-1A) का संचालन शुरू किया था।',
       'राजस्थान के भूगोल और बुनियादी ढांचे की इकाइयों के लिए शहरी परिवहन गलियारों और विरासत संरक्षण मानकों से जुड़े प्रश्न पूछे जाते हैं।',
-      'एडमिन नोट: यह [Sample UI] टेम्पलेट है। आप एडमिन पैनल के मॉड्यूल 5 (Content Management) से वास्तविक समसामयिकी प्रकाशित कर सकते हैं।',
+      'एडमिन नोट: यह [Sample UI] टेम्पलेट है। आप एडमिन पैनल के मॉड्यूल 5 (Content Management) से AI ड्राफ्ट जनरेट कर सकते हैं या वास्तविक समसामयिकी प्रकाशित कर सकते हैं।',
     ],
     examRelevance: 'RAS Pre & Mains, CET (12th & Grad), Patwari',
     keyFacts: [
       'JMRC Original Phase-1A Launch: June 2015 (Mansarovar–Chandpole)',
       'Editable from Admin Panel > Module 5: Content Management',
     ],
-    status: 'Published',
+    mcqs: [
+      {
+        id: 'ca-1-mcq-1',
+        questionEn: 'In which year did Jaipur Metro Rail Corporation (JMRC) begin commercial Phase-1A operations between Mansarovar and Chandpole?',
+        questionHi: 'जयपुर मेट्रो रेल कॉर्पोरेशन (JMRC) ने मानसरोवर से चांदपोल (फेज-1A) के बीच वाणिज्यिक संचालन किस वर्ष शुरू किया था?',
+        optionsEn: ['2012', '2015', '2018', '2020'],
+        optionsHi: ['2012', '2015', '2018', '2020'],
+        correctIndex: 1,
+        explanationEn: 'Jaipur Metro Phase-1A began commercial operations in June 2015 between Mansarovar and Chandpole.',
+        explanationHi: 'जयपुर मेट्रो फेज-1A का वाणिज्यिक संचालन जून 2015 में मानसरोवर से चांदपोल के बीच प्रारंभ हुआ था।',
+      },
+      {
+        id: 'ca-1-mcq-2',
+        questionEn: 'Jaipur’s Walled City (Parakota) was inscribed on the UNESCO World Heritage List in which year?',
+        questionHi: 'जयपुर के परकोटा क्षेत्र (Walled City) को यूनेस्को विश्व धरोहर सूची में किस वर्ष शामिल किया गया था?',
+        optionsEn: ['2010', '2014', '2019', '2022'],
+        optionsHi: ['2010', '2014', '2019', '2022'],
+        correctIndex: 2,
+        explanationEn: 'The Walled City of Jaipur was inscribed as a UNESCO World Heritage Site in July 2019.',
+        explanationHi: 'जयपुर के परकोटा क्षेत्र को जुलाई 2019 में यूनेस्को विश्व धरोहर स्थल घोषित किया गया था।',
+      },
+      {
+        id: 'ca-1-mcq-3',
+        questionEn: 'Which body operates the metro rail network in Jaipur?',
+        questionHi: 'जयपुर में मेट्रो रेल नेटवर्क का संचालन किस निगम द्वारा किया जाता है?',
+        optionsEn: ['RSRTC', 'JMRC (Jaipur Metro Rail Corporation)', 'RIICO', 'JDA'],
+        optionsHi: ['RSRTC', 'JMRC (जयपुर मेट्रो रेल कॉर्पोरेशन)', 'RIICO', 'JDA'],
+        correctIndex: 1,
+        explanationEn: 'Jaipur Metro Rail Corporation Limited (JMRC) is the dedicated state enterprise operating Jaipur Metro.',
+        explanationHi: 'जयपुर मेट्रो रेल कॉर्पोरेशन लिमिटेड (JMRC) जयपुर मेट्रो के संचालन हेतु राज्य उपक्रम है।',
+      },
+    ],
+    status: 'published',
+    aiGenerated: false,
     isSample: true,
   },
   {
@@ -104,7 +138,40 @@ export const INITIAL_CURRENT_AFFAIRS: CurrentAffairsArticle[] = [
       'Topic Focus: Western Rajasthan Solar Corridor & Renewable Policy',
       'Verify latest annual statistics via Official Rajasthan Economic Survey',
     ],
-    status: 'Published',
+    mcqs: [
+      {
+        id: 'ca-2-mcq-1',
+        questionEn: 'Bhadla Solar Park is situated in which geographical region of Rajasthan?',
+        questionHi: 'भड़ला सोलर पार्क राजस्थान के किस भौगोलिक क्षेत्र में स्थित है?',
+        optionsEn: ['Hadoti Plateau', 'Western Arid Desert (Marwar/Phalodi region)', 'Mewar Plains', 'Shekhawati Hills'],
+        optionsHi: ['हाड़ौती पठार', 'पश्चिमी शुष्क मरुस्थल (मारवाड़/फलोदी क्षेत्र)', 'मेवाड़ मैदान', 'शेखावाटी पहाड़ियाँ'],
+        correctIndex: 1,
+        explanationEn: 'Bhadla Solar Park lies in the arid Thar desert region of western Rajasthan (Phalodi district).',
+        explanationHi: 'भड़ला सोलर पार्क पश्चिमी राजस्थान के शुष्क थार मरुस्थल (फलोदी क्षेत्र) में स्थित है।',
+      },
+      {
+        id: 'ca-2-mcq-2',
+        questionEn: 'Which Rajasthan state agency serves as the nodal body for renewable energy development (solar & wind)?',
+        questionHi: 'राजस्थान में नवीकरणीय ऊर्जा (सौर एवं पवन) विकास के लिए नोडल राज्य एजेंसी कौनसी है?',
+        optionsEn: ['RREC (Rajasthan Renewable Energy Corporation)', 'RSMML', 'RFC', 'RSWC'],
+        optionsHi: ['RREC (राजस्थान अक्षय ऊर्जा निगम)', 'RSMML', 'RFC', 'RSWC'],
+        correctIndex: 0,
+        explanationEn: 'Rajasthan Renewable Energy Corporation Limited (RREC) acts as the State Nodal Agency for non-conventional energy.',
+        explanationHi: 'राजस्थान अक्षय ऊर्जा निगम लिमिटेड (RREC) गैर-पारंपरिक ऊर्जा विकास हेतु राज्य की नोडल एजेंसी है।',
+      },
+      {
+        id: 'ca-2-mcq-3',
+        questionEn: 'Which department publishes the official annual Rajasthan Economic Survey?',
+        questionHi: 'राजस्थान की आधिकारिक वार्षिक आर्थिक समीक्षा (Economic Survey) किस निदेशालय द्वारा प्रकाशित की जाती है?',
+        optionsEn: ['Directorate of Economics & Statistics, Rajasthan', 'State Election Commission', 'Rajasthan Revenue Board', 'RIICO'],
+        optionsHi: ['आर्थिक एवं सांख्यिकी निदेशालय, राजस्थान', 'राज्य निर्वाचन आयोग', 'राजस्थान राजस्व मंडल', 'RIICO'],
+        correctIndex: 0,
+        explanationEn: 'The Directorate of Economics & Statistics (DES), Rajasthan publishes the annual Economic Review / Survey.',
+        explanationHi: 'आर्थिक एवं सांख्यिकी निदेशालय (DES), राजस्थान प्रतिवर्ष आधिकारिक आर्थिक समीक्षा प्रकाशित करता है।',
+      },
+    ],
+    status: 'published',
+    aiGenerated: false,
     isSample: true,
   },
   {
@@ -132,7 +199,40 @@ export const INITIAL_CURRENT_AFFAIRS: CurrentAffairsArticle[] = [
       'Key Heritage Focus: Sonar Quila (Trikuta Hill) & Maand Gayaki',
       'Editable from Admin Panel > Module 5: Content Management',
     ],
-    status: 'Published',
+    mcqs: [
+      {
+        id: 'ca-3-mcq-1',
+        questionEn: 'Jaisalmer Fort (Sonar Quila) is constructed on which hill?',
+        questionHi: 'जैसलमेर का सोनार किला किस पहाड़ी पर निर्मित है?',
+        optionsEn: ['Chidiya Tuk Hill', 'Trikuta Hill', 'Devagiri Hill', 'Kala Pahad'],
+        optionsHi: ['चिड़ियाटूक पहाड़ी', 'त्रिकूट पहाड़ी', 'देवगिरि पहाड़ी', 'काला पहाड़'],
+        correctIndex: 1,
+        explanationEn: 'Sonar Quila in Jaisalmer stands on Trikuta Hill (whereas Mehrangarh Fort in Jodhpur is on Chidiya Tuk Hill).',
+        explanationHi: 'जैसलमेर का सोनार किला त्रिकूट पहाड़ी पर स्थित है (जबकि मेहरानगढ़ दुर्ग चिड़ियाटूक पहाड़ी पर स्थित है)।',
+      },
+      {
+        id: 'ca-3-mcq-2',
+        questionEn: 'Padma Shri awardee Allah Jilai Bai is renowned for which traditional Rajasthani vocal style?',
+        questionHi: 'पद्मश्री सम्मानित अल्लाह जिलाई बाई राजस्थान की किस पारंपरिक गायन शैली के लिए प्रसिद्ध हैं?',
+        optionsEn: ['Maand Gayaki', 'Dhol-Thali', 'Gair Nartan', 'Bhavai'],
+        optionsHi: ['मांड गायकी', 'ढोल-थाली', 'गैर नर्तन', 'भवाई'],
+        correctIndex: 0,
+        explanationEn: 'Allah Jilai Bai of Bikaner is celebrated for her mastery of Maand folk singing, including "Kesariya Balam".',
+        explanationHi: 'बीकानेर की अल्लाह जिलाई बाई मांड गायकी (जैसे "केसरिया बालम") के लिए विश्वप्रसिद्ध हैं।',
+      },
+      {
+        id: 'ca-3-mcq-3',
+        questionEn: 'Which communities in western Rajasthan are famous for preserving Kamaycha and Sarangi folk traditions?',
+        questionHi: 'पश्चिमी राजस्थान के कौनसे समुदाय कमायचा एवं सारंगी लोक संगीत परंपरा के संरक्षण के लिए प्रसिद्ध हैं?',
+        optionsEn: ['Manganiyar & Langa', 'Kalbeliya & Bhil', 'Garasiya & Sahariya', 'Meena & Banjara'],
+        optionsHi: ['मांगणियार एवं लंगा', 'कालबेलिया एवं भील', 'गरासिया एवं सहरिया', 'मीणा एवं बंजारा'],
+        correctIndex: 0,
+        explanationEn: 'The Manganiyar and Langa musician communities of Barmer, Jaisalmer, and Jodhpur are renowned custodians of Kamaycha and Sindhi Sarangi music.',
+        explanationHi: 'बाड़मेर, जैसलमेर एवं जोधपुर के मांगणियार व लंगा कलाकार कमायचा और सिंधी सारंगी वादन परंपरा के प्रमुख संवाहक हैं।',
+      },
+    ],
+    status: 'published',
+    aiGenerated: false,
     isSample: true,
   },
 ];
@@ -438,40 +538,7 @@ export const INITIAL_PRICING_PLANS: PricingPlan[] = [
   },
 ];
 
-export const DEMO_STUDENT: UserProfile = {
-  id: 'stu-demo-1',
-  name: 'Demo Aspirant [Sample UI]',
-  email: 'demo.aspirant@example.in',
-  city: 'Jaipur',
-  activeExamId: 'rpsc-ras',
-  targetExam: 'RAS',
-  role: 'student',
-  plan: 'free',
-  testsAttempted: 0,
-  averageScore: 0,
-  rank: null,
-  streakDays: 1,
-  joinedAt: 'Demo Session',
-  isSample: true,
-};
-
-export const DEMO_ADMIN: UserProfile = {
-  id: 'adm-demo-1',
-  name: 'Platform Admin',
-  email: 'admin@marulakshya.in',
-  city: 'Jaipur',
-  activeExamId: 'rpsc-ras',
-  targetExam: 'RAS',
-  role: 'admin',
-  plan: 'bundle',
-  testsAttempted: 0,
-  averageScore: 0,
-  rank: null,
-  streakDays: 1,
-  joinedAt: 'Admin Session',
-};
-
-export const INITIAL_REGISTERED_STUDENTS: UserProfile[] = [DEMO_STUDENT];
+export const INITIAL_REGISTERED_STUDENTS: UserProfile[] = [];
 
 export const INITIAL_REFERRALS: ReferralRecord[] = [
   { id: 'ref-1', referrerName: 'Sample Referrer [Sample UI]', city: 'Jaipur', code: 'SAMPLE-10', invites: 0, paidConversions: 0, rewardEarnedInr: 0, payoutStatus: 'Pending', isSample: true },
@@ -530,3 +597,27 @@ export const INITIAL_SUPPORT_TICKETS: SupportTicket[] = [
 export const INITIAL_CAMPAIGNS: CampaignItem[] = [
   { id: 'cmp-1', name: 'Jaipur Campus Outreach [Sample UI]', channel: 'Campus & Digital', region: 'Rajasthan', budgetInr: 0, signups: 0, conversions: 0, status: 'Paused', isSample: true },
 ];
+
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  siteName: 'MaruLakshya',
+  tagline: 'Rajasthan ke Har Sarkari Exam ki Taiyari, Ek Hi Jagah',
+  logoUrl: '',
+  faviconUrl: '',
+  heroHeadline: 'Rajasthan ke Har Sarkari Exam ki Taiyari, Ek Hi Jagah',
+  heroSubheadline:
+    'Verified RPSC & RSSB exam schedules, bilingual Hindi & English CBT mock tests, PYQ archives, daily state current affairs, and an AI Doubt Solver built for Rajasthan aspirants.',
+  supportEmail: 'support@marulakshya.in',
+  supportPhone: '',
+  whatsappNumber: '',
+  officeAddress: 'Jaipur, Rajasthan (Update full address & PIN in Admin Settings)',
+  telegramUrl: '',
+  youtubeUrl: '',
+  instagramUrl: '',
+  socialXUrl: '',
+  footerAbout:
+    'Dedicated Rajasthan competitive exam preparation portal for RPSC & RSSB / RSMSSB aspirants.',
+  copyrightText: '© 2026 MaruLakshya. All rights reserved.',
+  privacyPolicyUrl: '#privacy-policy',
+  termsUrl: '#terms-and-conditions',
+  refundPolicyUrl: '#refund-policy',
+};
