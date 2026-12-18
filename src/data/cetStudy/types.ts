@@ -19,6 +19,23 @@ export interface CetNoteBullet {
   pyqBadge?: string;
 }
 
+export interface CetDeepSection {
+  id: string;
+  titleEn: string;
+  titleHi: string;
+  paragraphsEn: string[];
+  paragraphsHi: string[];
+  facts?: CetNoteBullet[];
+  tables?: CetRevisionTable[];
+}
+
+export interface CetExamTrap {
+  trapEn: string;
+  trapHi: string;
+  factEn: string;
+  factHi: string;
+}
+
 export interface CetPart {
   id: string;
   partLabelEn: string;
@@ -50,6 +67,14 @@ export interface CetMcq {
   difficulty: 'Easy' | 'Moderate' | 'Hard';
 }
 
+export interface CetChapterDeepData {
+  chapterId: number;
+  deepSections: CetDeepSection[];
+  examTraps: CetExamTrap[];
+  verifiedSources: string[];
+  lastVerifiedDate: string;
+}
+
 export interface CetChapter {
   id: number;
   code: string;
@@ -64,6 +89,10 @@ export interface CetChapter {
   expectedMcqCount: number;
   parts: CetPart[];
   mcqs: CetMcq[];
+  deepSections?: CetDeepSection[];
+  examTraps?: CetExamTrap[];
+  verifiedSources?: string[];
+  lastVerifiedDate?: string;
 }
 
 export interface CetQuizScoreRecord {

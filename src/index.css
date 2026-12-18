@@ -25,6 +25,7 @@
 
     --font-display: 'Outfit', 'Noto Sans Devanagari', sans-serif;
     --font-sans: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+    --font-serif: 'Lora', 'Noto Serif Devanagari', Georgia, serif;
     --font-mono: 'JetBrains Mono', monospace;
   }
 
@@ -109,6 +110,48 @@
   .cet-prose {
     font-size: 1rem;
   }
+}
+
+/* Printed Book Mode styling */
+.cet-book-page {
+  background-color: #FFFDF8;
+  border: 1px solid #E5D9C5;
+  box-shadow: 0 2px 14px rgba(109, 26, 43, 0.04);
+}
+
+.cet-book-prose {
+  font-family: var(--font-serif);
+  line-height: 1.92;
+  color: #24211D;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+@media (min-width: 640px) {
+  .cet-book-prose {
+    text-align: justify;
+    hyphens: auto;
+  }
+}
+
+.cet-book-prose p + p {
+  margin-top: 1.05em;
+}
+
+.cet-book-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, #C59B27 25%, #C59B27 75%, transparent 100%);
+}
+
+.cet-book-dropcap::first-letter {
+  font-family: var(--font-serif);
+  font-size: 2.35rem;
+  font-weight: 700;
+  line-height: 0.9;
+  float: left;
+  padding-right: 0.45rem;
+  padding-top: 0.15rem;
+  color: #6D1A2B;
 }
 
 @media (prefers-reduced-motion: reduce) {
