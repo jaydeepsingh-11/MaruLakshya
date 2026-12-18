@@ -10,7 +10,10 @@ export const config = {
 function getSupabaseAdmin() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) return null;
+  if (!url || !serviceKey) {
+    console.warn('[VerifyPayment] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables.');
+    return null;
+  }
   return createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -32,15 +35,72 @@ function verifyRazorpaySignature({ orderId, paymentId, signature, secret }) {
   return safeEqualHex(expected, signature);
 }
 
-async function fulfillPaidOrder({ supabaseAdmin, orderId, razorpayPaymentId, paymentMethod = 'razorpay' }) {
-  const { data: order, error: orderErr } = await supabaseAdmin
-    .from('orders')
-    .select('*')
-    .eq('id', orderId)
-    .maybeSingle();
+async function findOrder({ supabaseAdmin, orderId, razorpayOrderId, userId }) {
+  const searchId = orderId || razorpayOrderId;
+  if (!searchId) {
+    return { order: null, error: { message: 'No order identifier provided' } };
+  }
 
-  if (orderErr || !order) {
-    return { status: 404, body: { error: 'Order not found.' } };
+  // 1. Try matching by id (UUID) or razorpay_order_id with user_id check
+  let query = supabaseAdmin.from('orders').select('*');
+  if (String(searchId).includes('-')) {
+    query = query.eq('id', searchId);
+  } else {
+    query = query.or(`id.eq.${searchId},razorpay_order_id.eq.${searchId}`);
+  }
+
+  if (userId) {
+    query = query.eq('user_id', userId);
+  }
+
+  let { data, error } = await query.maybeSingle();
+
+  if (error) {
+    console.error('[VerifyPayment] Supabase order query error:', {
+      message: error.message,
+      code: error.code,
+      details: error.details,
+      searchId,
+    });
+  }
+
+  // 2. Fallback: If not found with user_id constraint, try searching globally by searchId
+  if (!data) {
+    const globalQuery = supabaseAdmin
+      .from('orders')
+      .select('*')
+      .or(`id.eq.${searchId},razorpay_order_id.eq.${searchId}`);
+    
+    const globalRes = await globalQuery.maybeSingle();
+    if (globalRes.error) {
+      console.error('[VerifyPayment] Global Supabase order query error:', {
+        message: globalRes.error.message,
+        code: globalRes.error.code,
+        details: globalRes.error.details,
+        searchId,
+      });
+    }
+    data = globalRes.data;
+  }
+
+  return { order: data, error: error || null };
+}
+
+async function fulfillPaidOrder({ supabaseAdmin, orderId, razorpayPaymentId, paymentMethod = 'razorpay' }) {
+  const { order, error: orderErr } = await findOrder({
+    supabaseAdmin,
+    orderId,
+  });
+
+  if (orderErr) {
+    console.error('[VerifyPayment] fulfillPaidOrder error:', orderErr.message, orderErr.code);
+  }
+
+  if (!order) {
+    return {
+      status: 404,
+      body: { error: `Order not found for ID: ${orderId}. DB Error: ${orderErr?.message || 'None'}` },
+    };
   }
 
   // Idempotency guard: never fulfill the same order twice
@@ -66,7 +126,8 @@ async function fulfillPaidOrder({ supabaseAdmin, orderId, razorpayPaymentId, pay
     .single();
 
   if (updateErr) {
-    return { status: 500, body: { error: 'Failed to update order status.' } };
+    console.error('[VerifyPayment] Failed to update order status:', updateErr.message, updateErr.code);
+    return { status: 500, body: { error: `Failed to update order status: ${updateErr.message}` } };
   }
 
   // 1. Activate user's plan in profiles
@@ -217,11 +278,10 @@ export default async function handler(req, res) {
       const rzpOrderId = paymentEntity?.order_id;
       const rzpPaymentId = paymentEntity?.id;
       if (rzpOrderId) {
-        const { data: order } = await supabaseAdmin
-          .from('orders')
-          .select('id')
-          .eq('razorpay_order_id', rzpOrderId)
-          .maybeSingle();
+        const { order } = await findOrder({
+          supabaseAdmin,
+          razorpayOrderId: rzpOrderId,
+        });
         if (order) {
           await fulfillPaidOrder({
             supabaseAdmin,
@@ -288,16 +348,20 @@ export default async function handler(req, res) {
       });
     }
 
-    const { data: order } = await supabaseAdmin
-      .from('orders')
-      .select('*')
-      .eq('id', orderId)
-      .eq('user_id', callerId)
-      .maybeSingle();
+    const { order, error: findErr } = await findOrder({
+      supabaseAdmin,
+      orderId,
+      userId: callerId,
+    });
+
+    if (findErr) {
+      console.error('[VerifyPayment] create_razorpay_order findOrder error:', findErr.message, findErr.code);
+    }
 
     if (!order) {
-      return res.status(404).json({ error: `Order not found for ID: ${orderId}` });
+      return res.status(404).json({ error: `Order not found for ID: ${orderId}. DB Error: ${findErr?.message || 'None'}` });
     }
+
     if (order.razorpay_order_id) {
       return res.status(200).json({ razorpayOrderId: order.razorpay_order_id });
     }
@@ -356,7 +420,7 @@ export default async function handler(req, res) {
       .single();
 
     if (refundErr || !refundedOrder) {
-      return res.status(404).json({ error: 'Order not found.' });
+      return res.status(404).json({ error: `Order not found: ${orderId}` });
     }
 
     await supabaseAdmin
@@ -369,19 +433,23 @@ export default async function handler(req, res) {
 
   // Default Action: Verify Razorpay Signature & Fulfill Order
   const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = body;
-  if (!orderId) {
-    return res.status(400).json({ error: 'orderId is required.' });
+  if (!orderId && !razorpay_order_id) {
+    return res.status(400).json({ error: 'orderId or razorpay_order_id is required.' });
   }
 
-  const { data: existingOrder } = await supabaseAdmin
-    .from('orders')
-    .select('*')
-    .eq('id', orderId)
-    .eq('user_id', callerId)
-    .maybeSingle();
+  const { order: existingOrder, error: findErr } = await findOrder({
+    supabaseAdmin,
+    orderId,
+    razorpayOrderId: razorpay_order_id,
+    userId: callerId,
+  });
+
+  if (findErr) {
+    console.error('[VerifyPayment] Default action findOrder error:', findErr.message, findErr.code);
+  }
 
   if (!existingOrder) {
-    return res.status(404).json({ error: `Order not found for ID: ${orderId} and account.` });
+    return res.status(404).json({ error: `Order not found for ID: ${orderId || razorpay_order_id}. DB Error: ${findErr?.message || 'None'}` });
   }
 
   // Zero-rupee checkout covered 100% by coupon/wallet
@@ -402,12 +470,13 @@ export default async function handler(req, res) {
     });
   }
 
-  if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+  const resolvedRzpOrderId = razorpay_order_id || existingOrder.razorpay_order_id;
+  if (!resolvedRzpOrderId || !razorpay_payment_id || !razorpay_signature) {
     return res.status(400).json({ error: 'Missing Razorpay payment signature fields.' });
   }
 
   const isValid = verifyRazorpaySignature({
-    orderId: razorpay_order_id,
+    orderId: resolvedRzpOrderId,
     paymentId: razorpay_payment_id,
     signature: razorpay_signature,
     secret: razorpaySecret,

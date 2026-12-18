@@ -386,6 +386,7 @@ export async function registerWithSupabase(params: {
       ? params.referredByCode.trim().toUpperCase()
       : null;
 
+  const isAdminEmail = params.email.toLowerCase() === 'vayaraofficial@gmail.com';
   const profilePayload: ProfileRow = {
     id: authUser.id,
     full_name: params.fullName,
@@ -393,7 +394,7 @@ export async function registerWithSupabase(params: {
     city: params.city,
     active_exam_id: params.activeExamId,
     target_exam: params.targetExam,
-    role: 'student',
+    role: isAdminEmail ? 'admin' : 'student',
     plan: 'free',
     referral_code: referralCode,
     referred_by_code: cleanReferredBy,
@@ -451,6 +452,9 @@ export async function loginWithSupabase(params: {
   }
 
   let profile = await fetchProfileById(data.user.id);
+  const userEmail = (data.user.email || params.email || '').toLowerCase();
+  const isAdminEmail = userEmail === 'vayaraofficial@gmail.com';
+
   if (!profile) {
     const meta = (data.user.user_metadata || {}) as Record<string, string | undefined>;
     const fallbackName = meta.full_name || data.user.email?.split('@')[0] || 'Aspirant';
@@ -461,7 +465,7 @@ export async function loginWithSupabase(params: {
       city: meta.city || 'Jaipur',
       active_exam_id: meta.active_exam_id || 'rpsc-ras',
       target_exam: 'RAS',
-      role: 'student',
+      role: isAdminEmail ? 'admin' : 'student',
       plan: 'free',
       referral_code: generateReferralCode(fallbackName, data.user.id),
       referred_by_code: meta.referred_by_code || null,
@@ -471,10 +475,16 @@ export async function loginWithSupabase(params: {
     };
     await supabase.from('profiles').upsert(fallbackRow, { onConflict: 'id' });
     profile = mapProfileRow(fallbackRow);
-  } else if (!profile.referralCode) {
-    const nextCode = generateReferralCode(profile.name, profile.id);
-    await supabase.from('profiles').update({ referral_code: nextCode }).eq('id', profile.id);
-    profile = { ...profile, referralCode: nextCode };
+  } else {
+    if (isAdminEmail && profile.role !== 'admin') {
+      await supabase.from('profiles').update({ role: 'admin' }).eq('id', profile.id);
+      profile = { ...profile, role: 'admin' };
+    }
+    if (!profile.referralCode) {
+      const nextCode = generateReferralCode(profile.name, profile.id);
+      await supabase.from('profiles').update({ referral_code: nextCode }).eq('id', profile.id);
+      profile = { ...profile, referralCode: nextCode };
+    }
   }
 
   return { user: profile, token: data.session.access_token };
