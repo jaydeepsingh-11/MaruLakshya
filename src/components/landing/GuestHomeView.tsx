@@ -12,6 +12,7 @@ import {
   FileText,
   Globe,
   Layers,
+  Lock,
   Mail,
   MapPin,
   Menu,
@@ -67,6 +68,7 @@ interface GuestHomeViewProps {
   onLaunchTest: (test: MockTestItem, exam?: ExamItem) => void;
   onOpenCetHub?: () => void;
   onJoinWatchlist?: (exam: ExamItem) => void;
+  hasProAccess?: boolean;
 }
 
 type TabRoute = 'home' | 'exams' | 'mocks' | 'pyqs' | 'current-affairs' | 'pricing';
@@ -84,6 +86,7 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
   onLaunchTest,
   onOpenCetHub,
   onJoinWatchlist,
+  hasProAccess = false,
 }) => {
   const { t, isHi } = useLanguage();
   const [activeTab, setActiveTab] = useState<TabRoute>('home');
@@ -740,81 +743,104 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {publishedMocks.map((test) => (
-                <div
-                  key={test.id}
-                  className="bg-[#FAF3E8]/95 backdrop-blur-sm border border-[#D4AF37]/40 hover:border-[#9E3A1E] rounded-2xl p-6 shadow-md flex flex-col justify-between gap-6 transition-all"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs text-[#5C3A28] font-semibold">
-                      <span className="text-[#9E3A1E] font-extrabold">
-                        {test.examCode} ·{' '}
-                        {test.type === 'sectional'
-                          ? isHi
-                            ? 'विषयवार टेस्ट'
-                            : 'Sectional Test'
-                          : isHi
-                            ? 'द्विभाषी मॉक'
-                            : 'Bilingual Mock'}
-                      </span>
-                      <span className="bg-[#EFE0C9] px-2 py-0.5 rounded-md text-[#2C1810]">
-                        {test.isFree ? (isHi ? 'निःशुल्क' : 'FREE') : isHi ? 'प्रीमियम' : 'PRO'} ·{' '}
-                        {localizeStatus(test.difficulty, isHi)}
-                      </span>
+              {publishedMocks.map((test) => {
+                const isFreeTest = test.id === 'cet-g-mock-free-1' && test.isFree !== false;
+                const isLocked = !isFreeTest && !hasProAccess;
+                return (
+                  <div
+                    key={test.id}
+                    className={`bg-[#FAF3E8]/95 backdrop-blur-sm border rounded-2xl p-6 shadow-md flex flex-col justify-between gap-6 transition-all ${
+                      isLocked
+                        ? 'border-[#D4AF37]/70 hover:border-[#B45309]'
+                        : 'border-[#D4AF37]/40 hover:border-[#9E3A1E]'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between text-xs text-[#5C3A28] font-semibold gap-2">
+                        <span className="text-[#9E3A1E] font-extrabold">
+                          {test.examCode} ·{' '}
+                          {test.type === 'sectional'
+                            ? isHi
+                              ? 'विषयवार टेस्ट'
+                              : 'Sectional Test'
+                            : isHi
+                              ? 'द्विभाषी मॉक'
+                              : 'Bilingual Mock'}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-md inline-flex items-center gap-1 ${
+                            isFreeTest
+                              ? 'bg-[#DCFCE7] text-[#166534]'
+                              : 'bg-[#FEF3C7] text-[#92400E]'
+                          }`}
+                        >
+                          {!isFreeTest && <Lock className="w-3 h-3" />}
+                          {isFreeTest ? (isHi ? 'निःशुल्क' : 'FREE') : isHi ? 'प्रीमियम' : 'PRO'} ·{' '}
+                          {localizeStatus(test.difficulty, isHi)}
+                        </span>
+                      </div>
+                      <h3 className="text-lg font-extrabold text-[#2C1810]">
+                        {isHi ? test.titleHi : test.title}
+                      </h3>
+                      <div className="flex items-center gap-4 pt-2 text-xs text-[#5C3A28] tabular-nums font-semibold">
+                        <span className="flex items-center gap-1">
+                          <BookOpen className="w-3.5 h-3.5 text-[#9E3A1E]" />
+                          {test.questionsCount} {isHi ? 'प्रश्न' : 'Qs'}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5 text-[#9E3A1E]" />
+                          {test.durationMinutes} {isHi ? 'मिनट' : 'Mins'}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Award className="w-3.5 h-3.5 text-[#9E3A1E]" />
+                          {test.totalMarks} {isHi ? 'अंक' : 'Marks'}
+                        </span>
+                      </div>
                     </div>
-                    <h3 className="text-lg font-extrabold text-[#2C1810]">
-                      {isHi ? test.titleHi : test.title}
-                    </h3>
-                    <div className="flex items-center gap-4 pt-2 text-xs text-[#5C3A28] tabular-nums font-semibold">
-                      <span className="flex items-center gap-1">
-                        <BookOpen className="w-3.5 h-3.5 text-[#9E3A1E]" />
-                        {test.questionsCount} {isHi ? 'प्रश्न' : 'Qs'}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-[#9E3A1E]" />
-                        {test.durationMinutes} {isHi ? 'मिनट' : 'Mins'}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Award className="w-3.5 h-3.5 text-[#9E3A1E]" />
-                        {test.totalMarks} {isHi ? 'अंक' : 'Marks'}
-                      </span>
-                    </div>
-                  </div>
 
-                  <div className="flex items-center gap-2.5 pt-2 border-t border-[#D4AF37]/30">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onLaunchTest(
-                          test,
-                          liveExams.find(
-                            (ex) => ex.id === test.examId || ex.code === test.examCode
+                    <div className="flex items-center gap-2.5 pt-2 border-t border-[#D4AF37]/30">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onLaunchTest(
+                            test,
+                            liveExams.find(
+                              (ex) => ex.id === test.examId || ex.code === test.examCode
+                            )
                           )
-                        )
-                      }
-                      className="flex-1 py-3 px-4 text-xs font-bold bg-[#9E3A1E] hover:bg-[#853018] text-white rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs"
-                    >
-                      <Play className="w-4 h-4" />
-                      <span>
-                        {test.isFree
-                          ? isHi
-                            ? 'निःशुल्क हल करें'
-                            : 'Attempt Free'
-                          : isHi
-                            ? 'टेस्ट खोलें'
-                            : 'Open Test'}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenAuth('register', test.examCode)}
-                      className="py-3 px-3 text-xs font-bold border border-[#D4AF37]/40 bg-white hover:bg-[#EFE0C9] text-[#6D1A2B] rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      {isHi ? 'स्कोर सहेजें' : 'Save Score'}
-                    </button>
+                        }
+                        className={`flex-1 py-3 px-4 text-xs font-bold text-white rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs ${
+                          isLocked
+                            ? 'bg-[#B45309] hover:bg-[#92400E]'
+                            : 'bg-[#9E3A1E] hover:bg-[#853018]'
+                        }`}
+                      >
+                        {isLocked ? <Lock className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                        <span>
+                          {isLocked
+                            ? isHi
+                              ? 'अनलॉक करें (PRO)'
+                              : 'Unlock PRO'
+                            : isFreeTest
+                              ? isHi
+                                ? 'निःशुल्क हल करें'
+                                : 'Attempt Free'
+                              : isHi
+                                ? 'टेस्ट खोलें'
+                                : 'Open Test'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenAuth('register', test.examCode)}
+                        className="py-3 px-3 text-xs font-bold border border-[#D4AF37]/40 bg-white hover:bg-[#EFE0C9] text-[#6D1A2B] rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        {isHi ? 'स्कोर सहेजें' : 'Save Score'}
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </main>

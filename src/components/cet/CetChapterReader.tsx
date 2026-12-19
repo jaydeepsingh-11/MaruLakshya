@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ChevronUp,
   List,
+  Lock,
   Play,
   ShieldCheck,
   Sparkles,
@@ -36,6 +37,7 @@ interface CetChapterReaderProps {
   chapter: CetChapter;
   completedChapterIds: number[];
   langView: CetLangView;
+  hasProAccess?: boolean;
   onChangeLangView: (next: CetLangView) => void;
   onSelectChapter: (chapterId: number) => void;
   onToggleComplete: (chapterId: number) => void;
@@ -288,6 +290,7 @@ export const CetChapterReader: React.FC<CetChapterReaderProps> = ({
   chapter,
   completedChapterIds,
   langView,
+  hasProAccess = false,
   onChangeLangView,
   onSelectChapter,
   onToggleComplete,
@@ -473,13 +476,16 @@ export const CetChapterReader: React.FC<CetChapterReaderProps> = ({
               {CET_CHAPTERS.map((ch) => {
                 const active = ch.id === chapter.id;
                 const done = completedChapterIds.includes(ch.id);
+                const locked = ch.id > 1 && !hasProAccess;
                 return (
                   <div
                     key={ch.id}
                     className={`rounded-xl border transition-colors ${
                       active
                         ? 'border-[#6D1A2B] bg-[#FFFFFF]'
-                        : 'border-[#E5D9C5] bg-[#F8F4EC]'
+                        : locked
+                          ? 'border-[#C59B27]/50 bg-[#FFFBEB]'
+                          : 'border-[#E5D9C5] bg-[#F8F4EC]'
                     }`}
                   >
                     <button
@@ -491,8 +497,17 @@ export const CetChapterReader: React.FC<CetChapterReaderProps> = ({
                       className="w-full min-h-[48px] px-3 py-2.5 flex items-start justify-between gap-2 text-left cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <p className="text-[11px] font-bold text-[#B84A39]">
-                          {showHi ? `अध्याय ${ch.id}` : `Chapter ${ch.id}`} · {ch.mcqs.length} MCQs
+                        <p className="text-[11px] font-bold text-[#B84A39] flex items-center gap-1.5 flex-wrap">
+                          <span>{showHi ? `अध्याय ${ch.id}` : `Chapter ${ch.id}`} · {ch.mcqs.length} MCQs</span>
+                          {ch.id === 1 ? (
+                            <span className="px-1.5 py-0.5 rounded bg-[#1F5C3A]/15 text-[#1F5C3A] text-[9px] font-bold">
+                              {showHi ? 'FREE' : 'FREE'}
+                            </span>
+                          ) : locked ? (
+                            <span className="px-1.5 py-0.5 rounded bg-[#C59B27]/20 text-[#854D0E] text-[9px] font-bold inline-flex items-center gap-0.5">
+                              <Lock className="w-2.5 h-2.5" /> PRO
+                            </span>
+                          ) : null}
                         </p>
                         <p className="text-xs font-bold text-[#1F2421] break-words whitespace-normal">
                           {showHi ? ch.titleHi : ch.titleEn}
@@ -962,23 +977,40 @@ export const CetChapterReader: React.FC<CetChapterReaderProps> = ({
           <div className="hidden sm:block" />
         )}
 
-        {nextChapter && (
-          <button
-            type="button"
-            onClick={() => onSelectChapter(nextChapter.id)}
-            className="min-h-[48px] px-4 py-2.5 rounded-xl border border-[#6D1A2B] bg-[#6D1A2B] hover:bg-[#541220] text-[#FDFBF7] text-right flex items-center justify-end gap-2.5 cursor-pointer min-w-0"
-          >
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold text-[#F3ECE1]/80">
-                {showHi ? 'अगला अध्याय' : 'Next Chapter'}
-              </p>
-              <p className="text-xs sm:text-sm font-bold truncate">
-                {showHi ? nextChapter.titleHi : nextChapter.titleEn}
-              </p>
-            </div>
-            <ChevronRight className="w-4 h-4 shrink-0" />
-          </button>
-        )}
+        {nextChapter && (() => {
+          const nextLocked = nextChapter.id > 1 && !hasProAccess;
+          return (
+            <button
+              type="button"
+              onClick={() => onSelectChapter(nextChapter.id)}
+              className={`min-h-[48px] px-4 py-2.5 rounded-xl border text-right flex items-center justify-end gap-2.5 cursor-pointer min-w-0 ${
+                nextLocked
+                  ? 'border-[#C59B27] bg-[#C59B27] hover:bg-[#B45309] text-white'
+                  : 'border-[#6D1A2B] bg-[#6D1A2B] hover:bg-[#541220] text-[#FDFBF7]'
+              }`}
+            >
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold text-[#F3ECE1]/90">
+                  {nextLocked
+                    ? showHi
+                      ? 'अनलॉक करें (प्रीमियम)'
+                      : 'Unlock Next Chapter (PRO)'
+                    : showHi
+                      ? 'अगला अध्याय'
+                      : 'Next Chapter'}
+                </p>
+                <p className="text-xs sm:text-sm font-bold truncate">
+                  {showHi ? nextChapter.titleHi : nextChapter.titleEn}
+                </p>
+              </div>
+              {nextLocked ? (
+                <Lock className="w-4 h-4 shrink-0" />
+              ) : (
+                <ChevronRight className="w-4 h-4 shrink-0" />
+              )}
+            </button>
+          );
+        })()}
       </div>
     </div>
   );

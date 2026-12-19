@@ -3,6 +3,7 @@ import {
   Bookmark,
   BookOpen,
   CheckCircle2,
+  Lock,
   Play,
   Search,
   Trophy,
@@ -20,6 +21,8 @@ interface CetSearchAndBookmarksProps {
   mode: 'search' | 'bookmarks';
   langView: CetLangView;
   progress: CetProgressState;
+  hasProAccess?: boolean;
+  onRequireUnlock?: (chapterId: number) => void;
   onOpenChapter: (chapterId: number) => void;
   onToggleBookmark: (mcqId: string) => void;
   onLaunchCustomQuiz: (
@@ -35,6 +38,8 @@ export const CetSearchAndBookmarks: React.FC<CetSearchAndBookmarksProps> = ({
   mode,
   langView,
   progress,
+  hasProAccess = false,
+  onRequireUnlock,
   onOpenChapter,
   onToggleBookmark,
   onLaunchCustomQuiz,
@@ -252,36 +257,69 @@ export const CetSearchAndBookmarks: React.FC<CetSearchAndBookmarksProps> = ({
                 : 'Only PYQs'}
           </button>
 
-          {filteredMcqs.length > 0 && (
-            <button
-              type="button"
-              onClick={() =>
-                onLaunchCustomQuiz(
-                  mode === 'bookmarks'
-                    ? 'Bookmarked MCQs Practice'
-                    : onlyPyqs
-                      ? 'PYQ Special 5-Option Quiz'
-                      : 'Filtered MCQs Practice',
-                  mode === 'bookmarks'
-                    ? 'बुकमार्क प्रश्न अभ्यास'
-                    : onlyPyqs
-                      ? 'PYQ विशेष 5-विकल्प क्विज़'
-                      : 'फ़िल्टर किए गए प्रश्न',
-                  filteredMcqs.slice(0, 40),
-                  mode === 'bookmarks' ? 'bookmarks' : onlyPyqs ? 'pyq' : 'all',
-                  'practice'
-                )
-              }
-              className="min-h-[44px] px-4 rounded-xl bg-[#6D1A2B] hover:bg-[#541220] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer sm:ml-auto"
-            >
-              <Play className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                {showHi
-                  ? `क्विज़ शुरू करें (${Math.min(40, filteredMcqs.length)})`
-                  : `Launch Quiz (${Math.min(40, filteredMcqs.length)})`}
-              </span>
-            </button>
-          )}
+          {filteredMcqs.length > 0 && (() => {
+            const quizSlice = hasProAccess
+              ? filteredMcqs.slice(0, 40)
+              : filteredMcqs.filter((m) => m.chapterId === 1).slice(0, 40);
+            const isQuizLocked = !hasProAccess && quizSlice.length === 0;
+            return (
+              <button
+                type="button"
+                onClick={() => {
+                  if (isQuizLocked) {
+                    const targetCh = selectedChapter === 'all' ? 2 : selectedChapter;
+                    onRequireUnlock?.(targetCh);
+                    return;
+                  }
+                  onLaunchCustomQuiz(
+                    mode === 'bookmarks'
+                      ? 'Bookmarked MCQs Practice'
+                      : onlyPyqs
+                        ? 'PYQ Special 5-Option Quiz'
+                        : hasProAccess
+                          ? 'Filtered MCQs Practice'
+                          : 'Chapter 1 Free MCQs Practice',
+                    mode === 'bookmarks'
+                      ? 'बुकमार्क प्रश्न अभ्यास'
+                      : onlyPyqs
+                        ? 'PYQ विशेष 5-विकल्प क्विज़'
+                        : hasProAccess
+                          ? 'फ़िल्टर किए गए प्रश्न'
+                          : 'अध्याय 1 निःशुल्क अभ्यास',
+                    quizSlice,
+                    mode === 'bookmarks'
+                      ? 'bookmarks'
+                      : onlyPyqs
+                        ? 'pyq'
+                        : hasProAccess
+                          ? 'all'
+                          : 1,
+                    'practice'
+                  );
+                }}
+                className={`min-h-[44px] px-4 rounded-xl text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer sm:ml-auto ${
+                  isQuizLocked
+                    ? 'bg-[#C59B27] hover:bg-[#B45309]'
+                    : 'bg-[#6D1A2B] hover:bg-[#541220]'
+                }`}
+              >
+                {isQuizLocked ? (
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Play className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>
+                  {isQuizLocked
+                    ? showHi
+                      ? 'अनलॉक कर क्विज़ दें (PRO)'
+                      : 'Unlock Quiz (PRO)'
+                    : showHi
+                      ? `क्विज़ शुरू करें (${quizSlice.length})`
+                      : `Launch Quiz (${quizSlice.length})`}
+                </span>
+              </button>
+            );
+          })()}
         </div>
       </div>
 
@@ -294,28 +332,51 @@ export const CetSearchAndBookmarks: React.FC<CetSearchAndBookmarksProps> = ({
               : `Matching Chapters & Tables (${matchingChapters.length})`}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {matchingChapters.map((ch) => (
-              <button
-                key={ch.id}
-                type="button"
-                onClick={() => onOpenChapter(ch.id)}
-                className="min-h-[56px] p-4 rounded-2xl border border-[#E5D9C5] bg-[#FFFFFF] hover:border-[#6D1A2B] text-left space-y-1 cursor-pointer min-w-0"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-[#B84A39]">{ch.code}</span>
-                  {progress.completedChapterIds.includes(ch.id) && (
-                    <CheckCircle2 className="w-4 h-4 text-[#1F5C3A] shrink-0" />
-                  )}
-                </div>
-                <p className="text-sm font-bold text-[#1F2421] break-words whitespace-normal">
-                  {showHi ? ch.titleHi : ch.titleEn}
-                </p>
-                <p className="text-xs text-[#5C5346] inline-flex items-center gap-1">
-                  <BookOpen className="w-3.5 h-3.5 text-[#6D1A2B]" />
-                  {showHi ? 'नोट्स पढ़ें' : 'Open Chapter Reader'}
-                </p>
-              </button>
-            ))}
+            {matchingChapters.map((ch) => {
+              const locked = ch.id > 1 && !hasProAccess;
+              return (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => onOpenChapter(ch.id)}
+                  className={`min-h-[56px] p-4 rounded-2xl border text-left space-y-1 cursor-pointer min-w-0 ${
+                    locked
+                      ? 'border-[#C59B27]/60 bg-[#FFFBEB] hover:border-[#B45309]'
+                      : 'border-[#E5D9C5] bg-[#FFFFFF] hover:border-[#6D1A2B]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-[#B84A39]">{ch.code}</span>
+                    {locked ? (
+                      <span className="px-1.5 py-0.5 rounded bg-[#C59B27]/20 text-[#854D0E] text-[10px] font-bold inline-flex items-center gap-1">
+                        <Lock className="w-2.5 h-2.5" /> PRO
+                      </span>
+                    ) : (
+                      progress.completedChapterIds.includes(ch.id) && (
+                        <CheckCircle2 className="w-4 h-4 text-[#1F5C3A] shrink-0" />
+                      )
+                    )}
+                  </div>
+                  <p className="text-sm font-bold text-[#1F2421] break-words whitespace-normal">
+                    {showHi ? ch.titleHi : ch.titleEn}
+                  </p>
+                  <p className="text-xs text-[#5C5346] inline-flex items-center gap-1">
+                    {locked ? (
+                      <Lock className="w-3.5 h-3.5 text-[#854D0E]" />
+                    ) : (
+                      <BookOpen className="w-3.5 h-3.5 text-[#6D1A2B]" />
+                    )}
+                    {locked
+                      ? showHi
+                        ? 'प्रीमियम अनलॉक करें'
+                        : 'Unlock Chapter (PRO)'
+                      : showHi
+                        ? 'नोट्स पढ़ें'
+                        : 'Open Chapter Reader'}
+                  </p>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -353,16 +414,28 @@ export const CetSearchAndBookmarks: React.FC<CetSearchAndBookmarksProps> = ({
           <div className="space-y-3">
             {filteredMcqs.slice(0, 50).map((m) => {
               const saved = progress.bookmarkedMcqIds.includes(m.id);
+              const isMcqLocked = m.chapterId > 1 && !hasProAccess;
               return (
                 <div
                   key={m.id}
-                  className="rounded-2xl border border-[#E5D9C5] bg-[#FFFFFF] p-4 space-y-2 min-w-0"
+                  className={`rounded-2xl border bg-[#FFFFFF] p-4 space-y-2 min-w-0 ${
+                    isMcqLocked ? 'border-[#C59B27]/60' : 'border-[#E5D9C5]'
+                  }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[11px] font-bold text-[#6D1A2B]">
                         Ch {m.chapterId}
                       </span>
+                      {m.chapterId === 1 ? (
+                        <span className="px-2 py-0.5 rounded-md bg-[#1F5C3A]/15 text-[#1F5C3A] text-[10px] font-bold">
+                          FREE
+                        </span>
+                      ) : isMcqLocked ? (
+                        <span className="px-2 py-0.5 rounded-md bg-[#C59B27]/20 text-[#854D0E] text-[10px] font-bold inline-flex items-center gap-1">
+                          <Lock className="w-2.5 h-2.5" /> PRO
+                        </span>
+                      ) : null}
                       {m.pyqBadge && (
                         <span className="px-2 py-0.5 rounded-md bg-[#C59B27]/15 border border-[#C59B27]/40 text-[#6D1A2B] text-[10px] font-bold">
                           {m.pyqBadge}
@@ -386,13 +459,28 @@ export const CetSearchAndBookmarks: React.FC<CetSearchAndBookmarksProps> = ({
                     content={showHi ? m.questionHi : m.questionEn}
                     className="text-sm font-bold text-[#1F2421]"
                   />
-                  <p className="text-xs text-[#1F5C3A] font-semibold break-words whitespace-normal">
-                    {showHi ? 'सही उत्तर: ' : 'Ans: '}
-                    <FormattedText
-                      inline
-                      content={showHi ? m.optionsHi[m.correctIndex] : m.optionsEn[m.correctIndex]}
-                    />
-                  </p>
+                  {isMcqLocked ? (
+                    <button
+                      type="button"
+                      onClick={() => onRequireUnlock?.(m.chapterId)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFBEB] border border-[#C59B27] text-[#854D0E] text-xs font-bold cursor-pointer hover:bg-[#FEF3C7]"
+                    >
+                      <Lock className="w-3 h-3" />
+                      <span>
+                        {showHi
+                          ? 'उत्तर व व्याख्या देखने हेतु PRO अनलॉक करें'
+                          : 'Unlock PRO to view answer & explanation'}
+                      </span>
+                    </button>
+                  ) : (
+                    <p className="text-xs text-[#1F5C3A] font-semibold break-words whitespace-normal">
+                      {showHi ? 'सही उत्तर: ' : 'Ans: '}
+                      <FormattedText
+                        inline
+                        content={showHi ? m.optionsHi[m.correctIndex] : m.optionsEn[m.correctIndex]}
+                      />
+                    </p>
+                  )}
                 </div>
               );
             })}

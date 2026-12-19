@@ -73,9 +73,17 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
 
   const showHi = langView === 'hi' || langView === 'both';
 
+  const hasProAccess = Boolean(
+    currentUser &&
+      (currentUser.role === 'admin' || (currentUser.plan && currentUser.plan !== 'free'))
+  );
+
+  const safeContinueChapterId = hasProAccess ? progress.lastReadChapterId || 1 : 1;
+
   const activeChapter = useMemo(
-    () => getCetChapterById(activeChapterId) || CET_CHAPTERS[0],
-    [activeChapterId]
+    () =>
+      getCetChapterById(hasProAccess ? activeChapterId : 1) || CET_CHAPTERS[0],
+    [activeChapterId, hasProAccess]
   );
 
   const pyqCount = useMemo(
@@ -84,16 +92,8 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
   );
 
   const openChapter = (id: number) => {
-    if (!currentUser) {
-      if (onOpenAuth) {
-        onOpenAuth('login');
-      } else {
-        setLockedChapterTarget(id);
-      }
-      return;
-    }
-    // Chapter 1 is free for authenticated users. Chapters 2-9 require a Pro/Single/Bundle plan.
-    if (id > 1 && (!currentUser.plan || currentUser.plan === 'free')) {
+    // ONLY Chapter 1 is FREE. Chapters 2–9 strictly require a paid plan.
+    if (id > 1 && !hasProAccess) {
       setLockedChapterTarget(id);
       return;
     }
@@ -110,6 +110,12 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
     chapterId: number | 'all' | 'pyq' | 'bookmarks',
     mode: 'practice' | 'exam'
   ) => {
+    const hasLockedMcq = mcqs.some((m) => m.chapterId > 1);
+    if (!hasProAccess && (chapterId === 'all' || chapterId === 'pyq' || hasLockedMcq || (typeof chapterId === 'number' && chapterId > 1))) {
+      const targetCh = typeof chapterId === 'number' && chapterId > 1 ? chapterId : 2;
+      setLockedChapterTarget(targetCh);
+      return;
+    }
     setQuizPayload({ titleEn, titleHi, chapterId, mcqs, mode });
     setScreen('quiz');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -121,6 +127,10 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
     customCount?: number,
     pyqOnly?: boolean
   ) => {
+    if (chapterId > 1 && !hasProAccess) {
+      setLockedChapterTarget(chapterId);
+      return;
+    }
     const ch = getCetChapterById(chapterId);
     if (!ch) return;
     const selected = selectCustomTestQuestions(
@@ -139,6 +149,10 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
   };
 
   const startFullPyqMock = () => {
+    if (!hasProAccess) {
+      setLockedChapterTarget(2);
+      return;
+    }
     const pyqs = ALL_CET_MCQS.filter((m) => Boolean(m.pyqBadge));
     launchQuiz(
       'Rajasthan CET 2026 — PYQ Special Mock',
@@ -292,26 +306,38 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <button
                   type="button"
-                  onClick={() => openChapter(progress.lastReadChapterId || 1)}
+                  onClick={() => openChapter(safeContinueChapterId)}
                   className="flex-1 min-h-[46px] px-4 rounded-xl bg-[#6D1A2B] hover:bg-[#541220] text-[#FDFBF7] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <BookOpen className="w-4 h-4 shrink-0" />
                   <span>
                     {showHi
-                      ? `अध्याय ${progress.lastReadChapterId || 1} से पढ़ना जारी रखें`
-                      : `Continue Chapter ${progress.lastReadChapterId || 1}`}
+                      ? hasProAccess
+                        ? `अध्याय ${safeContinueChapterId} से पढ़ना जारी रखें`
+                        : 'अध्याय 1 निःशुल्क पढ़ें (Free)'
+                      : hasProAccess
+                        ? `Continue Chapter ${safeContinueChapterId}`
+                        : 'Read Chapter 1 (Free)'}
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={startFullPyqMock}
-                  className="flex-1 min-h-[46px] px-4 rounded-xl border border-[#B84A39] bg-[#FDFBF7] hover:bg-[#F3ECE1] text-[#B84A39] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                  className={`flex-1 min-h-[46px] px-4 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer ${
+                    hasProAccess
+                      ? 'border-[#B84A39] bg-[#FDFBF7] hover:bg-[#F3ECE1] text-[#B84A39]'
+                      : 'border-[#C59B27] bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#854D0E]'
+                  }`}
                 >
-                  <Sparkles className="w-4 h-4 shrink-0" />
+                  {hasProAccess ? (
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <Lock className="w-4 h-4 shrink-0" />
+                  )}
                   <span>
                     {showHi
-                      ? `PYQ विशेष OMR मॉक (${Math.min(50, pyqCount)} Qs)`
-                      : `PYQ Special OMR Mock (${Math.min(50, pyqCount)} Qs)`}
+                      ? `PYQ विशेष OMR मॉक (${Math.min(50, pyqCount)} Qs)${hasProAccess ? '' : ' · PRO'}`
+                      : `PYQ Special OMR Mock (${Math.min(50, pyqCount)} Qs)${hasProAccess ? '' : ' · PRO'}`}
                   </span>
                 </button>
               </div>
@@ -370,7 +396,7 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {CET_CHAPTERS.map((ch) => {
                   const done = progress.completedChapterIds.includes(ch.id);
-                  const isLocked = ch.id > 1 && (!currentUser || !currentUser.plan || currentUser.plan === 'free');
+                  const isLocked = ch.id > 1 && !hasProAccess;
                   return (
                     <div
                       key={ch.id}
@@ -473,6 +499,7 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
             chapter={activeChapter}
             completedChapterIds={progress.completedChapterIds}
             langView={langView}
+            hasProAccess={hasProAccess}
             onChangeLangView={setLangView}
             onSelectChapter={openChapter}
             onToggleComplete={handleToggleChapterDone}
@@ -502,6 +529,8 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
             mode={screen}
             langView={langView}
             progress={progress}
+            hasProAccess={hasProAccess}
+            onRequireUnlock={(chId) => setLockedChapterTarget(chId)}
             onOpenChapter={openChapter}
             onToggleBookmark={handleToggleBookmark}
             onLaunchCustomQuiz={launchQuiz}
@@ -571,18 +600,14 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
 
             <div className="space-y-1.5">
               <h3 className="text-lg font-bold text-[#7C2D12]">
-                {!currentUser
-                  ? (showHi ? 'लॉगिन आवश्यक है (Login Required)' : 'Login Required')
-                  : (showHi ? `अध्याय ${lockedChapterTarget} प्रीमियम है` : `Chapter ${lockedChapterTarget} is Premium Locked`)}
+                {showHi
+                  ? `अध्याय ${lockedChapterTarget} एवं प्रीमियम सेट लॉक हैं`
+                  : `Chapter ${lockedChapterTarget} & Premium Content Locked`}
               </h3>
               <p className="text-xs sm:text-sm text-[#5C3A28] leading-relaxed">
-                {!currentUser
-                  ? (showHi
-                      ? 'अध्याय 1 (निःशुल्क) समेत सभी अध्यायों को एक्सेस करने के लिए कृपया पहले निःशुल्क लॉगिन या रजिस्टर करें।'
-                      : 'Please login or register to access Chapter 1 (Free) and all exam chapters.')
-                  : (showHi
-                      ? 'अध्याय 1 पूरी तरह निःशुल्क है। अध्याय 2 से 9 तक सभी अध्यायों और 280 OMR प्रश्नों को अनलॉक करने के लिए सिंगल या बंडल प्लान अपग्रेड करें।'
-                      : 'Chapter 1 is free. Chapters 2 to 9 and all 280 OMR MCQs require upgrading to Single Exam or Bundle Plan.')}
+                {showHi
+                  ? 'केवल 1 मॉक टेस्ट (Mock #01) और केवल अध्याय 1 निःशुल्क है। अध्याय 2 से 9, सभी प्रीमियम मॉक टेस्ट, विषयवार टेस्ट और PYQ विशेष मॉक अनलॉक करने के लिए प्रीमियम प्लान अपग्रेड करें।'
+                  : 'Only Mock Test #01 and Chapter 1 are free. Chapters 2 to 9, all additional mock tests, sectional tests, and the PYQ Special Mock require a Premium plan.'}
               </p>
             </div>
 
@@ -596,15 +621,19 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
                   }}
                   className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <span>{showHi ? 'लॉगिन / रजिस्टर करें' : 'Login / Register Now'}</span>
+                  <span>{showHi ? 'अनलॉक हेतु लॉगिन / रजिस्टर करें' : 'Login / Register to Upgrade'}</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => {
                     setLockedChapterTarget(null);
-                    if (onSelectPaidPlanForCheckout && pricingPlans && pricingPlans.length > 1) {
-                      onSelectPaidPlanForCheckout(pricingPlans[1]);
+                    const paidPlan =
+                      pricingPlans?.find((p) => p.priceInr > 0 && p.id === 'single') ||
+                      pricingPlans?.find((p) => p.priceInr > 0) ||
+                      pricingPlans?.[1];
+                    if (onSelectPaidPlanForCheckout && paidPlan) {
+                      onSelectPaidPlanForCheckout(paidPlan);
                     }
                   }}
                   className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"

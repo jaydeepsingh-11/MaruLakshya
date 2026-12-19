@@ -20,6 +20,7 @@ import {
   Home,
   Languages,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
   MessageSquare,
@@ -810,7 +811,13 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
           </section>
 
           {activeTab === 'cet-study' && (
-            <CetStudyHub embedded />
+            <CetStudyHub
+              embedded
+              currentUser={user}
+              pricingPlans={pricingPlans}
+              onSelectPaidPlanForCheckout={onSelectPaidPlanForCheckout}
+              onBackToApp={() => setActiveTab('overview')}
+            />
           )}
 
           {activeTab === 'overview' && (
@@ -1423,88 +1430,108 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-                  {activeExamTests.map((test) => (
-                    <div
-                      key={test.id}
-                      className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
-                    >
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between text-xs text-[#7C2D12]/80 gap-2">
-                          <span className="font-semibold text-[#C2410C]">
-                            {activeExam.code} ·{' '}
-                            {test.type === 'pyq'
-                              ? isHi
-                                ? 'PYQ सेट'
-                                : 'PYQ Set'
-                              : test.type === 'sectional'
-                                ? isHi
-                                  ? 'विषयवार टेस्ट'
-                                  : 'Sectional Test'
-                                : test.type === 'remedial'
-                                  ? isHi
-                                    ? 'सुधार ड्रिल'
-                                    : 'Remedial Drill'
-                                  : isHi
-                                    ? 'पूर्ण मॉक'
-                                    : 'Full Mock'}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                              test.isFree
-                                ? 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'
-                                : 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]'
-                            }`}
-                          >
-                            {test.isFree ? t('free') : t('pro')} · {activeExam.mode}
-                          </span>
-                        </div>
-
-                        <h3 className="text-base font-bold text-[#29150B]">
-                          {localizeCommonText(testLang === 'hi' ? test.titleHi : test.title, testLang === 'hi')}
-                        </h3>
-
-                        {test.description && (
-                          <FormattedText
-                            content={localizeCommonText(test.description, isHi)}
-                            className="text-[11px] text-[#5C3A28]"
-                          />
-                        )}
-
-                        <div className="flex items-center gap-4 text-xs text-[#5C3A28] tabular-nums pt-1">
-                          <span className="flex items-center gap-1">
-                            <BookOpen className="w-3.5 h-3.5 text-[#C2410C]" />
-                            {test.questionsCount} {isHi ? 'प्रश्न' : 'Qs'}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5 text-[#C2410C]" />
-                            {activeExam.mode === 'OMR'
-                              ? isHi
-                                ? `${test.durationMinutes} मि (+10 मि OMR)`
-                                : `${test.durationMinutes}m (+10m OMR)`
-                              : isHi
-                                ? `${test.durationMinutes} मि`
-                                : `${test.durationMinutes}m`}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Award className="w-3.5 h-3.5 text-[#C2410C]" />
-                            {test.totalMarks} {isHi ? 'अंक' : 'Marks'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => onLaunchTest(test, testLang, activeExam)}
-                        className="w-full min-h-[42px] py-2.5 px-4 bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  {activeExamTests.map((test) => {
+                    const isFreeTest = test.id === 'cet-g-mock-free-1' && test.isFree !== false;
+                    const hasPro =
+                      user.role === 'admin' || Boolean(user.plan && user.plan !== 'free');
+                    const isLocked = !isFreeTest && !hasPro;
+                    return (
+                      <div
+                        key={test.id}
+                        className={`bg-white border rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 ${
+                          isLocked ? 'border-[#D97706]/60' : 'border-[#FED7AA]'
+                        }`}
                       >
-                        <Play className="w-3.5 h-3.5" />
-                        <span>
-                          {activeExam.mode === 'OMR' ? t('startMockTest') : t('startCbtTest')} (
-                          {testLang === 'hi' ? 'हिंदी' : 'EN'})
-                        </span>
-                      </button>
-                    </div>
-                  ))}
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between text-xs text-[#7C2D12]/80 gap-2">
+                            <span className="font-semibold text-[#C2410C]">
+                              {activeExam.code} ·{' '}
+                              {test.type === 'pyq'
+                                ? isHi
+                                  ? 'PYQ सेट'
+                                  : 'PYQ Set'
+                                : test.type === 'sectional'
+                                  ? isHi
+                                    ? 'विषयवार टेस्ट'
+                                    : 'Sectional Test'
+                                  : test.type === 'remedial'
+                                    ? isHi
+                                      ? 'सुधार ड्रिल'
+                                      : 'Remedial Drill'
+                                    : isHi
+                                      ? 'पूर्ण मॉक'
+                                      : 'Full Mock'}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold border inline-flex items-center gap-1 ${
+                                isFreeTest
+                                  ? 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'
+                                  : 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]'
+                              }`}
+                            >
+                              {!isFreeTest && <Lock className="w-2.5 h-2.5" />}
+                              {isFreeTest ? t('free') : t('pro')} · {activeExam.mode}
+                            </span>
+                          </div>
+
+                          <h3 className="text-base font-bold text-[#29150B]">
+                            {localizeCommonText(testLang === 'hi' ? test.titleHi : test.title, testLang === 'hi')}
+                          </h3>
+
+                          {test.description && (
+                            <FormattedText
+                              content={localizeCommonText(test.description, isHi)}
+                              className="text-[11px] text-[#5C3A28]"
+                            />
+                          )}
+
+                          <div className="flex items-center gap-4 text-xs text-[#5C3A28] tabular-nums pt-1">
+                            <span className="flex items-center gap-1">
+                              <BookOpen className="w-3.5 h-3.5 text-[#C2410C]" />
+                              {test.questionsCount} {isHi ? 'प्रश्न' : 'Qs'}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5 text-[#C2410C]" />
+                              {activeExam.mode === 'OMR'
+                                ? isHi
+                                  ? `${test.durationMinutes} मि (+10 मि OMR)`
+                                  : `${test.durationMinutes}m (+10m OMR)`
+                                : isHi
+                                  ? `${test.durationMinutes} मि`
+                                  : `${test.durationMinutes}m`}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Award className="w-3.5 h-3.5 text-[#C2410C]" />
+                              {test.totalMarks} {isHi ? 'अंक' : 'Marks'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => onLaunchTest(test, testLang, activeExam)}
+                          className={`w-full min-h-[42px] py-2.5 px-4 text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                            isLocked
+                              ? 'bg-[#B45309] hover:bg-[#92400E]'
+                              : 'bg-[#C2410C] hover:bg-[#9A3412]'
+                          }`}
+                        >
+                          {isLocked ? (
+                            <Lock className="w-3.5 h-3.5" />
+                          ) : (
+                            <Play className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {isLocked
+                              ? isHi
+                                ? 'प्रीमियम अनलॉक करें (PRO)'
+                                : 'Unlock PRO to Start'
+                              : `${activeExam.mode === 'OMR' ? t('startMockTest') : t('startCbtTest')} (${testLang === 'hi' ? 'हिंदी' : 'EN'})`}
+                          </span>
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

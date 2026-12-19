@@ -728,11 +728,25 @@ export default function App() {
       totalMarks: fallbackQIds.length * 2,
       difficulty: 'Moderate',
       attemptsCount: 0,
-      isFree: true,
+      isFree: false,
       status: 'Published',
       questionIds: fallbackQIds,
     };
   };
+
+  const isPaidUser = Boolean(
+    currentUser &&
+      (currentUser.role === 'admin' || (currentUser.plan && currentUser.plan !== 'free'))
+  );
+
+  const getPrimaryPaidPlan = () =>
+    pricingPlans.find((p) => p.priceInr > 0 && p.id === 'single') ||
+    pricingPlans.find((p) => p.priceInr > 0) ||
+    pricingPlans[1] ||
+    null;
+
+  const isMockUnlockedFree = (test: MockTestItem) =>
+    test.id === 'cet-g-mock-free-1' && test.isFree !== false;
 
   const handleLaunchTest = (
     test: MockTestItem,
@@ -741,6 +755,22 @@ export default function App() {
   ) => {
     const resolvedExam =
       examOverride || exams.find((ex) => ex.code === test.examCode) || activeExam;
+
+    // Strictly allow ONLY 1 free mock test (cet-g-mock-free-1). All other tests are Premium.
+    if (!isPaidUser && !isMockUnlockedFree(test)) {
+      if (!currentUser) {
+        handleOpenAuth('login', resolvedExam.code);
+      } else {
+        const paidPlan = getPrimaryPaidPlan();
+        if (paidPlan) {
+          setCheckoutPlan(paidPlan);
+        } else {
+          handleOpenAuth('login', resolvedExam.code);
+        }
+      }
+      return;
+    }
+
     setActiveTestLang(lang);
     setActiveTestExam(resolvedExam);
     setActiveTest(test);
@@ -862,6 +892,7 @@ export default function App() {
           onLaunchTest={(test, examOverride) => handleLaunchTest(test, lang, examOverride)}
           onOpenCetHub={() => setShowCetHub(true)}
           onJoinWatchlist={(exam) => setWatchlistModalExam(exam)}
+          hasProAccess={isPaidUser}
         />
       )}
 
@@ -961,7 +992,9 @@ export default function App() {
               onReadArticle={(article) => setActiveArticle(article)}
               onViewSyllabus={(exam) => setActiveSyllabusExam(exam)}
               onLaunchTest={(test, examOverride) => handleLaunchTest(test, 'en', examOverride)}
+              onOpenCetHub={() => setShowCetHub(true)}
               onJoinWatchlist={(exam) => setWatchlistModalExam(exam)}
+              hasProAccess={isPaidUser}
             />
           ) : (
             <StudentPortalView
@@ -1385,8 +1418,8 @@ export default function App() {
         onStartFreeTest={(code) => {
           const targetExam = exams.find((ex) => ex.code === code) || activeExam;
           const match =
-            mockTests.find((t) => t.examCode === code && t.isFree && t.type === 'mock') ||
-            mockTests.find((t) => t.examCode === code && t.isFree) ||
+            mockTests.find((t) => t.id === 'cet-g-mock-free-1' && t.examCode === code) ||
+            mockTests.find((t) => t.examCode === code && t.type === 'mock') ||
             mockTests.find((t) => t.examCode === code) ||
             buildStarterMockForExam(targetExam);
           handleLaunchTest(match, 'en', targetExam);
