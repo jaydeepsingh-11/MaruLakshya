@@ -46,9 +46,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  // Show ONLY exams marked live/active by admin (default true if column not yet migrated)
+  // Show ONLY exams marked LIVE by admin (strict filter for registration)
   const liveExams = useMemo(
-    () => exams.filter((ex) => ex.isLive !== false && ex.isActive !== false),
+    () =>
+      exams.filter((ex) =>
+        ex.availabilityStatus ? ex.availabilityStatus === 'live' : ex.isLive !== false
+      ),
     [exams]
   );
 

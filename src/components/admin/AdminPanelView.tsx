@@ -48,10 +48,12 @@ import {
   CurrentAffairsArticle,
   EmailOfferItem,
   ExamAttemptMode,
+  ExamAvailabilityStatus,
   ExamBoardCategory,
   ExamCode,
   ExamItem,
   ExamStatusBadge,
+  ExamWatchlistRecord,
   MockTestItem,
   OrderRecord,
   PricingPlan,
@@ -90,6 +92,7 @@ interface AdminPanelViewProps {
   tickets: SupportTicket[];
   campaigns: CampaignItem[];
   siteSettings: SiteSettings;
+  watchlists?: ExamWatchlistRecord[];
   onOpenLivePreview: (target: 'guest' | 'student') => void;
   onLogout: () => void;
   onSaveSiteSettings: (next: SiteSettings) => void;
@@ -164,6 +167,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   tickets,
   campaigns,
   siteSettings,
+  watchlists = [],
   onOpenLivePreview,
   onLogout,
   onSaveSiteSettings,
@@ -198,8 +202,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const [activeModule, setActiveModule] = useState<AdminModuleId>('overview');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
-  // Module 2: Exam Management state (filters, Add New Exam modal, Edit Exam CMS)
+  // Module 2: Exam Management state (filters, Add New Exam modal, Edit Exam CMS, Watchlists)
+  const [examTab, setExamTab] = useState<'exams' | 'watchlist'>('exams');
   const [boardFilter, setBoardFilter] = useState<'ALL' | 'RPSC' | 'RSSB / RSMSSB'>('ALL');
+  const [availFilter, setAvailFilter] = useState<'ALL' | ExamAvailabilityStatus>('ALL');
   const [examSearch, setExamSearch] = useState('');
   const [showAddExamModal, setShowAddExamModal] = useState(false);
   const [saveNotice, setSaveNotice] = useState('');
@@ -211,6 +217,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     code: string;
     boardCategory: ExamBoardCategory;
     mode: ExamAttemptMode;
+    availabilityStatus: ExamAvailabilityStatus;
     status: ExamStatusBadge;
     statusDetail: string;
     datesSummary: string;
@@ -230,6 +237,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     code: '',
     boardCategory: 'RSSB / RSMSSB',
     mode: 'OMR',
+    availabilityStatus: 'live',
     status: 'TBA',
     statusDetail: 'TBA',
     datesSummary: 'TBA — Verify via Official Notification',
@@ -271,6 +279,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     const q = examSearch.trim().toLowerCase();
     return exams.filter((ex) => {
       if (boardFilter !== 'ALL' && ex.boardCategory !== boardFilter) return false;
+      if (availFilter !== 'ALL') {
+        const stage = ex.availabilityStatus || (ex.isLive === false ? 'coming_soon' : 'live');
+        if (stage !== availFilter) return false;
+      }
       if (
         q &&
         !ex.title.toLowerCase().includes(q) &&
@@ -282,7 +294,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       }
       return true;
     });
-  }, [exams, boardFilter, examSearch]);
+  }, [exams, boardFilter, availFilter, examSearch]);
 
   // Real calculated revenue strictly from paid orders where finalAmount > 0
   const recordedRevenue =
@@ -330,6 +342,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       officialWebsiteUrl: newExamForm.officialWebsiteUrl.trim() || 'https://rssb.rajasthan.gov.in',
       category: newExamForm.boardCategory,
       mode: newExamForm.mode,
+      isLive: newExamForm.availabilityStatus === 'live',
+      availabilityStatus: newExamForm.availabilityStatus,
       datesSummary: newExamForm.datesSummary.trim() || 'TBA',
       formReleaseDate: newExamForm.formReleaseDate.trim() || 'TBA',
       applicationDeadline: newExamForm.applicationDeadline.trim() || 'TBA',
@@ -737,51 +751,124 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 </div>
               )}
 
-              {/* Header Filter Tabs + Search + Add New Exam Button */}
-              <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  {(['ALL', 'RPSC', 'RSSB / RSMSSB'] as const).map((tab) => {
-                    const count =
-                      tab === 'ALL' ? exams.length : exams.filter((e) => e.boardCategory === tab).length;
-                    const active = boardFilter === tab;
-                    return (
-                      <button
-                        key={tab}
-                        type="button"
-                        onClick={() => setBoardFilter(tab)}
-                        className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-[#C2410C] border-[#C2410C] text-white'
-                            : 'bg-[#FFFBEB] border-[#FED7AA] text-[#7C2D12] hover:bg-[#FEF3C7]'
-                        }`}
-                      >
-                        {tab === 'ALL' ? 'All Exams' : tab} ({count})
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-[#7C2D12]/60 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={examSearch}
-                      onChange={(e) => setExamSearch(e.target.value)}
-                      placeholder="Search exam, code, dates..."
-                      className="pl-8 pr-3 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl w-52 sm:w-64"
-                    />
-                  </div>
+              {/* Module Sub-tabs: Exam Catalog vs Watchlist Alerts */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#FED7AA] pb-3">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setShowAddExamModal(true)}
-                    className="px-4 py-2 text-xs font-semibold bg-[#7C2D12] hover:bg-[#5B1F0B] text-white rounded-xl flex items-center gap-1.5 cursor-pointer"
+                    onClick={() => setExamTab('exams')}
+                    className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center gap-2 ${
+                      examTab === 'exams'
+                        ? 'bg-[#C2410C] text-white shadow-xs'
+                        : 'bg-white border border-[#FED7AA] text-[#7C2D12] hover:bg-[#FFFBEB]'
+                    }`}
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add New Exam</span>
+                    <GraduationCap className="w-4 h-4" />
+                    <span>Exam Catalog ({exams.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExamTab('watchlist')}
+                    className={`px-4 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center gap-2 ${
+                      examTab === 'watchlist'
+                        ? 'bg-[#C2410C] text-white shadow-xs'
+                        : 'bg-white border border-[#FED7AA] text-[#7C2D12] hover:bg-[#FFFBEB]'
+                    }`}
+                  >
+                    <Megaphone className="w-4 h-4" />
+                    <span>🔔 Watchlist Pre-Registrations ({watchlists.length})</span>
                   </button>
                 </div>
+                {examTab === 'exams' && (
+                  <p className="text-[11px] text-[#7C2D12]/75">
+                    Live exams appear during signup. Coming Soon &amp; In Progress exams show on Home for Watchlist alerts.
+                  </p>
+                )}
               </div>
+
+              {examTab === 'exams' ? (
+                <>
+                  {/* Header Filter Tabs + Search + Add New Exam Button */}
+                  <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      {/* Board filters */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(['ALL', 'RPSC', 'RSSB / RSMSSB'] as const).map((tab) => {
+                          const count =
+                            tab === 'ALL' ? exams.length : exams.filter((e) => e.boardCategory === tab).length;
+                          const active = boardFilter === tab;
+                          return (
+                            <button
+                              key={tab}
+                              type="button"
+                              onClick={() => setBoardFilter(tab)}
+                              className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#C2410C] border-[#C2410C] text-white'
+                                  : 'bg-[#FFFBEB] border-[#FED7AA] text-[#7C2D12] hover:bg-[#FEF3C7]'
+                              }`}
+                            >
+                              {tab === 'ALL' ? 'All Boards' : tab} ({count})
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-[#7C2D12]/60 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={examSearch}
+                            onChange={(e) => setExamSearch(e.target.value)}
+                            placeholder="Search exam, code, dates..."
+                            className="pl-8 pr-3 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl w-52 sm:w-64"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowAddExamModal(true)}
+                          className="px-4 py-2 text-xs font-semibold bg-[#7C2D12] hover:bg-[#5B1F0B] text-white rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add New Exam</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Stage Filter Pills */}
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#FED7AA]/60 text-xs">
+                      <span className="font-semibold text-[#7C2D12]">Stage Filter:</span>
+                      {(
+                        [
+                          { key: 'ALL', label: 'All Stages' },
+                          { key: 'live', label: '🟢 Live (Signup)' },
+                          { key: 'coming_soon', label: '⏳ Coming Soon' },
+                          { key: 'in_progress', label: '🛠️ In Progress' },
+                        ] as const
+                      ).map((stage) => {
+                        const count =
+                          stage.key === 'ALL'
+                            ? exams.length
+                            : exams.filter((e) => (e.availabilityStatus || (e.isLive === false ? 'coming_soon' : 'live')) === stage.key).length;
+                        const active = availFilter === stage.key;
+                        return (
+                          <button
+                            key={stage.key}
+                            type="button"
+                            onClick={() => setAvailFilter(stage.key)}
+                            className={`px-3 py-1 rounded-lg font-semibold transition-colors cursor-pointer border ${
+                              active
+                                ? 'bg-[#7C2D12] text-white border-[#7C2D12]'
+                                : 'bg-[#FFFBEB] text-[#7C2D12] border-[#FED7AA] hover:bg-[#FEF3C7]'
+                            }`}
+                          >
+                            {stage.label} ({count})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
               {/* Add New Exam Modal */}
               {showAddExamModal && (
@@ -837,7 +924,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                         <div>
                           <label className="block font-semibold text-[#7C2D12] mb-1">Board Category</label>
                           <select
@@ -863,6 +950,23 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                           >
                             <option value="OMR">OMR (5 Options + 10m)</option>
                             <option value="CBT">CBT (Online)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-[#7C2D12] mb-1">Availability Stage *</label>
+                          <select
+                            value={newExamForm.availabilityStatus}
+                            onChange={(e) =>
+                              setNewExamForm({
+                                ...newExamForm,
+                                availabilityStatus: e.target.value as ExamAvailabilityStatus,
+                              })
+                            }
+                            className="w-full px-3 py-2 bg-[#FFFBEB] border border-[#FED7AA] rounded-lg font-bold text-[#7C2D12]"
+                          >
+                            <option value="live">🟢 Live (Active on Signup)</option>
+                            <option value="coming_soon">⏳ Coming Soon (Watchlist)</option>
+                            <option value="in_progress">🛠️ In Progress (Watchlist)</option>
                           </select>
                         </div>
                         <div>
@@ -1081,6 +1185,25 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                       </select>
                     </div>
                     <div>
+                      <label className="block font-semibold text-[#7C2D12] mb-1">Availability Stage *</label>
+                      <select
+                        value={editingExam.availabilityStatus || (editingExam.isLive === false ? 'coming_soon' : 'live')}
+                        onChange={(e) => {
+                          const newStage = e.target.value as ExamAvailabilityStatus;
+                          setEditingExam({
+                            ...editingExam,
+                            availabilityStatus: newStage,
+                            isLive: newStage === 'live',
+                          });
+                        }}
+                        className="w-full px-3 py-2 bg-[#FFFBEB] border border-[#FED7AA] rounded-lg font-bold text-[#7C2D12]"
+                      >
+                        <option value="live">🟢 Live (Active on Signup &amp; Free Tests)</option>
+                        <option value="coming_soon">⏳ Coming Soon (Home &amp; Watchlist Alerts)</option>
+                        <option value="in_progress">🛠️ In Progress (Home &amp; Watchlist Alerts)</option>
+                      </select>
+                    </div>
+                    <div>
                       <label className="block font-semibold text-[#7C2D12] mb-1">Status Badge Label</label>
                       <input
                         type="text"
@@ -1218,13 +1341,14 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               )}
 
               {/* Exam Catalog Table */}
-              <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-x-auto">
+              <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-x-auto shadow-xs">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-[#7C2D12]">
                       <th className="py-3 px-4">Exam</th>
                       <th className="py-3 px-4">Board</th>
                       <th className="py-3 px-4">Exam Mode</th>
+                      <th className="py-3 px-4">Availability Stage</th>
                       <th className="py-3 px-4">Dates</th>
                       <th className="py-3 px-4">Marks &amp; Negative</th>
                       <th className="py-3 px-4">Status</th>
@@ -1240,8 +1364,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                             ? 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]'
                             : 'bg-[#FAF5EE] text-[#7C2D12] border-[#FED7AA]';
 
+                      const currentStage =
+                        ex.availabilityStatus || (ex.isLive === false ? 'coming_soon' : 'live');
+
                       return (
-                        <tr key={ex.id} className="align-top">
+                        <tr key={ex.id} className="align-top hover:bg-[#FFFBEB]/40 transition-colors">
                           <td className="py-3 px-4">
                             <p className="font-bold text-[#29150B]">{ex.title}</p>
                             <p className="text-[11px] text-[#7C2D12]/75">
@@ -1266,8 +1393,42 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                               <option value="CBT">CBT</option>
                             </select>
                           </td>
-                          <td className="py-3 px-4 text-[#3F2417] max-w-[230px]">{ex.datesSummary}</td>
-                          <td className="py-3 px-4 text-[#3F2417] max-w-[200px]">
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <select
+                              aria-label={`Availability Stage for ${ex.title}`}
+                              value={currentStage}
+                              onChange={(e) => {
+                                const newStage = e.target.value as ExamAvailabilityStatus;
+                                onUpdateExam({
+                                  ...ex,
+                                  availabilityStatus: newStage,
+                                  isLive: newStage === 'live',
+                                });
+                                triggerNotice(
+                                  `${ex.code} set to ${
+                                    newStage === 'live'
+                                      ? '🟢 Live'
+                                      : newStage === 'coming_soon'
+                                        ? '⏳ Coming Soon'
+                                        : '🛠️ In Progress'
+                                  }`
+                                );
+                              }}
+                              className={`px-2.5 py-1 text-xs font-bold rounded-lg border cursor-pointer ${
+                                currentStage === 'live'
+                                  ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#15803D]'
+                                  : currentStage === 'coming_soon'
+                                    ? 'bg-[#FFFBEB] border-[#FDBA74] text-[#C2410C]'
+                                    : 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]'
+                              }`}
+                            >
+                              <option value="live">🟢 Live (Signup &amp; Tests)</option>
+                              <option value="coming_soon">⏳ Coming Soon</option>
+                              <option value="in_progress">🛠️ In Progress</option>
+                            </select>
+                          </td>
+                          <td className="py-3 px-4 text-[#3F2417] max-w-[200px]">{ex.datesSummary}</td>
+                          <td className="py-3 px-4 text-[#3F2417] max-w-[180px]">
                             <p className="font-medium">{ex.totalMarks}</p>
                             <p className="text-[11px] text-[#7C2D12]/75">Neg: {ex.negativeMarking}</p>
                           </td>
@@ -1305,8 +1466,118 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   </tbody>
                 </table>
               </div>
+            </>
+          ) : (
+            /* Watchlist Subscribers Table */
+            <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-4 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#FED7AA] pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-[#29150B] flex items-center gap-2">
+                    <Megaphone className="w-4 h-4 text-[#C2410C]" />
+                    <span>Exam Watchlist &amp; Early Alert Subscribers ({watchlists.length})</span>
+                  </h3>
+                  <p className="text-xs text-[#7C2D12]/75">
+                    Candidates who requested WhatsApp &amp; Email alerts when upcoming or in-progress Rajasthan exams go Live.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-semibold bg-[#FFFBEB] border border-[#FED7AA] text-[#7C2D12] px-3 py-1 rounded-lg">
+                    Total Subscriptions: {watchlists.length}
+                  </span>
+                </div>
+              </div>
+
+              {watchlists.length === 0 ? (
+                <div className="py-12 text-center text-[#7C2D12]/70">
+                  <Megaphone className="w-10 h-10 mx-auto mb-2 text-[#D97706]/40" />
+                  <p className="font-semibold text-sm">No candidates have joined the watchlist yet.</p>
+                  <p className="text-xs mt-1">
+                    When non-live exams are displayed on the Home page, students can subscribe to early launch alerts.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-[#7C2D12]">
+                        <th className="py-3 px-4">Candidate Name</th>
+                        <th className="py-3 px-4">Target Exam</th>
+                        <th className="py-3 px-4">WhatsApp Contact</th>
+                        <th className="py-3 px-4">Email Address</th>
+                        <th className="py-3 px-4">Alert Preference</th>
+                        <th className="py-3 px-4">Subscribed On</th>
+                        <th className="py-3 px-4 text-right">Quick Alert</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#FDE68A]">
+                      {watchlists.map((rec) => {
+                        const displayName = rec.candidateName || rec.name;
+                        const waDigits = rec.whatsappNumber.replace(/\D/g, '');
+                        const fullPhone = waDigits.startsWith('91') ? waDigits : `91${waDigits}`;
+                        const waMessage = encodeURIComponent(
+                          `नमस्ते ${displayName}! MaruLakshya पर आपका लक्षित एग्जाम "${rec.examTitle}" अब लाइव हो चुका है। आप अभी अपनी तैयारी शुरू कर सकते हैं: https://marulakshya.in`
+                        );
+                        const waUrl = `https://wa.me/${fullPhone}?text=${waMessage}`;
+
+                        return (
+                          <tr key={rec.id} className="hover:bg-[#FFFBEB]/50 transition-colors">
+                            <td className="py-3 px-4 font-bold text-[#29150B]">
+                              {displayName}
+                            </td>
+                            <td className="py-3 px-4">
+                              <span className="font-semibold text-[#C2410C] bg-[#FFFBEB] border border-[#FED7AA] px-2 py-0.5 rounded-md">
+                                {rec.examTitle} ({rec.examCode})
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 font-mono text-[#3F2417]">
+                              +91 {rec.whatsappNumber}
+                            </td>
+                            <td className="py-3 px-4 text-[#3F2417]">
+                              {rec.email}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              <div className="flex items-center gap-1.5">
+                                {rec.notifyViaWhatsapp !== false && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#DCFCE7] text-[#15803D] font-semibold text-[10px]">
+                                    WhatsApp
+                                  </span>
+                                )}
+                                {rec.notifyViaEmail !== false && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#DBEAFE] text-[#1D4ED8] font-semibold text-[10px]">
+                                    Email
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 text-[#7C2D12]/75 whitespace-nowrap">
+                              {new Date(rec.createdAt).toLocaleDateString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-3 py-1 bg-[#22C55E] hover:bg-[#16A34A] text-white rounded-lg text-xs font-semibold cursor-pointer shadow-xs transition-colors"
+                              >
+                                <span>Send WA Alert</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
+        </div>
+      )}
 
           {/* 4. REGISTRATIONS */}
           {activeModule === 'registrations' && (

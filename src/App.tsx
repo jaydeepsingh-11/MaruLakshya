@@ -12,6 +12,7 @@ import {
   ExamAttemptMode,
   ExamCode,
   ExamItem,
+  ExamWatchlistRecord,
   LanguageMode,
   LeaderboardEntry,
   MockTestItem,
@@ -52,6 +53,7 @@ import {
   fetchCouponsFromSupabase,
   fetchCreatorCommissionsFromSupabase,
   fetchCurrentAffairsFromSupabase,
+  fetchExamWatchlists,
   fetchExamsFromSupabase,
   fetchLeaderboardFromSupabase,
   fetchPlansFromSupabase,
@@ -62,6 +64,7 @@ import {
   fetchWalletTransactionsFromSupabase,
   incrementReferralClickInSupabase,
   refundOrderInSupabase,
+  saveExamWatchlistEntry,
   saveSiteSettingsToSupabase,
   saveTestAttemptToSupabase,
   seedExamsIfEmptyInSupabase,
@@ -84,13 +87,45 @@ import { SyllabusModal } from './components/modals/SyllabusModal';
 import { CbtTestModal } from './components/test/CbtTestModal';
 import { LanguageSelectionModal, useLanguage } from './contexts/LanguageContext';
 import { CetStudyHub } from './components/cet/CetStudyHub';
+import { ExamWatchlistModal } from './components/modals/ExamWatchlistModal';
+
+// Synchronous session recovery helper to prevent redirecting to guest home on page refresh
+const getInitialStoredSession = () => {
+  if (typeof window === 'undefined') {
+    return { user: null, token: null, view: 'guest' as AppView };
+  }
+  try {
+    const rawUser = window.localStorage.getItem('marulakshya_current_user');
+    const token = window.localStorage.getItem('marulakshya_auth_token');
+    const savedView = window.localStorage.getItem('marulakshya_view') as AppView | null;
+    const user: UserProfile | null = rawUser ? JSON.parse(rawUser) : null;
+
+    let initialView: AppView = 'guest';
+    if (user && token) {
+      if (savedView === 'admin' && user.role === 'admin') {
+        initialView = 'admin';
+      } else if (savedView === 'student' || user.role === 'student') {
+        initialView = 'student';
+      } else if (user.role === 'admin') {
+        initialView = savedView === 'guest' ? 'guest' : 'admin';
+      }
+    }
+    return { user, token, view: initialView };
+  } catch (err) {
+    console.error('Failed to parse cached session:', err);
+    return { user: null, token: null, view: 'guest' as AppView };
+  }
+};
 
 export default function App() {
   const { lang } = useLanguage();
-  const [view, setView] = useState<AppView>('guest');
+  const initialSession = getInitialStoredSession();
+  const [view, setView] = useState<AppView>(initialSession.view);
   const [showCetHub, setShowCetHub] = useState(false);
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
-  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(initialSession.user);
+  const [authToken, setAuthToken] = useState<string | null>(initialSession.token);
+  const [watchlists, setWatchlists] = useState<ExamWatchlistRecord[]>([]);
+  const [watchlistModalExam, setWatchlistModalExam] = useState<ExamItem | null>(null);
   const [adminPreviewTarget, setAdminPreviewTarget] = useState<'none' | 'guest' | 'student'>('none');
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [attempts, setAttempts] = useState<TestAttemptRecord[]>([]);
@@ -181,11 +216,20 @@ export default function App() {
         setActiveExamId(user.activeExamId);
       }
 
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('marulakshya_current_user', JSON.stringify(user));
+        window.localStorage.setItem('marulakshya_auth_token', token);
+      }
+
       if (user.role === 'admin') {
         setAdminPreviewTarget('none');
       }
       if (shouldRedirect) {
-        setView(user.role === 'admin' ? 'admin' : 'student');
+        const nextView = user.role === 'admin' ? 'admin' : 'student';
+        setView(nextView);
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem('marulakshya_view', nextView);
+        }
       }
 
       const [
@@ -228,6 +272,13 @@ export default function App() {
     []
   );
 
+  // Sync view state changes into localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('marulakshya_view', view);
+    }
+  }, [view]);
+
   // Capture ?ref=CODE query param once on visit and record referral click in Supabase
   useEffect(() => {
     if (refTrackedRef.current || typeof window === 'undefined') return;
@@ -252,12 +303,13 @@ export default function App() {
     const loadPublicData = async () => {
       if (!isSupabaseConfigured) return;
 
-      const [dbSettings, dbExams, dbNews, dbPlans, dbCoupons] = await Promise.all([
+      const [dbSettings, dbExams, dbNews, dbPlans, dbCoupons, dbWatchlists] = await Promise.all([
         fetchSiteSettingsFromSupabase(),
         fetchExamsFromSupabase(),
         fetchCurrentAffairsFromSupabase(false),
         fetchPlansFromSupabase(),
         fetchCouponsFromSupabase(),
+        fetchExamWatchlists(),
       ]);
 
       if (!mounted) return;
@@ -267,6 +319,7 @@ export default function App() {
       if (dbNews && dbNews.length > 0) setCurrentAffairs(dbNews);
       if (dbPlans && dbPlans.length > 0) setPricingPlans(dbPlans);
       if (dbCoupons && dbCoupons.length > 0) setCoupons(dbCoupons);
+      if (dbWatchlists && dbWatchlists.length > 0) setWatchlists(dbWatchlists);
     };
 
     void loadPublicData();
@@ -282,10 +335,35 @@ export default function App() {
       const { data } = await client.auth.getSession();
       const session = data.session;
       if (!mounted || !session?.user) return;
-      if (!currentUser || currentUser.id !== session.user.id) {
-        const profile = await fetchProfileById(session.user.id);
+      if (!currentUser || currentUser.id !== session.user.id || !authToken) {
+        let profile = await fetchProfileById(session.user.id);
+        if (!profile && currentUser && currentUser.id === session.user.id) {
+          profile = currentUser;
+        } else if (!profile) {
+          const meta = session.user.user_metadata || {};
+          profile = {
+            id: session.user.id,
+            name: meta.full_name || meta.name || session.user.email?.split('@')[0] || 'Aspirant',
+            email: session.user.email || '',
+            city: meta.city || 'Jaipur',
+            phone: meta.phone || '',
+            activeExamId: meta.active_exam_id || INITIAL_EXAMS[0].id,
+            targetExam: (meta.target_exam as ExamCode) || 'CET-Grad',
+            role: (meta.role as 'admin' | 'student') || (session.user.email?.includes('admin') ? 'admin' : 'student'),
+            plan: 'free',
+            testsAttempted: 0,
+            averageScore: 0,
+            rank: null,
+            streakDays: 0,
+            joinedAt: new Date().toISOString(),
+            referralCode: session.user.id.slice(0, 8).toUpperCase(),
+            walletBalance: 0,
+            rewardPoints: 0,
+            referralClicks: 0,
+          };
+        }
         if (!mounted || !profile) return;
-        await hydrateUserSession(profile, session.access_token, true);
+        await hydrateUserSession(profile, session.access_token, false);
       }
     };
 
@@ -294,6 +372,11 @@ export default function App() {
     const { data: authListener } = client.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return;
       if (event === 'SIGNED_OUT' || !session?.user) {
+        if (typeof window !== 'undefined') {
+          window.localStorage.removeItem('marulakshya_current_user');
+          window.localStorage.removeItem('marulakshya_auth_token');
+          window.localStorage.setItem('marulakshya_view', 'guest');
+        }
         if (currentUser) {
           setCurrentUser(null);
           setAuthToken(null);
@@ -311,9 +394,12 @@ export default function App() {
 
       if (session?.user) {
         if (!currentUser || currentUser.id !== session.user.id || authToken !== session.access_token) {
-          const profile = await fetchProfileById(session.user.id);
+          let profile = await fetchProfileById(session.user.id);
+          if (!profile && currentUser && currentUser.id === session.user.id) {
+            profile = currentUser;
+          }
           if (mounted && profile) {
-            await hydrateUserSession(profile, session.access_token, true);
+            await hydrateUserSession(profile, session.access_token, false);
           }
         }
       }
@@ -408,6 +494,11 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem('marulakshya_current_user');
+      window.localStorage.removeItem('marulakshya_auth_token');
+      window.localStorage.setItem('marulakshya_view', 'guest');
+    }
     await signOutFromSupabase();
     setCurrentUser(null);
     setAuthToken(null);
@@ -557,6 +648,7 @@ export default function App() {
           onViewSyllabus={(exam) => setActiveSyllabusExam(exam)}
           onLaunchTest={(test, examOverride) => handleLaunchTest(test, lang, examOverride)}
           onOpenCetHub={() => setShowCetHub(true)}
+          onJoinWatchlist={(exam) => setWatchlistModalExam(exam)}
         />
       )}
 
@@ -655,6 +747,7 @@ export default function App() {
               onReadArticle={(article) => setActiveArticle(article)}
               onViewSyllabus={(exam) => setActiveSyllabusExam(exam)}
               onLaunchTest={(test, examOverride) => handleLaunchTest(test, 'en', examOverride)}
+              onJoinWatchlist={(exam) => setWatchlistModalExam(exam)}
             />
           ) : (
             <StudentPortalView
@@ -719,6 +812,7 @@ export default function App() {
           tickets={tickets}
           campaigns={campaigns}
           siteSettings={siteSettings}
+          watchlists={watchlists}
           onOpenLivePreview={(target) => setAdminPreviewTarget(target)}
           onLogout={() => {
             void handleLogout();
@@ -1019,6 +1113,16 @@ export default function App() {
       />
 
       <LanguageSelectionModal siteName={siteSettings.siteName} />
+
+      <ExamWatchlistModal
+        isOpen={Boolean(watchlistModalExam)}
+        exam={watchlistModalExam}
+        onClose={() => setWatchlistModalExam(null)}
+        onSuccess={(entry) => {
+          void saveExamWatchlistEntry(entry);
+          setWatchlists((prev) => [entry, ...prev]);
+        }}
+      />
     </>
   );
 }

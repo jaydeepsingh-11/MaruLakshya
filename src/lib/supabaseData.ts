@@ -5,9 +5,11 @@ import {
   CurrentAffairsArticle,
   CurrentAffairsMcq,
   ExamAttemptMode,
+  ExamAvailabilityStatus,
   ExamBoardCategory,
   ExamItem,
   ExamStatusBadge,
+  ExamWatchlistRecord,
   LeaderboardEntry,
   OrderRecord,
   PricingPlan,
@@ -77,6 +79,7 @@ interface ExamRow {
   is_priority?: boolean | null;
   is_live?: boolean | null;
   is_active?: boolean | null;
+  availability_status?: string | null;
   countdown_target?: string | null;
   status_badge?: string | null;
   dates_summary: string | null;
@@ -229,8 +232,14 @@ function mapExamRow(row: ExamRow): ExamItem {
     scoreValidity:
       row.score_validity || (isCetGrad ? CET_GRADUATE_2026_EXAM.scoreValidity : undefined),
     isPriority: Boolean(row.is_priority) || isCetGrad,
-    isLive: row.is_live !== false,
+    isLive:
+      row.availability_status
+        ? row.availability_status === 'live'
+        : row.is_live !== false,
     isActive: row.is_active !== false,
+    availabilityStatus:
+      (row.availability_status as ExamAvailabilityStatus) ||
+      (row.is_live === false ? 'coming_soon' : 'live'),
     countdownTargetDate:
       row.countdown_target ||
       (isCetGrad ? CET_GRADUATE_2026_EXAM.countdownTargetDate : undefined),
@@ -270,6 +279,8 @@ function mapExamRow(row: ExamRow): ExamItem {
 }
 
 function toExamRow(exam: ExamItem): ExamRow {
+  const isLiveResolved =
+    exam.availabilityStatus ? exam.availabilityStatus === 'live' : exam.isLive !== false;
   return {
     id: exam.id,
     code: exam.code,
@@ -280,6 +291,8 @@ function toExamRow(exam: ExamItem): ExamRow {
     official_website_url: exam.officialWebsiteUrl,
     category: exam.category,
     mode: exam.mode,
+    is_live: isLiveResolved,
+    availability_status: exam.availabilityStatus || (isLiveResolved ? 'live' : 'coming_soon'),
     dates_summary: exam.datesSummary,
     form_release_date: exam.formReleaseDate,
     application_deadline: exam.applicationDeadline,
@@ -754,9 +767,16 @@ export async function fetchExamsFromSupabase(): Promise<ExamItem[] | null> {
 
 export async function upsertExamInSupabase(exam: ExamItem): Promise<{ ok: boolean; error?: string }> {
   if (!supabase) return { ok: false };
-  const { error } = await supabase.from('exams').upsert(toExamRow(exam), { onConflict: 'id' });
+  const payload = toExamRow(exam);
+  const { error } = await supabase.from('exams').upsert(payload, { onConflict: 'id' });
   if (error) {
     console.warn('[Supabase] Error saving exam:', error.message);
+    // If availability_status column hasn't been migrated yet in Supabase, retry without it
+    if (error.message.toLowerCase().includes('column') || error.code === 'PGRST204') {
+      const { availability_status: _, ...legacyPayload } = payload;
+      const { error: retryErr } = await supabase.from('exams').upsert(legacyPayload, { onConflict: 'id' });
+      if (!retryErr) return { ok: true };
+    }
     return { ok: false, error: error.message };
   }
   return { ok: true };
@@ -769,6 +789,49 @@ export async function seedExamsIfEmptyInSupabase(initialExams: ExamItem[]): Prom
     .select('id', { count: 'exact', head: true });
   if (error || (count !== null && count > 0)) return;
   await supabase.from('exams').upsert(initialExams.map(toExamRow), { onConflict: 'id' });
+}
+
+// -------------------- WATCHLIST --------------------
+
+export async function saveExamWatchlistEntry(entry: ExamWatchlistRecord): Promise<void> {
+  try {
+    const existing: ExamWatchlistRecord[] = JSON.parse(
+      localStorage.getItem('marulakshya_watchlists') || '[]'
+    );
+    const updated = [
+      entry,
+      ...existing.filter((e) => !(e.email === entry.email && e.examId === entry.examId)),
+    ];
+    localStorage.setItem('marulakshya_watchlists', JSON.stringify(updated));
+  } catch {
+    // Ignore localStorage errors
+  }
+
+  if (supabase) {
+    try {
+      await supabase.from('exam_watchlists').insert({
+        id: entry.id,
+        exam_id: entry.examId,
+        exam_code: entry.examCode,
+        exam_title: entry.examTitle,
+        name: entry.name,
+        whatsapp_number: entry.whatsappNumber,
+        email: entry.email,
+        created_at: entry.createdAt,
+      });
+    } catch {
+      // Optional table until migrated
+    }
+  }
+}
+
+export function fetchExamWatchlists(): ExamWatchlistRecord[] {
+  try {
+    const raw = localStorage.getItem('marulakshya_watchlists');
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
 }
 
 // -------------------- CURRENT AFFAIRS --------------------

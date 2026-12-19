@@ -101,6 +101,24 @@ export interface ExamPatternDetails {
   notes?: string;
 }
 
+export type ExamAvailabilityStatus = 'live' | 'coming_soon' | 'in_progress';
+
+export interface ExamWatchlistRecord {
+  id: string;
+  examId: string;
+  examCode: ExamCode | string;
+  examTitle: string;
+  name: string;
+  candidateName?: string;
+  whatsappNumber: string;
+  email: string;
+  notifyViaWhatsapp?: boolean;
+  notifyViaEmail?: boolean;
+  notified?: boolean;
+  status?: 'pending' | 'notified';
+  createdAt: string;
+}
+
 export interface ExamItem {
   id: string;
   slug?: string;
@@ -121,6 +139,7 @@ export interface ExamItem {
   isPriority?: boolean;
   isLive?: boolean;
   isActive?: boolean;
+  availabilityStatus?: ExamAvailabilityStatus;
   countdownTargetDate?: string;
   datesSummary: string;
   formReleaseDate: string;

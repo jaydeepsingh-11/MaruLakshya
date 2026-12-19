@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Award,
+  Bell,
   BookOpen,
   Calendar,
   Check,
@@ -65,6 +66,7 @@ interface GuestHomeViewProps {
   onViewSyllabus: (exam: ExamItem) => void;
   onLaunchTest: (test: MockTestItem, exam?: ExamItem) => void;
   onOpenCetHub?: () => void;
+  onJoinWatchlist?: (exam: ExamItem) => void;
 }
 
 const getStatusBadgeClasses = (status: ExamStatusBadge) => {
@@ -89,11 +91,13 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
   onViewSyllabus,
   onLaunchTest,
   onOpenCetHub,
+  onJoinWatchlist,
 }) => {
   const { t, isHi } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [teaserTab, setTeaserTab] = useState<'mock' | 'pyq'>('mock');
   const [examBoardFilter, setExamBoardFilter] = useState<'All' | ExamBoardCategory>('All');
+  const [examStageFilter, setExamStageFilter] = useState<'All' | 'live' | 'coming_soon' | 'in_progress'>('All');
   const [examSearch, setExamSearch] = useState('');
   const [activeLegalModal, setActiveLegalModal] = useState<'privacy' | 'terms' | 'refund' | null>(null);
 
@@ -107,6 +111,12 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
     return exams.filter((exam) => {
       if (examBoardFilter !== 'All' && exam.boardCategory !== examBoardFilter) {
         return false;
+      }
+      if (examStageFilter !== 'All') {
+        const stage = exam.availabilityStatus || (exam.isLive === false ? 'coming_soon' : 'live');
+        if (stage !== examStageFilter) {
+          return false;
+        }
       }
       if (examSearch.trim()) {
         const q = examSearch.toLowerCase();
@@ -123,13 +133,14 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
         priorityExam &&
         !examSearch.trim() &&
         exam.id === priorityExam.id &&
-        (examBoardFilter === 'All' || priorityExam.boardCategory === examBoardFilter)
+        (examBoardFilter === 'All' || priorityExam.boardCategory === examBoardFilter) &&
+        (examStageFilter === 'All' || (priorityExam.availabilityStatus || 'live') === examStageFilter)
       ) {
         return false;
       }
       return true;
     });
-  }, [exams, examBoardFilter, examSearch, priorityExam]);
+  }, [exams, examBoardFilter, examStageFilter, examSearch, priorityExam]);
 
   const publishedNews = currentAffairs.filter((a) => a.status === 'published').slice(0, 3);
   const teaserTests = mockTests.filter((t) => t.type === teaserTab && t.status === 'Published').slice(0, 3);
@@ -457,9 +468,9 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
             {/* Category Filter Tabs */}
-            <div className="flex items-center gap-1 p-1 bg-white border border-[#FED7AA] rounded-xl">
+            <div className="flex items-center gap-1 p-1 bg-white border border-[#FED7AA] rounded-xl overflow-x-auto">
               {([
                 { id: 'All', label: t('filterAllExams') },
                 { id: 'RPSC', label: 'RPSC' },
@@ -469,9 +480,32 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setExamBoardFilter(tab.id)}
-                  className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                     examBoardFilter === tab.id
                       ? 'bg-[#C2410C] text-white'
+                      : 'text-[#7C2D12] hover:bg-[#FFFBEB]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Stage Filter Tabs */}
+            <div className="flex items-center gap-1 p-1 bg-white border border-[#FED7AA] rounded-xl overflow-x-auto">
+              {([
+                { id: 'All', label: isHi ? 'सभी स्थिति' : 'All Stages' },
+                { id: 'live', label: isHi ? '🟢 लाइव' : '🟢 Live' },
+                { id: 'coming_soon', label: isHi ? '⏳ शीघ्र' : '⏳ Coming Soon' },
+                { id: 'in_progress', label: isHi ? '🛠️ प्रगति पर' : '🛠️ In Progress' },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setExamStageFilter(tab.id)}
+                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                    examStageFilter === tab.id
+                      ? 'bg-[#7C2D12] text-white'
                       : 'text-[#7C2D12] hover:bg-[#FFFBEB]'
                   }`}
                 >
@@ -488,7 +522,7 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                 value={examSearch}
                 onChange={(e) => setExamSearch(e.target.value)}
                 placeholder={t('searchExamPlaceholder')}
-                className="w-full sm:w-64 pl-9 pr-3 py-2 text-xs bg-white border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
+                className="w-full sm:w-48 pl-9 pr-3 py-2 text-xs bg-white border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
               />
             </div>
           </div>
@@ -497,7 +531,8 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
         {/* #1 Priority Featured Exam Card */}
         {priorityExam &&
           !examSearch.trim() &&
-          (examBoardFilter === 'All' || priorityExam.boardCategory === examBoardFilter) && (
+          (examBoardFilter === 'All' || priorityExam.boardCategory === examBoardFilter) &&
+          (examStageFilter === 'All' || (priorityExam.availabilityStatus || 'live') === examStageFilter) && (
             <div className="mb-8 space-y-4">
               <FeaturedCetCard
                 exam={priorityExam}
@@ -543,86 +578,117 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredExams.map((exam) => (
-              <div
-                key={exam.id}
-                className="bg-white border border-[#FED7AA] hover:border-[#C2410C] rounded-2xl p-6 transition-colors flex flex-col justify-between gap-4"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs text-[#7C2D12]/85 min-w-0 truncate">
-                      <span className="font-semibold text-[#C2410C]">{exam.boardCategory}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-semibold text-[#7C2D12]">{exam.mode}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="truncate">{localizeCategory(exam.category, isHi)}</span>
+            {filteredExams.map((exam) => {
+              const examAvail = exam.availabilityStatus || (exam.isLive === false ? 'coming_soon' : 'live');
+              const isLive = examAvail === 'live';
+
+              return (
+                <div
+                  key={exam.id}
+                  className="bg-white border border-[#FED7AA] hover:border-[#C2410C] rounded-2xl p-6 transition-colors flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs text-[#7C2D12]/85 min-w-0 truncate">
+                        <span className="font-semibold text-[#C2410C]">{exam.boardCategory}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-[#7C2D12]">{exam.mode}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="truncate">{localizeCategory(exam.category, isHi)}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isLive ? (
+                          <span className="px-2 py-0.5 rounded-md border text-[11px] font-bold bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] inline-flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse" />
+                            <span>{isHi ? 'लाइव' : 'LIVE'}</span>
+                          </span>
+                        ) : examAvail === 'coming_soon' ? (
+                          <span className="px-2 py-0.5 rounded-md border text-[11px] font-bold bg-[#FEF3C7] text-[#B45309] border-[#F59E0B]/50 inline-flex items-center gap-1">
+                            <span>⏳ {isHi ? 'शीघ्र उपलब्ध' : 'Coming Soon'}</span>
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-md border text-[11px] font-bold bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD] inline-flex items-center gap-1">
+                            <span>🛠️ {isHi ? 'प्रगति पर' : 'In Progress'}</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap shrink-0 ${getStatusBadgeClasses(
-                        exam.status
-                      )}`}
+
+                    <div>
+                      <h3 className="text-lg font-bold text-[#29150B] leading-snug">
+                        {isHi ? exam.titleHi : exam.title}
+                      </h3>
+                      <p className="text-xs text-[#7C2D12]/85 mt-0.5">
+                        {isHi ? exam.title : exam.titleHi}
+                      </p>
+                    </div>
+
+                    <div className="space-y-2 pt-3 border-t border-[#FDE68A] text-xs">
+                      <div>
+                        <span className="text-[#7C2D12]/70 block">{t('examDates')}</span>
+                        <span className="font-semibold text-[#29150B] leading-snug block mt-0.5">
+                          {localizeCommonText(exam.datesSummary, isHi)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#7C2D12]/70 block">{t('patternMarks')}</span>
+                        <span className="text-[#3F2417] leading-snug block mt-0.5 line-clamp-2">
+                          {localizeCommonText(exam.patternSummary, isHi)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 pt-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onViewSyllabus(exam)}
+                        className="flex-1 py-2 px-3 text-xs font-semibold border border-[#FED7AA] bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#7C2D12] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        {t('viewSyllabusBtn')}
+                      </button>
+                      {isLive ? (
+                        <button
+                          type="button"
+                          onClick={() => handleStartExamTest(exam.code)}
+                          className="py-2 px-3.5 text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                        >
+                          {t('freeTestBtn')}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onJoinWatchlist ? onJoinWatchlist(exam) : onOpenAuth('register', exam.code)
+                          }
+                          className={`py-2 px-3 text-xs font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+                            examAvail === 'coming_soon'
+                              ? 'bg-[#D97706] hover:bg-[#B45309] text-white'
+                              : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
+                          }`}
+                        >
+                          <Bell className="w-3.5 h-3.5" />
+                          <span>{isHi ? 'वॉचलिस्ट में जुड़ें' : 'Join Watchlist'}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <a
+                      href={exam.officialWebsiteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-1.5 px-3 text-xs font-semibold border border-[#FDE68A] bg-white hover:bg-[#FFFBEB] text-[#7C2D12] rounded-lg transition-colors flex items-center justify-center gap-1.5"
                     >
-                      {localizeStatus(exam.statusDetail || exam.status, isHi)}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 className="text-lg font-bold text-[#29150B] leading-snug">
-                      {isHi ? exam.titleHi : exam.title}
-                    </h3>
-                    <p className="text-xs text-[#7C2D12]/85 mt-0.5">
-                      {isHi ? exam.title : exam.titleHi}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2 pt-3 border-t border-[#FDE68A] text-xs">
-                    <div>
-                      <span className="text-[#7C2D12]/70 block">{t('examDates')}</span>
-                      <span className="font-semibold text-[#29150B] leading-snug block mt-0.5">
-                        {localizeCommonText(exam.datesSummary, isHi)}
+                      <span>
+                        {t('officialWebsite')} ({exam.boardCategory === 'RPSC' ? 'rpsc.rajasthan.gov.in' : 'rssb.rajasthan.gov.in'})
                       </span>
-                    </div>
-                    <div>
-                      <span className="text-[#7C2D12]/70 block">{t('patternMarks')}</span>
-                      <span className="text-[#3F2417] leading-snug block mt-0.5 line-clamp-2">
-                        {localizeCommonText(exam.patternSummary, isHi)}
-                      </span>
-                    </div>
+                      <ExternalLink className="w-3 h-3 text-[#C2410C]" />
+                    </a>
                   </div>
                 </div>
-
-                <div className="space-y-2 pt-2">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onViewSyllabus(exam)}
-                      className="flex-1 py-2 px-3 text-xs font-semibold border border-[#FED7AA] bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#7C2D12] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      {t('viewSyllabusBtn')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleStartExamTest(exam.code)}
-                      className="py-2 px-3.5 text-xs font-semibold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      {t('freeTestBtn')}
-                    </button>
-                  </div>
-
-                  <a
-                    href={exam.officialWebsiteUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-1.5 px-3 text-xs font-semibold border border-[#FDE68A] bg-white hover:bg-[#FFFBEB] text-[#7C2D12] rounded-lg transition-colors flex items-center justify-center gap-1.5"
-                  >
-                    <span>
-                      {t('officialWebsite')} ({exam.boardCategory === 'RPSC' ? 'rpsc.rajasthan.gov.in' : 'rssb.rajasthan.gov.in'})
-                    </span>
-                    <ExternalLink className="w-3 h-3 text-[#C2410C]" />
-                  </a>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
