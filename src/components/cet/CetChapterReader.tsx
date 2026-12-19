@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -21,6 +21,7 @@ import {
   CetLangView,
   CetRevisionTable,
 } from '../../data/cetStudy';
+import { deduplicateQuestions } from '../../lib/cetDeduplicate';
 
 type BookFontScale = 'sm' | 'md' | 'lg';
 
@@ -37,7 +38,7 @@ interface CetChapterReaderProps {
   onChangeLangView: (next: CetLangView) => void;
   onSelectChapter: (chapterId: number) => void;
   onToggleComplete: (chapterId: number) => void;
-  onStartChapterQuiz: (chapterId: number, mode: 'practice' | 'exam') => void;
+  onStartChapterQuiz: (chapterId: number, mode: 'practice' | 'exam', customCount?: number, pyqOnly?: boolean) => void;
 }
 
 const TableAppendix: React.FC<{
@@ -287,6 +288,14 @@ export const CetChapterReader: React.FC<CetChapterReaderProps> = ({
   const [tocOpen, setTocOpen] = useState(false);
   const [fontScale, setFontScale] = useState<BookFontScale>('md');
   const [tablesOpenByDefault, setTablesOpenByDefault] = useState(false);
+  const [showTestModal, setShowTestModal] = useState(false);
+  const [testQuestionCount, setTestQuestionCount] = useState<number>(15);
+  const [testPyqOnly, setTestPyqOnly] = useState<boolean>(false);
+
+  const totalUnique = useMemo(() => deduplicateQuestions(chapter.mcqs).length, [chapter.mcqs]);
+  const resolvedCount = testQuestionCount === -1 ? totalUnique : Math.min(testQuestionCount, totalUnique);
+  const resolvedMarks = resolvedCount * 2;
+  const resolvedMinutes = Math.round(resolvedCount * 1.2);
 
   const isCompleted = completedChapterIds.includes(chapter.id);
   const showHi = langView === 'hi' || langView === 'both';
@@ -769,6 +778,156 @@ export const CetChapterReader: React.FC<CetChapterReaderProps> = ({
           </footer>
         )}
       </article>
+
+
+      {/* Custom Chapter-Wise Test Builder Banner */}
+      <div className="rounded-2xl border-2 border-[#C59B27]/60 bg-gradient-to-r from-[#6D1A2B] to-[#9E3A1E] text-white p-5 sm:p-6 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-8">
+        <div className="space-y-1.5 min-w-0">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#F3ECE1]/20 text-[#F3D99B] text-xs font-bold">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>{showHi ? 'कस्टम अध्याय टेस्ट बिल्डर' : 'Custom Chapter Test Builder'}</span>
+          </div>
+          <h3 className="text-base sm:text-lg font-extrabold text-[#FDFBF7]">
+            {showHi ? 'इस अध्याय को पढ़ने के बाद अपना मूल्यांकन करें' : 'Test Your Mastery on This Chapter'}
+          </h3>
+          <p className="text-xs text-[#F3ECE1]/80">
+            {showHi
+              ? 'बिना दोहराव (Zero-Duplicate) के ताजा प्रश्न, 2 अंक प्रति प्रश्न, 5-विकल्प OMR नियम व विस्तृत व्याख्या।'
+              : 'Zero-duplicate fresh questions, 2 marks/Q, 5-option OMR rule & instant explanations.'}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowTestModal(true)}
+          className="min-h-[48px] px-6 py-3 bg-[#FDFBF7] hover:bg-[#F3ECE1] text-[#6D1A2B] font-extrabold text-xs sm:text-sm rounded-xl shadow-md inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer transition-transform active:scale-95"
+        >
+          <Play className="w-4 h-4 text-[#C59B27]" />
+          <span>{showHi ? 'इस अध्याय का टेस्ट दें / Take Test' : 'Take Chapter Test'}</span>
+        </button>
+      </div>
+
+      {/* Pre-Test Setup Modal */}
+      {showTestModal && (
+        <div className="fixed inset-0 z-50 bg-[#2C1810]/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-[#FDFBF7] border-2 border-[#C59B27] p-5 sm:p-6 space-y-5 shadow-2xl text-[#1F2421]">
+            <div className="flex items-center justify-between border-b border-[#E5D9C5] pb-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#C59B27]">
+                  {showHi ? `अध्याय ${chapter.id} मूल्यांकन` : `Chapter ${chapter.id} Assessment`}
+                </p>
+                <h3 className="text-base font-extrabold text-[#6D1A2B]">
+                  {showHi ? chapter.titleHi : chapter.titleEn}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTestModal(false)}
+                className="p-1.5 rounded-lg bg-[#F3ECE1] hover:bg-[#E5D9C5] text-[#6D1A2B] cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              <div className="space-y-2">
+                <label className="font-bold text-[#6D1A2B] block">
+                  {showHi ? 'प्रश्नों की संख्या चुनें (Select Question Count):' : 'Select Question Count:'}
+                </label>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                  {[10, 15, 20, 30, -1].map((cnt) => {
+                    const isAll = cnt === -1;
+                    const label = isAll ? (showHi ? 'सभी' : 'All') : String(cnt);
+                    const active = testQuestionCount === cnt;
+                    const available = isAll ? totalUnique : Math.min(cnt, totalUnique);
+                    return (
+                      <button
+                        key={cnt}
+                        type="button"
+                        onClick={() => setTestQuestionCount(cnt)}
+                        className={`min-h-[40px] px-2 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[#6D1A2B] border-[#6D1A2B] text-white shadow-sm'
+                            : 'bg-[#FFFFFF] border-[#E5D9C5] text-[#5C5346] hover:bg-[#F3ECE1]'
+                        }`}
+                      >
+                        <div>{label}</div>
+                        <div className="text-[10px] opacity-75 font-normal">
+                          {isAll ? `${totalUnique} Qs` : available < cnt ? `${available} max` : ''}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E5D9C5] bg-[#F6F0E4] p-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <p className="font-bold text-[#6D1A2B]">
+                    {showHi ? 'केवल पिछले वर्षों के प्रश्न (PYQ Only)' : 'Include PYQ Filter'}
+                  </p>
+                  <p className="text-[11px] text-[#5C5346]">
+                    {showHi ? 'केवल राजस्थान CET के सत्यापित PYQ से प्रश्न लें।' : 'Filter questions strictly to verified Rajasthan CET PYQs.'}
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={testPyqOnly}
+                  onChange={(e) => setTestPyqOnly(e.target.checked)}
+                  className="w-4 h-4 accent-[#6D1A2B] cursor-pointer"
+                />
+              </div>
+
+              <div className="rounded-xl border border-[#C59B27]/40 bg-[#FFFBEB] p-4 space-y-2 text-xs">
+                <p className="font-bold text-[#6D1A2B] uppercase tracking-wide text-[11px]">
+                  {showHi ? 'लाइव परीक्षा ब्लूप्रिंट पूर्वावलोकन' : 'Live Test Blueprint Preview'}
+                </p>
+                <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                  <div className="bg-white rounded-lg border border-[#E5D9C5] p-2">
+                    <p className="text-[10px] text-[#5C5346]">Questions</p>
+                    <p className="text-base font-extrabold text-[#6D1A2B] tabular-nums">{resolvedCount}</p>
+                  </div>
+                  <div className="bg-white rounded-lg border border-[#E5D9C5] p-2">
+                    <p className="text-[10px] text-[#5C5346]">Total Marks</p>
+                    <p className="text-base font-extrabold text-[#15803D] tabular-nums">{resolvedMarks}</p>
+                  </div>
+                  <div className="bg-white rounded-lg border border-[#E5D9C5] p-2">
+                    <p className="text-[10px] text-[#5C5346]">Est. Time</p>
+                    <p className="text-base font-extrabold text-[#B84A39] tabular-nums">{resolvedMinutes}m</p>
+                  </div>
+                </div>
+                <p className="text-[11px] text-[#5C5346] pt-1 text-center">
+                  {showHi
+                    ? '• +2 अंक सही उत्तर पर, -0.66 अंक गलत उत्तर पर • 5वां विकल्प (E) अनिवार्य'
+                    : '• +2 Marks per correct, -0.66 wrong • Mandatory 5th Option (E)'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E5D9C5]">
+              <button
+                type="button"
+                onClick={() => setShowTestModal(false)}
+                className="min-h-[40px] px-4 py-2 rounded-xl border border-[#E5D9C5] bg-white text-[#5C5346] font-bold cursor-pointer"
+              >
+                {showHi ? 'रद्द करें' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowTestModal(false);
+                  onStartChapterQuiz(chapter.id, 'exam', testQuestionCount, testPyqOnly);
+                }}
+                className="min-h-[40px] px-5 py-2 rounded-xl bg-[#6D1A2B] hover:bg-[#541220] text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>{showHi ? 'टेस्ट शुरू करें / Start Test' : 'Start Test'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Previous / Next Chapter Navigation */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">

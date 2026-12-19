@@ -30,6 +30,7 @@ import {
   toggleMcqBookmark,
 } from '../../lib/cetProgress';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { selectCustomTestQuestions } from '../../lib/cetDeduplicate';
 import { CetChapterReader } from './CetChapterReader';
 import { CetOmrQuizEngine } from './CetOmrQuizEngine';
 import { CetSearchAndBookmarks } from './CetSearchAndBookmarks';
@@ -114,13 +115,24 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const startChapterQuiz = (chapterId: number, mode: 'practice' | 'exam') => {
+  const startChapterQuiz = (
+    chapterId: number,
+    mode: 'practice' | 'exam',
+    customCount?: number,
+    pyqOnly?: boolean
+  ) => {
     const ch = getCetChapterById(chapterId);
     if (!ch) return;
-    launchQuiz(
-      `${ch.code}: ${ch.titleEn}`,
-      `${ch.code}: ${ch.titleHi}`,
+    const selected = selectCustomTestQuestions(
       ch.mcqs,
+      customCount ?? 15,
+      chapterId,
+      pyqOnly ?? false
+    );
+    launchQuiz(
+      `${ch.code}: ${ch.titleEn}${customCount ? ` (${selected.length} Qs Custom)` : ''}`,
+      `${ch.code}: ${ch.titleHi}${customCount ? ` (${selected.length} प्रश्न)` : ''}`,
+      selected,
       ch.id,
       mode
     );

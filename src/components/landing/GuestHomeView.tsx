@@ -349,30 +349,8 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
 
       {/* ========================================================== */}
       {/* 1. HOME TAB VIEW (SHORT & CRISP — MAX 2-3 COMPACT SECTIONS) */}
-      {/* ========================================================== */}
-      {activeTab === 'home' && (
+      {/* ========================================================== */}      {activeTab === 'home' && (
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-          {heroBanner && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-[#FAF3E8] border border-[#D4AF37]/40 rounded-xl text-xs sm:text-sm shadow-xs relative overflow-hidden">
-              <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#9E3A1E] animate-pulse" />
-              <div className="flex items-center gap-2 text-[#5C3A28] pl-1">
-                <span className="relative flex h-2.5 w-2.5 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#9E3A1E] opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#9E3A1E]"></span>
-                </span>
-                <strong className="text-[#9E3A1E]">{heroBanner.title}</strong>
-                <span className="mx-1 text-[#D97706]" aria-hidden="true">·</span>
-                <span>{heroBanner.subtitle}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleStartExamTest('RAS')}
-                className="font-bold text-[#9E3A1E] hover:underline whitespace-nowrap shrink-0 cursor-pointer bg-[#9E3A1E]/10 px-3 py-1 rounded-lg border border-[#9E3A1E]/20"
-              >
-                {heroBanner.ctaText} &rarr;
-              </button>
-            </div>
-          )}
 
           {/* Section 1: Main Hero Card */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch bg-[#FAF3E8]/90 backdrop-blur-md border border-[#D4AF37]/40 rounded-3xl p-6 sm:p-10 shadow-lg">
