@@ -95,10 +95,10 @@ export const ExamWatchlistModal: React.FC<ExamWatchlistModalProps> = ({
             </div>
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
-                {isHi ? 'परीक्षा वॉचलिस्ट' : 'Exam Watchlist Alert'}
+                {isHi ? 'प्री-रजिस्ट्रेशन अलर्ट' : 'Exam Pre-Registration'}
               </p>
               <h2 className="text-base font-extrabold text-[#7C2D12]">
-                {isHi ? 'वॉचलिस्ट में जुड़ें' : 'Join Early Watchlist'}
+                {isHi ? 'प्री-रजिस्टर करें (लॉन्च अलर्ट)' : 'Pre-Register for Launch'}
               </h2>
             </div>
           </div>
@@ -118,7 +118,7 @@ export const ExamWatchlistModal: React.FC<ExamWatchlistModalProps> = ({
             </div>
             <div className="space-y-1">
               <h3 className="text-lg font-extrabold text-[#15803D]">
-                {isHi ? '🎉 बधाई! आप वॉचलिस्ट में जुड़ चुके हैं' : '🎉 You are in the Watchlist!'}
+                {isHi ? 'आपका प्री-रजिस्ट्रेशन पूरा हुआ!' : 'Pre-Registration Confirmed!'}
               </h3>
               <p className="text-xs sm:text-sm text-[#5C3A28] leading-relaxed">
                 {isHi
@@ -139,11 +139,17 @@ export const ExamWatchlistModal: React.FC<ExamWatchlistModalProps> = ({
             {/* Target Exam Banner */}
             <div className="rounded-xl border border-[#FED7AA] bg-white p-3 space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#FEF3C7] text-[#B45309] border border-[#F59E0B]/40">
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                    exam.availabilityStatus === 'in_progress'
+                      ? 'bg-[#FFEDD5] text-[#C2410C] border-[#FDBA74]'
+                      : 'bg-[#FEF3C7] text-[#B45309] border-[#F59E0B]/40'
+                  }`}
+                >
                   {exam.availabilityStatus === 'in_progress'
                     ? isHi
-                      ? 'कार्य प्रगति पर • In Progress'
-                      : 'Work In Progress'
+                      ? 'जल्द ही लॉन्च होगा • In Progress'
+                      : 'Launching Soon (In Progress)'
                     : isHi
                       ? 'शीघ्र उपलब्ध • Coming Soon'
                       : 'Coming Soon'}
@@ -247,15 +253,15 @@ export const ExamWatchlistModal: React.FC<ExamWatchlistModalProps> = ({
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>{isHi ? 'वॉचलिस्ट में जोड़ा जा रहा है...' : 'Joining Watchlist...'}</span>
+                  <span>{isHi ? 'प्री-रजिस्ट्रेशन हो रहा है...' : 'Submitting Pre-Registration...'}</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4 text-[#FDE68A]" />
                   <span>
                     {isHi
-                      ? 'वॉचलिस्ट में जुड़ें (अलर्ट प्राप्त करें)'
-                      : 'Join Watchlist & Get Notified'}
+                      ? 'प्री-रजिस्टर करें (WhatsApp & Email अलर्ट)'
+                      : 'Pre-Register & Get Launch Alert'}
                   </span>
                 </>
               )}

@@ -25,7 +25,7 @@ import {
   WalletTransaction,
 } from '../types';
 import { DEFAULT_SITE_SETTINGS } from '../data/mockData';
-import { CET_GRADUATE_2026_EXAM } from '../data/examsData';
+import { CET_GRADUATE_2026_EXAM, INITIAL_EXAMS } from '../data/examsData';
 
 // -------------------- HELPERS --------------------
 
@@ -215,6 +215,22 @@ function mapExamRow(row: ExamRow): ExamItem {
     row.status === 'Upcoming' || row.status === 'Completed' ? row.status : 'TBA';
   const mode: ExamAttemptMode = row.mode === 'CBT' ? 'CBT' : 'OMR';
 
+  const defaultExam = INITIAL_EXAMS.find(
+    (def) => def.id === row.id || def.code.toLowerCase() === (row.code || '').toLowerCase()
+  );
+  const resolvedAvailability: ExamAvailabilityStatus =
+    row.availability_status === 'live' ||
+    row.availability_status === 'in_progress' ||
+    row.availability_status === 'coming_soon'
+      ? row.availability_status
+      : row.is_live === false
+        ? defaultExam?.availabilityStatus && defaultExam.availabilityStatus !== 'live'
+          ? defaultExam.availabilityStatus
+          : 'coming_soon'
+        : row.is_live === true
+          ? 'live'
+          : defaultExam?.availabilityStatus || (isCetGrad ? 'live' : 'coming_soon');
+
   const base: ExamItem = {
     id: row.id,
     slug: row.slug || (isCetGrad ? CET_GRADUATE_2026_EXAM.slug : undefined),
@@ -237,14 +253,9 @@ function mapExamRow(row: ExamRow): ExamItem {
     scoreValidity:
       row.score_validity || (isCetGrad ? CET_GRADUATE_2026_EXAM.scoreValidity : undefined),
     isPriority: Boolean(row.is_priority) || isCetGrad,
-    isLive:
-      row.availability_status
-        ? row.availability_status === 'live'
-        : row.is_live !== false,
+    isLive: resolvedAvailability === 'live',
     isActive: row.is_active !== false,
-    availabilityStatus:
-      (row.availability_status as ExamAvailabilityStatus) ||
-      (row.is_live === false ? 'coming_soon' : 'live'),
+    availabilityStatus: resolvedAvailability,
     countdownTargetDate:
       row.countdown_target ||
       (isCetGrad ? CET_GRADUATE_2026_EXAM.countdownTargetDate : undefined),
@@ -664,6 +675,31 @@ export async function signOutFromSupabase(): Promise<void> {
 
 // -------------------- EXAMS --------------------
 
+export function mergeExamsWithDefaults(dbExams: ExamItem[]): ExamItem[] {
+  const seenIds = new Set<string>();
+  const seenCodes = new Set<string>();
+  const merged: ExamItem[] = [];
+
+  for (const exam of dbExams) {
+    if (!exam?.id) continue;
+    seenIds.add(exam.id);
+    if (exam.code) seenCodes.add(exam.code.toLowerCase());
+    merged.push(exam);
+  }
+
+  for (const def of INITIAL_EXAMS) {
+    const codeKey = def.code ? def.code.toLowerCase() : '';
+    if (seenIds.has(def.id) || (codeKey && seenCodes.has(codeKey))) {
+      continue;
+    }
+    seenIds.add(def.id);
+    if (codeKey) seenCodes.add(codeKey);
+    merged.push({ ...def, mode: def.mode || 'OMR' });
+  }
+
+  return merged;
+}
+
 export async function fetchExamsFromSupabase(): Promise<ExamItem[] | null> {
   if (!supabase) return null;
   const { data, error } = await supabase.from('exams').select('*');
@@ -672,12 +708,7 @@ export async function fetchExamsFromSupabase(): Promise<ExamItem[] | null> {
     return null;
   }
 
-  let mapped = (data as ExamRow[]).map(mapExamRow);
-
-  // If DB had older placeholder row or missed cet-graduate-2026, keep priority CET visible at top
-  if (!mapped.some((ex) => ex.id === 'cet-graduate-2026' || ex.code === 'CET-Grad')) {
-    mapped = [CET_GRADUATE_2026_EXAM, ...mapped];
-  }
+  let mapped = mergeExamsWithDefaults((data as ExamRow[]).map(mapExamRow));
 
   // Optional hydration from normalized CET 2026 sub-tables (safe if seed SQL hasn't been run yet)
   try {
@@ -790,46 +821,114 @@ function isMissingTableError(error: { code?: string; message?: string } | null):
   );
 }
 
+function extractMissingColumn(error: { code?: string; message?: string } | null): string | null {
+  if (!error) return null;
+  const msg = error.message || '';
+  const match = msg.match(/Could not find the '([^']+)' column/i);
+  if (match?.[1]) return match[1];
+  const pgMatch = msg.match(/column "([^"]+)" of relation/i);
+  if (pgMatch?.[1]) return pgMatch[1];
+  return null;
+}
+
+const REQUIRED_EXAM_COLUMNS = new Set(['id', 'code', 'title']);
+
 export async function upsertExamInSupabase(exam: ExamItem): Promise<DbWriteResult> {
   if (!supabase) return { ok: false, notConfigured: true };
-  const payload = toExamRow(exam);
-  const { error } = await supabase.from('exams').upsert(payload, { onConflict: 'id' });
-  if (error) {
-    console.warn('[Supabase] Error saving exam:', error.message);
-    // Retry without newer optional columns if migration hasn't run yet
-    if (error.message.toLowerCase().includes('column') || error.code === 'PGRST204') {
-      const { availability_status: _, is_live: __, ...legacyPayload } = payload;
-      const { error: retryErr } = await supabase
-        .from('exams')
-        .upsert(legacyPayload, { onConflict: 'id' });
-      if (!retryErr) {
+  let workingPayload: Record<string, unknown> = { ...toExamRow(exam) };
+  const skippedColumns: string[] = [];
+
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const { error } = await supabase
+      .from('exams')
+      .upsert(workingPayload, { onConflict: 'id' });
+
+    if (!error) {
+      if (skippedColumns.length > 0) {
         return {
           ok: true,
-          error: 'Saved core exam fields (run SQL migration to sync availability_status column).',
+          error: `Saved exam core fields, skipped missing DB column(s): ${skippedColumns.join(', ')}. Run the ALTER TABLE SQL in Supabase SQL Editor & reload schema cache.`,
         };
       }
-      return {
-        ok: false,
-        error: retryErr.message,
-        missingTable: isMissingTableError(retryErr),
-      };
+      return { ok: true };
     }
+
+    const isMissingCol =
+      error.code === 'PGRST204' ||
+      error.message.toLowerCase().includes('schema cache') ||
+      error.message.toLowerCase().includes('column');
+
+    if (isMissingCol) {
+      const missingCol = extractMissingColumn(error);
+      if (missingCol && !REQUIRED_EXAM_COLUMNS.has(missingCol) && missingCol in workingPayload) {
+        skippedColumns.push(missingCol);
+        delete workingPayload[missingCol];
+        continue;
+      }
+    }
+
+    console.warn('[Supabase] Error saving exam:', error.message);
     return {
       ok: false,
       error: error.message,
       missingTable: isMissingTableError(error),
     };
   }
-  return { ok: true };
+
+  return {
+    ok: false,
+    error: `Too many missing columns in 'exams' table (${skippedColumns.join(', ')}). Run supabase/schema.sql in Supabase SQL Editor.`,
+  };
 }
 
 export async function seedExamsIfEmptyInSupabase(initialExams: ExamItem[]): Promise<void> {
   if (!supabase) return;
-  const { count, error } = await supabase
-    .from('exams')
-    .select('id', { count: 'exact', head: true });
-  if (error || (count !== null && count > 0)) return;
-  await supabase.from('exams').upsert(initialExams.map(toExamRow), { onConflict: 'id' });
+  const { data: existingRows, error } = await supabase.from('exams').select('id, code');
+  if (error) return;
+
+  const existingIds = new Set((existingRows || []).map((r: { id: string }) => r.id));
+  const existingCodes = new Set(
+    (existingRows || [])
+      .map((r: { code?: string | null }) => (r.code ? r.code.toLowerCase() : ''))
+      .filter(Boolean)
+  );
+
+  const missing = initialExams.filter((ex) => {
+    const codeKey = ex.code ? ex.code.toLowerCase() : '';
+    return !existingIds.has(ex.id) && (!codeKey || !existingCodes.has(codeKey));
+  });
+
+  if (missing.length === 0) return;
+
+  let payloads: Array<Record<string, unknown>> = missing.map((ex) => ({ ...toExamRow(ex) }));
+
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const { error: upsertErr } = await supabase
+      .from('exams')
+      .upsert(payloads, { onConflict: 'id', ignoreDuplicates: true });
+
+    if (!upsertErr) return;
+
+    const isMissingCol =
+      upsertErr.code === 'PGRST204' ||
+      upsertErr.message.toLowerCase().includes('schema cache') ||
+      upsertErr.message.toLowerCase().includes('column');
+
+    if (isMissingCol) {
+      const missingCol = extractMissingColumn(upsertErr);
+      if (missingCol && !REQUIRED_EXAM_COLUMNS.has(missingCol)) {
+        payloads = payloads.map((p) => {
+          const next = { ...p };
+          delete next[missingCol];
+          return next;
+        });
+        continue;
+      }
+    }
+
+    console.warn('[Supabase] Error seeding missing exams:', upsertErr.message);
+    return;
+  }
 }
 
 // -------------------- WATCHLIST --------------------

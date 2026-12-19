@@ -586,9 +586,14 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                               <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse" />
                               <span>{isHi ? 'लाइव' : 'LIVE'}</span>
                             </span>
+                          ) : examAvail === 'in_progress' ? (
+                            <span className="px-2 py-0.5 rounded-md border text-[11px] font-extrabold bg-[#FFEDD5] text-[#C2410C] border-[#FDBA74] inline-flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C] animate-pulse" />
+                              <span>{isHi ? 'जल्द लॉन्च होगा' : 'Launching Soon'}</span>
+                            </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-md border text-[11px] font-extrabold bg-[#FEF3C7] text-[#B45309] border-[#F59E0B]/50">
-                              <span>⏳ {isHi ? 'शीघ्र' : 'Coming Soon'}</span>
+                              <span>{isHi ? 'शीघ्र आ रहा है' : 'Coming Soon'}</span>
                             </span>
                           )}
                         </div>
@@ -640,10 +645,14 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                           <button
                             type="button"
                             onClick={() => (onJoinWatchlist ? onJoinWatchlist(exam) : onOpenAuth('register', exam.code))}
-                            className="py-2.5 px-3.5 text-xs font-bold bg-[#D97706] hover:bg-[#B45309] text-white rounded-xl transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                            className={`py-2.5 px-3.5 text-xs font-bold text-white rounded-xl transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs ${
+                              examAvail === 'in_progress'
+                                ? 'bg-[#C2410C] hover:bg-[#9A3412]'
+                                : 'bg-[#D97706] hover:bg-[#B45309]'
+                            }`}
                           >
                             <Bell className="w-3.5 h-3.5" />
-                            <span>{isHi ? 'वॉचलिस्ट' : 'Watchlist'}</span>
+                            <span>{isHi ? 'प्री-रजिस्टर' : 'Pre-Register'}</span>
                           </button>
                         )}
                       </div>

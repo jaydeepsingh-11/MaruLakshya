@@ -69,6 +69,7 @@ import {
   fetchUserOrdersFromSupabase,
   fetchWalletTransactionsFromSupabase,
   incrementReferralClickInSupabase,
+  mergeExamsWithDefaults,
   refundOrderInSupabase,
   saveExamWatchlistEntry,
   saveSiteSettingsToSupabase,
@@ -186,9 +187,11 @@ export default function App() {
 
   // Shared Interactive Platform State — Single Source of Truth (Supabase + localStorage cache)
   const [exams, setExams] = useState<ExamItem[]>(() =>
-    loadLocalState(
-      STORAGE_KEYS.EXAMS,
-      INITIAL_EXAMS.map((ex) => ({ ...ex, mode: ex.mode || 'OMR' }))
+    mergeExamsWithDefaults(
+      loadLocalState(
+        STORAGE_KEYS.EXAMS,
+        INITIAL_EXAMS.map((ex) => ({ ...ex, mode: ex.mode || 'OMR' }))
+      )
     )
   );
   const [activeExamId, setActiveExamId] = useState<string>(() => {
@@ -882,6 +885,7 @@ export default function App() {
           onLogout={() => {
             void handleLogout();
           }}
+          onJoinWatchlist={(exam) => setWatchlistModalExam(exam)}
         />
       )}
 
@@ -985,6 +989,7 @@ export default function App() {
               onLogout={() => {
                 void handleLogout();
               }}
+              onJoinWatchlist={(exam) => setWatchlistModalExam(exam)}
             />
           )}
         </div>

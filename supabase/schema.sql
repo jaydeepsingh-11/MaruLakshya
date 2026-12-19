@@ -55,9 +55,31 @@ CREATE TABLE IF NOT EXISTS public.exams (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS title_hi TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS board_category TEXT NOT NULL DEFAULT 'RPSC';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS conducting_body TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS official_website_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'OMR';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS is_live BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS availability_status TEXT NOT NULL DEFAULT 'live';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS dates_summary TEXT NOT NULL DEFAULT 'TBA';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS form_release_date TEXT NOT NULL DEFAULT 'TBA';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS application_deadline TEXT NOT NULL DEFAULT 'TBA';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS vacancy_count TEXT NOT NULL DEFAULT 'TBA';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS pattern_summary TEXT NOT NULL DEFAULT 'TBA';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS total_marks TEXT NOT NULL DEFAULT 'TBA';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS negative_marking TEXT NOT NULL DEFAULT 'TBA';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS syllabus_summary TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS syllabus_pdf_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'TBA';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS status_detail TEXT NOT NULL DEFAULT 'TBA';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS last_verified_date TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS duration_minutes INTEGER NOT NULL DEFAULT 150;
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS pyq_years TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS syllabus JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 -- 3. CURRENT AFFAIRS TABLE
 CREATE TABLE IF NOT EXISTS public.current_affairs (
@@ -596,4 +618,7 @@ TO authenticated;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.increment_referral_click(TEXT) TO anon, authenticated, service_role;
+
+-- Refresh PostgREST schema cache so newly added columns work immediately
+NOTIFY pgrst, 'reload schema';
 

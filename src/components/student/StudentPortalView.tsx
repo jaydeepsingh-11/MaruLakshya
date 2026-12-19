@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Award,
   BarChart3,
+  Bell,
   BookMarked,
   BookOpen,
   Calendar,
@@ -105,6 +106,7 @@ interface StudentPortalViewProps {
   onRefreshWalletData: () => void;
   onSwitchView: (view: 'guest' | 'admin') => void;
   onLogout: () => void;
+  onJoinWatchlist?: (exam: ExamItem) => void;
 }
 
 interface ChatMessage {
@@ -173,6 +175,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   onRefreshWalletData,
   onSwitchView,
   onLogout,
+  onJoinWatchlist,
 }) => {
   const { lang: globalLang, t, isHi } = useLanguage();
   const [activeTab, setActiveTab] = useState<StudentTabId>('overview');
@@ -1205,6 +1208,8 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 {filteredCatalogExams.map((exam) => {
                   const isCurrentActive = exam.id === activeExam.id;
+                  const examAvail = exam.availabilityStatus || (exam.isLive === false ? 'coming_soon' : 'live');
+                  const isLive = examAvail === 'live';
                   return (
                     <div
                       key={exam.id}
@@ -1217,13 +1222,21 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                           <span className="text-xs font-semibold text-[#C2410C]">
                             {exam.boardCategory} · {exam.mode}
                           </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold ${getStatusBadgeClasses(
-                              exam.status
-                            )}`}
-                          >
-                            {localizeStatus(exam.statusDetail || exam.status, isHi)}
-                          </span>
+                          {isLive ? (
+                            <span className="px-2 py-0.5 rounded-md border text-[11px] font-bold bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] inline-flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse" />
+                              <span>{isHi ? 'लाइव' : 'LIVE'}</span>
+                            </span>
+                          ) : examAvail === 'in_progress' ? (
+                            <span className="px-2 py-0.5 rounded-md border text-[11px] font-bold bg-[#FFEDD5] text-[#C2410C] border-[#FDBA74] inline-flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C] animate-pulse" />
+                              <span>{isHi ? 'जल्द लॉन्च होगा' : 'Launching Soon'}</span>
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-md border text-[11px] font-bold bg-[#FEF3C7] text-[#B45309] border-[#F59E0B]/50">
+                              {isHi ? 'शीघ्र आ रहा है' : 'Coming Soon'}
+                            </span>
+                          )}
                         </div>
                         <h3 className="text-base font-bold text-[#29150B]">
                           {isHi ? exam.titleHi : exam.title}
@@ -1245,26 +1258,41 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                           >
                             {t('viewSyllabusBtn')}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onChangeActiveExam(exam.id);
-                              setActiveTab('tests');
-                            }}
-                            className={`min-h-[38px] py-2 px-3 text-xs font-semibold rounded-lg cursor-pointer ${
-                              isCurrentActive
-                                ? 'bg-[#7C2D12] text-white'
-                                : 'bg-[#C2410C] text-white hover:bg-[#9A3412]'
-                            }`}
-                          >
-                            {isCurrentActive
-                              ? isHi
-                                ? 'सक्रिय ट्रैक'
-                                : 'Active Track'
-                              : isHi
-                                ? 'सक्रिय करें'
-                                : 'Set Active'}
-                          </button>
+                          {isLive ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onChangeActiveExam(exam.id);
+                                setActiveTab('tests');
+                              }}
+                              className={`min-h-[38px] py-2 px-3 text-xs font-semibold rounded-lg cursor-pointer ${
+                                isCurrentActive
+                                  ? 'bg-[#7C2D12] text-white'
+                                  : 'bg-[#C2410C] text-white hover:bg-[#9A3412]'
+                              }`}
+                            >
+                              {isCurrentActive
+                                ? isHi
+                                  ? 'सक्रिय ट्रैक'
+                                  : 'Active Track'
+                                : isHi
+                                  ? 'सक्रिय करें'
+                                  : 'Set Active'}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onJoinWatchlist?.(exam)}
+                              className={`min-h-[38px] py-2 px-3 text-xs font-bold text-white rounded-lg inline-flex items-center gap-1 cursor-pointer ${
+                                examAvail === 'in_progress'
+                                  ? 'bg-[#C2410C] hover:bg-[#9A3412]'
+                                  : 'bg-[#D97706] hover:bg-[#B45309]'
+                              }`}
+                            >
+                              <Bell className="w-3.5 h-3.5" />
+                              <span>{isHi ? 'प्री-रजिस्टर' : 'Pre-Register'}</span>
+                            </button>
+                          )}
                         </div>
                         <a
                           href={exam.officialWebsiteUrl}
