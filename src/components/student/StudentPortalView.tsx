@@ -132,6 +132,39 @@ const DOUBT_STARTERS_HI = [
   'CET 12वीं स्तर और स्नातक स्तर के सिलेबस की तुलना करें',
 ];
 
+const FREE_DAILY_DOUBT_LIMIT = 5;
+
+const getLocalDateKey = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+const getDoubtUsageKey = (userId: string) =>
+  `marulakshya_doubt_usage_${userId}_${getLocalDateKey()}`;
+
+const readDoubtUsageCount = (userId: string): number => {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const raw = window.localStorage.getItem(getDoubtUsageKey(userId));
+    const parsed = raw ? parseInt(raw, 10) : 0;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+};
+
+const writeDoubtUsageCount = (userId: string, count: number) => {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(getDoubtUsageKey(userId), String(count));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
 const getStatusBadgeClasses = (status: ExamStatusBadge) => {
   if (status === 'Upcoming') {
     return 'bg-[#FEF3C7] text-[#B45309] border-[#F59E0B]/40';
@@ -196,7 +229,19 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     setTestLang(globalLang);
   }, [globalLang]);
 
-  // AI Doubt Solver state
+  // AI Doubt Solver state & daily free quota (5/day for free users; unlimited for PRO/admin)
+  const hasProAccess =
+    user.role === 'admin' || (Boolean(user.plan) && user.plan !== 'free');
+  const primaryPaidPlan = useMemo(
+    () =>
+      pricingPlans.find((p) => p.id === 'single' && p.priceInr > 0) ||
+      pricingPlans.find((p) => p.priceInr > 0) ||
+      null,
+    [pricingPlans]
+  );
+  const [doubtUsedToday, setDoubtUsedToday] = useState<number>(() =>
+    readDoubtUsageCount(user.id)
+  );
   const [doubtLang, setDoubtLang] = useState<'bilingual' | 'en' | 'hi'>(isHi ? 'hi' : 'bilingual');
   const [doubtInput, setDoubtInput] = useState('');
   const [doubtLoading, setDoubtLoading] = useState(false);
@@ -209,6 +254,13 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
         : `Namaste ${user.name}! I am your ${siteSettings.siteName} Subject Mentor. Switch your active exam anytime in the top bar—ask any doubt from Rajasthan GK, History, Polity, Law (BNS/BNSS), Economy, Pedagogy, or Technical subjects in Hindi or English.`,
     },
   ]);
+
+  useEffect(() => {
+    setDoubtUsedToday(readDoubtUsageCount(user.id));
+  }, [user.id]);
+
+  const doubtsRemainingToday = Math.max(0, FREE_DAILY_DOUBT_LIMIT - doubtUsedToday);
+  const isDoubtLimitReached = !hasProAccess && doubtsRemainingToday <= 0;
 
   useEffect(() => {
     setDoubtLang(isHi ? 'hi' : 'bilingual');
@@ -366,6 +418,14 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     const text = (preset ?? doubtInput).trim();
     if (!text || doubtLoading) return;
 
+    if (!hasProAccess) {
+      const currentCount = readDoubtUsageCount(user.id);
+      if (currentCount >= FREE_DAILY_DOUBT_LIMIT) {
+        setDoubtUsedToday(currentCount);
+        return;
+      }
+    }
+
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
       role: 'user',
@@ -386,6 +446,12 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
           content: m.content,
         })),
       });
+
+      if (!hasProAccess) {
+        const nextCount = readDoubtUsageCount(user.id) + 1;
+        writeDoubtUsageCount(user.id, nextCount);
+        setDoubtUsedToday(nextCount);
+      }
 
       setChatHistory((prev) => [
         ...prev,
@@ -1099,39 +1165,45 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
-                  {currentAffairs
-                    .filter((article) => article.status === 'published')
-                    .slice(0, 3)
-                    .map((article) => (
-                      <div
-                        key={article.id}
-                        className="border border-[#FED7AA] bg-[#FFFBEB] rounded-xl p-3.5 sm:p-4 flex flex-col justify-between gap-2.5"
-                      >
-                        <div className="space-y-1">
-                          <p className="text-[11px] font-medium text-[#C2410C]">
-                            {localizeCategory(article.category, isHi)} ·{' '}
-                            {article.isSample
-                              ? isHi
-                                ? '[सैंपल UI]'
-                                : '[Sample UI]'
-                              : localizeCommonText(article.date, isHi)}
-                          </p>
-                          <h3 className="text-sm font-bold text-[#29150B] line-clamp-2">
-                            {isHi ? article.titleHi || article.title : article.title}
-                          </h3>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onReadArticle(article)}
-                          className="text-xs font-semibold text-[#7C2D12] hover:text-[#C2410C] inline-flex items-center gap-1 cursor-pointer self-start"
+                {currentAffairs.filter((article) => article.status === 'published').length === 0 ? (
+                  <div className="border border-dashed border-[#FED7AA] bg-[#FFFBEB]/70 rounded-xl p-6 text-center">
+                    <p className="text-xs font-semibold text-[#7C2D12]">
+                      {isHi
+                        ? 'अभी कोई समसामयिकी लेख प्रकाशित नहीं है। नए सत्यापित अपडेट जल्द यहाँ दिखेंगे।'
+                        : 'No current affairs briefs published yet. Verified Rajasthan updates will appear here soon.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+                    {currentAffairs
+                      .filter((article) => article.status === 'published')
+                      .slice(0, 3)
+                      .map((article) => (
+                        <div
+                          key={article.id}
+                          className="border border-[#FED7AA] bg-[#FFFBEB] rounded-xl p-3.5 sm:p-4 flex flex-col justify-between gap-2.5"
                         >
-                          <span>{t('readMore')}</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                </div>
+                          <div className="space-y-1">
+                            <p className="text-[11px] font-medium text-[#C2410C]">
+                              {localizeCategory(article.category, isHi)} ·{' '}
+                              {localizeCommonText(article.date, isHi)}
+                            </p>
+                            <h3 className="text-sm font-bold text-[#29150B] line-clamp-2">
+                              {isHi ? article.titleHi || article.title : article.title}
+                            </h3>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onReadArticle(article)}
+                            className="text-xs font-semibold text-[#7C2D12] hover:text-[#C2410C] inline-flex items-center gap-1 cursor-pointer self-start"
+                          >
+                            <span>{t('readMore')}</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -1573,74 +1645,84 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-                {publishedNews.map((article) => {
-                  const bookmarked = bookmarkedArticleIds.includes(article.id);
-                  return (
-                    <article
-                      key={article.id}
-                      className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden flex flex-col justify-between"
-                    >
-                      <div>
-                        <div className="h-44 overflow-hidden border-b border-[#FDE68A]">
-                          <SafeImage
-                            src={article.imageUrl}
-                            alt={isHi ? article.titleHi || article.title : article.title}
-                            fallbackLabel={localizeCategory(article.category, isHi)}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <div className="p-4 sm:p-5 space-y-2">
-                          <div className="text-xs text-[#7C2D12]/80 flex items-center gap-2">
-                            <span className="font-semibold text-[#C2410C]">
-                              {localizeCategory(article.category, isHi)}
-                            </span>
-                            <span>·</span>
-                            <span>
-                              {article.isSample
-                                ? isHi
-                                  ? '[सैंपल UI]'
-                                  : '[Sample UI]'
-                                : localizeCommonText(article.date, isHi)}
-                            </span>
-                          </div>
-                          <h3 className="text-base font-bold text-[#29150B] line-clamp-2">
-                            {isHi ? article.titleHi || article.title : article.title}
-                          </h3>
-                          <div className="text-sm text-[#5C3A28] line-clamp-3">
-                            <FormattedText
-                              content={isHi ? article.summaryHi || article.summary : article.summary}
-                              inline
+              {publishedNews.length === 0 ? (
+                <div className="bg-white border border-dashed border-[#FED7AA] rounded-2xl p-8 sm:p-10 text-center space-y-2">
+                  <Newspaper className="w-8 h-8 text-[#D97706] mx-auto opacity-80" />
+                  <p className="text-sm font-bold text-[#29150B]">
+                    {isHi
+                      ? 'अभी कोई राजस्थान समसामयिकी प्रकाशित नहीं है'
+                      : 'No Rajasthan Current Affairs published yet'}
+                  </p>
+                  <p className="text-xs text-[#7C2D12]/80 max-w-md mx-auto">
+                    {isHi
+                      ? 'एडमिन पैनल से सत्यापित समसामयिकी लेख और MCQ प्रकाशित होते ही वे यहाँ दिखेंगे।'
+                      : 'Verified current affairs briefs and quizzes will appear here once published from the Admin Panel.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                  {publishedNews.map((article) => {
+                    const bookmarked = bookmarkedArticleIds.includes(article.id);
+                    return (
+                      <article
+                        key={article.id}
+                        className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden flex flex-col justify-between"
+                      >
+                        <div>
+                          <div className="h-44 overflow-hidden border-b border-[#FDE68A]">
+                            <SafeImage
+                              src={article.imageUrl}
+                              alt={isHi ? article.titleHi || article.title : article.title}
+                              fallbackLabel={localizeCategory(article.category, isHi)}
+                              className="w-full h-full object-cover"
                             />
                           </div>
+                          <div className="p-4 sm:p-5 space-y-2">
+                            <div className="text-xs text-[#7C2D12]/80 flex items-center gap-2">
+                              <span className="font-semibold text-[#C2410C]">
+                                {localizeCategory(article.category, isHi)}
+                              </span>
+                              <span>·</span>
+                              <span>{localizeCommonText(article.date, isHi)}</span>
+                            </div>
+                            <h3 className="text-base font-bold text-[#29150B] line-clamp-2">
+                              {isHi ? article.titleHi || article.title : article.title}
+                            </h3>
+                            <div className="text-sm text-[#5C3A28] line-clamp-3">
+                              <FormattedText
+                                content={isHi ? article.summaryHi || article.summary : article.summary}
+                                inline
+                              />
+                            </div>
+                          </div>
                         </div>
-                      </div>
 
-                      <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 flex items-center justify-between">
-                        <button
-                          type="button"
-                          onClick={() => onReadArticle(article)}
-                          className="text-sm font-semibold text-[#C2410C] hover:text-[#7C2D12] inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <span>{t('readMore')}</span>
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onToggleBookmark(article.id)}
-                          className="text-xs font-semibold text-[#7C2D12] hover:text-[#C2410C] cursor-pointer"
-                        >
-                          {bookmarked
-                            ? isHi
-                              ? 'सहेजा गया'
-                              : 'Saved'
-                            : t('save')}
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
+                        <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 flex items-center justify-between">
+                          <button
+                            type="button"
+                            onClick={() => onReadArticle(article)}
+                            className="text-sm font-semibold text-[#C2410C] hover:text-[#7C2D12] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>{t('readMore')}</span>
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onToggleBookmark(article.id)}
+                            className="text-xs font-semibold text-[#7C2D12] hover:text-[#C2410C] cursor-pointer"
+                          >
+                            {bookmarked
+                              ? isHi
+                                ? 'सहेजा गया'
+                                : 'Saved'
+                              : t('save')}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -1743,27 +1825,47 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 p-1 bg-white border border-[#FED7AA] rounded-lg">
-                  {(['bilingual', 'en', 'hi'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => setDoubtLang(mode)}
-                      className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer ${
-                        doubtLang === mode
-                          ? 'bg-[#C2410C] text-white'
-                          : 'text-[#7C2D12]'
+                <div className="flex flex-wrap items-center gap-2">
+                  {hasProAccess ? (
+                    <span className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-[#DCFCE7] border border-[#86EFAC] text-[#15803D] whitespace-nowrap">
+                      {isHi ? 'PRO असीमित' : 'PRO Unlimited'}
+                    </span>
+                  ) : (
+                    <span
+                      className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border whitespace-nowrap font-mono-num ${
+                        isDoubtLimitReached
+                          ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+                          : 'bg-white border-[#FED7AA] text-[#7C2D12]'
                       }`}
                     >
-                      {mode === 'bilingual'
-                        ? isHi
-                          ? 'द्विभाषी'
-                          : 'EN + हिंदी'
-                        : mode === 'en'
-                          ? 'English'
-                          : 'हिंदी'}
-                    </button>
-                  ))}
+                      {isHi
+                        ? `आज ${doubtsRemainingToday}/${FREE_DAILY_DOUBT_LIMIT} शेष`
+                        : `${doubtsRemainingToday}/${FREE_DAILY_DOUBT_LIMIT} left today`}
+                    </span>
+                  )}
+
+                  <div className="flex items-center gap-1 p-1 bg-white border border-[#FED7AA] rounded-lg">
+                    {(['bilingual', 'en', 'hi'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setDoubtLang(mode)}
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer ${
+                          doubtLang === mode
+                            ? 'bg-[#C2410C] text-white'
+                            : 'text-[#7C2D12]'
+                        }`}
+                      >
+                        {mode === 'bilingual'
+                          ? isHi
+                            ? 'द्विभाषी'
+                            : 'EN + हिंदी'
+                          : mode === 'en'
+                            ? 'English'
+                            : 'हिंदी'}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -1775,8 +1877,9 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                   <button
                     key={idx}
                     type="button"
+                    disabled={isDoubtLimitReached || doubtLoading}
                     onClick={() => handleSendDoubt(starter)}
-                    className="px-3 py-1 text-xs bg-[#FFFBEB] border border-[#FED7AA] hover:border-[#C2410C] rounded-lg text-[#7C2D12] whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-3 py-1 text-xs bg-[#FFFBEB] border border-[#FED7AA] hover:border-[#C2410C] disabled:opacity-50 disabled:cursor-not-allowed rounded-lg text-[#7C2D12] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {starter}
                   </button>
@@ -1813,33 +1916,67 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 )}
               </div>
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleSendDoubt();
-                }}
-                className="p-3 sm:p-4 bg-white border-t border-[#FED7AA] flex items-center gap-2 sm:gap-3"
-              >
-                <input
-                  type="text"
-                  value={doubtInput}
-                  onChange={(e) => setDoubtInput(e.target.value)}
-                  placeholder={
-                    isHi
-                      ? 'राजस्थान GK, विधि, राजव्यवस्था, गणित या शिक्षा मनोविज्ञान का कोई भी डाउट पूछें...'
-                      : 'Ask any Rajasthan GK, Law, Polity, Maths, or Pedagogy doubt...'
-                  }
-                  className="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-[#FFFBEB] border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
-                />
-                <button
-                  type="submit"
-                  disabled={doubtLoading || !doubtInput.trim()}
-                  className="min-h-[42px] px-4 py-2.5 bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
+              {isDoubtLimitReached ? (
+                <div className="p-3 sm:p-4 bg-[#FFFBEB] border-t border-[#FDBA74] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Lock className="w-4 h-4 text-[#C2410C] shrink-0 mt-0.5" />
+                    <div className="text-xs text-[#29150B]">
+                      <p className="font-bold">
+                        {isHi
+                          ? `आज की ${FREE_DAILY_DOUBT_LIMIT} मुफ़्त डाउट सीमा समाप्त हो गई है।`
+                          : `You’ve used all ${FREE_DAILY_DOUBT_LIMIT} free doubts for today.`}
+                      </p>
+                      <p className="text-[#7C2D12]/80 mt-0.5">
+                        {isHi
+                          ? 'असीमित AI डाउट्स, सभी मॉक टेस्ट और PYQs के लिए PRO अनलॉक करें।'
+                          : 'Upgrade to PRO for unlimited AI doubts, all full mock tests, and PYQ sets.'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (primaryPaidPlan) {
+                        onSelectPaidPlanForCheckout(primaryPaidPlan);
+                      } else {
+                        setActiveTab('pricing');
+                      }
+                    }}
+                    className="min-h-[40px] px-4 py-2 bg-[#6D1A2B] hover:bg-[#521320] text-white text-xs font-bold rounded-xl shrink-0 cursor-pointer inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>{isHi ? 'PRO अनलॉक करें' : 'Upgrade to PRO'}</span>
+                  </button>
+                </div>
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleSendDoubt();
+                  }}
+                  className="p-3 sm:p-4 bg-white border-t border-[#FED7AA] flex items-center gap-2 sm:gap-3"
                 >
-                  <Send className="w-4 h-4" />
-                  <span>{isHi ? 'पूछें' : 'Ask'}</span>
-                </button>
-              </form>
+                  <input
+                    type="text"
+                    value={doubtInput}
+                    onChange={(e) => setDoubtInput(e.target.value)}
+                    placeholder={
+                      isHi
+                        ? 'राजस्थान GK, विधि, राजव्यवस्था, गणित या शिक्षा मनोविज्ञान का कोई भी डाउट पूछें...'
+                        : 'Ask any Rajasthan GK, Law, Polity, Maths, or Pedagogy doubt...'
+                    }
+                    className="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-[#FFFBEB] border border-[#FED7AA] rounded-xl focus:outline-none focus:border-[#C2410C]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={doubtLoading || !doubtInput.trim()}
+                    className="min-h-[42px] px-4 py-2.5 bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>{isHi ? 'पूछें' : 'Ask'}</span>
+                  </button>
+                </form>
+              )}
             </div>
           )}
 

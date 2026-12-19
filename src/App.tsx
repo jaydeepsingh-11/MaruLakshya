@@ -201,15 +201,8 @@ export default function App() {
   });
   const [students, setStudents] = useState<UserProfile[]>(INITIAL_REGISTERED_STUDENTS);
   const [currentAffairs, setCurrentAffairs] = useState<CurrentAffairsArticle[]>(() =>
-    loadLocalArrayStrict(
-      STORAGE_KEYS.CURRENT_AFFAIRS,
-      INITIAL_CURRENT_AFFAIRS.map((a) => ({
-        ...a,
-        status:
-          a.status === 'published' || (a.status as string) === 'Published' ? 'published' : 'draft',
-        aiGenerated: Boolean(a.aiGenerated),
-        mcqs: Array.isArray(a.mcqs) ? a.mcqs : [],
-      }))
+    loadLocalArrayStrict(STORAGE_KEYS.CURRENT_AFFAIRS, INITIAL_CURRENT_AFFAIRS).filter(
+      (a) => !a.isSample
     )
   );
   const [questions, setQuestions] = useState<QuestionItem[]>(() =>
@@ -225,31 +218,33 @@ export default function App() {
     )
   );
   const [audits, setAudits] = useState<QualityAuditItem[]>(() =>
-    loadLocalArrayStrict(STORAGE_KEYS.AUDITS, INITIAL_QUALITY_AUDITS)
+    loadLocalArrayStrict(STORAGE_KEYS.AUDITS, INITIAL_QUALITY_AUDITS).filter((a) => !a.isSample)
   );
   const [referrals, setReferrals] = useState<ReferralRecord[]>(() =>
-    loadLocalArrayStrict(STORAGE_KEYS.REFERRALS, INITIAL_REFERRALS)
+    loadLocalArrayStrict(STORAGE_KEYS.REFERRALS, INITIAL_REFERRALS).filter((r) => !r.isSample)
   );
   const [contentRegister, setContentRegister] = useState<ContentRegisterItem[]>(() =>
-    loadLocalArrayStrict(STORAGE_KEYS.CONTENT_REGISTER, INITIAL_CONTENT_REGISTER)
+    loadLocalArrayStrict(STORAGE_KEYS.CONTENT_REGISTER, INITIAL_CONTENT_REGISTER).filter(
+      (c) => !c.isSample
+    )
   );
   const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>(() =>
     loadLocalState(STORAGE_KEYS.PLANS, INITIAL_PRICING_PLANS)
   );
   const [coupons, setCoupons] = useState<CouponItem[]>(() =>
-    loadLocalArrayStrict(STORAGE_KEYS.COUPONS, INITIAL_COUPONS)
+    loadLocalArrayStrict(STORAGE_KEYS.COUPONS, INITIAL_COUPONS).filter((c) => !c.isSample)
   );
   const [banners, setBanners] = useState<BannerItem[]>(() =>
     loadLocalArrayStrict(STORAGE_KEYS.BANNERS, INITIAL_BANNERS)
   );
   const [emails, setEmails] = useState<EmailOfferItem[]>(() =>
-    loadLocalArrayStrict(STORAGE_KEYS.EMAILS, INITIAL_EMAIL_OFFERS)
+    loadLocalArrayStrict(STORAGE_KEYS.EMAILS, INITIAL_EMAIL_OFFERS).filter((em) => !em.isSample)
   );
   const [tickets, setTickets] = useState<SupportTicket[]>(() =>
-    loadLocalArrayStrict(STORAGE_KEYS.TICKETS, INITIAL_SUPPORT_TICKETS)
+    loadLocalArrayStrict(STORAGE_KEYS.TICKETS, INITIAL_SUPPORT_TICKETS).filter((t) => !t.isSample)
   );
   const [campaigns, setCampaigns] = useState<CampaignItem[]>(() =>
-    loadLocalArrayStrict(STORAGE_KEYS.CAMPAIGNS, INITIAL_CAMPAIGNS)
+    loadLocalArrayStrict(STORAGE_KEYS.CAMPAIGNS, INITIAL_CAMPAIGNS).filter((cmp) => !cmp.isSample)
   );
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(() =>
     loadLocalState(STORAGE_KEYS.SITE_SETTINGS, DEFAULT_SITE_SETTINGS)
@@ -356,9 +351,10 @@ export default function App() {
       if (ordersRes) setUserOrders(ordersRes);
       if (txRes) setWalletTransactions(txRes);
       if (userCommsRes) setUserCommissions(userCommsRes);
-      if (adminNews && adminNews.length > 0) {
-        setCurrentAffairs(adminNews);
-        saveLocalState(STORAGE_KEYS.CURRENT_AFFAIRS, adminNews);
+      if (adminNews) {
+        const cleanAdminNews = adminNews.filter((a) => !a.isSample);
+        setCurrentAffairs(cleanAdminNews);
+        saveLocalState(STORAGE_KEYS.CURRENT_AFFAIRS, cleanAdminNews);
       }
       if (allProfiles) setStudents(allProfiles.filter((p) => p.role !== 'admin'));
       if (adminOrdersRes) setAllOrders(adminOrdersRes);
@@ -498,9 +494,9 @@ export default function App() {
 
       if (dbSettings) setSiteSettings(dbSettings);
       if (dbExams && dbExams.length > 0) setExams(dbExams);
-      if (dbNews && dbNews.length > 0) setCurrentAffairs(dbNews);
+      if (dbNews) setCurrentAffairs(dbNews.filter((a) => !a.isSample));
       if (dbPlans && dbPlans.length > 0) setPricingPlans(dbPlans);
-      if (dbCoupons && dbCoupons.length > 0) setCoupons(dbCoupons);
+      if (dbCoupons) setCoupons(dbCoupons.filter((c) => !c.isSample));
       if (dbMockTests && dbMockTests.length > 0) {
         setMockTests(mergeMockTestsWithDefaults(dbMockTests, INITIAL_MOCK_TESTS));
       }
@@ -1077,11 +1073,11 @@ export default function App() {
               reportDbResult('Default Website Settings', res)
             );
           }}
-          onUpdateExam={(updated) => {
+          onUpdateExam={async (updated) => {
             setExams((prev) => prev.map((ex) => (ex.id === updated.id ? updated : ex)));
-            void upsertExamInSupabase(updated).then((res) =>
-              reportDbResult(`Exam "${updated.code}"`, res)
-            );
+            const res = await upsertExamInSupabase(updated);
+            reportDbResult(`Exam "${updated.code}"`, res);
+            return res;
           }}
           onAddExam={(exam) => {
             setExams((prev) => [exam, ...prev]);

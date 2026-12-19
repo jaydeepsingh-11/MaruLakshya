@@ -890,50 +890,83 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {publishedPyqs.map((test) => (
-                <div
-                  key={test.id}
-                  className="bg-[#FAF3E8]/95 backdrop-blur-sm border border-[#D4AF37]/40 hover:border-[#9E3A1E] rounded-2xl p-6 shadow-md flex flex-col justify-between gap-6 transition-all"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs text-[#5C3A28] font-semibold">
-                      <span className="text-[#9E3A1E] font-extrabold">{test.examCode} · PYQ Archive</span>
-                      <span className="bg-[#EFE0C9] px-2 py-0.5 rounded-md text-[#2C1810]">{localizeStatus(test.difficulty, isHi)}</span>
+              {publishedPyqs.map((test) => {
+                const isLocked = !hasProAccess && !test.isFree;
+                return (
+                  <div
+                    key={test.id}
+                    className="bg-[#FAF3E8]/95 backdrop-blur-sm border border-[#D4AF37]/40 hover:border-[#9E3A1E] rounded-2xl p-6 shadow-md flex flex-col justify-between gap-6 transition-all"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between text-xs text-[#5C3A28] font-semibold gap-2">
+                        <span className="text-[#9E3A1E] font-extrabold">{test.examCode} · PYQ Set</span>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold ${
+                              test.isFree
+                                ? 'bg-[#DCFCE7] text-[#15803D]'
+                                : 'bg-[#6D1A2B]/10 text-[#6D1A2B]'
+                            }`}
+                          >
+                            {isLocked && <Lock className="w-3 h-3" />}
+                            <span>{test.isFree ? (isHi ? 'मुफ़्त' : 'FREE') : 'PRO'}</span>
+                          </span>
+                          <span className="bg-[#EFE0C9] px-2 py-0.5 rounded-md text-[#2C1810]">
+                            {localizeStatus(test.difficulty, isHi)}
+                          </span>
+                        </div>
+                      </div>
+                      <h3 className="text-lg font-extrabold text-[#2C1810]">
+                        {isHi ? test.titleHi : test.title}
+                      </h3>
+                      <div className="text-xs text-[#5C3A28] leading-relaxed">
+                        <FormattedText inline content={test.description} />
+                      </div>
+                      <div className="flex items-center gap-4 pt-2 text-xs text-[#5C3A28] tabular-nums font-semibold">
+                        <span className="flex items-center gap-1">
+                          <BookOpen className="w-3.5 h-3.5 text-[#9E3A1E]" />
+                          {test.questionsCount} {isHi ? 'प्रश्न' : 'Qs'}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5 text-[#9E3A1E]" />
+                          {test.durationMinutes} {isHi ? 'मिनट' : 'Mins'}
+                        </span>
+                      </div>
                     </div>
-                    <h3 className="text-lg font-extrabold text-[#2C1810]">
-                      {isHi ? test.titleHi : test.title}
-                    </h3>
-                    <div className="flex items-center gap-4 pt-2 text-xs text-[#5C3A28] tabular-nums font-semibold">
-                      <span className="flex items-center gap-1">
-                        <BookOpen className="w-3.5 h-3.5 text-[#9E3A1E]" />
-                        {test.questionsCount} {isHi ? 'प्रश्न' : 'Qs'}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-[#9E3A1E]" />
-                        {test.durationMinutes} {isHi ? 'मिनट' : 'Mins'}
-                      </span>
-                    </div>
-                  </div>
 
-                  <div className="pt-2 border-t border-[#D4AF37]/30">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onLaunchTest(
-                          test,
-                          liveExams.find(
-                            (ex) => ex.id === test.examId || ex.code === test.examCode
+                    <div className="pt-2 border-t border-[#D4AF37]/30">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onLaunchTest(
+                            test,
+                            liveExams.find(
+                              (ex) => ex.id === test.examId || ex.code === test.examCode
+                            )
                           )
-                        )
-                      }
-                      className="w-full py-3 px-4 text-xs font-bold bg-[#9E3A1E] hover:bg-[#853018] text-white rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs"
-                    >
-                      <Play className="w-4 h-4" />
-                      <span>{isHi ? 'PYQ सेट हल करें' : 'Attempt PYQ Set'}</span>
-                    </button>
+                        }
+                        className={`w-full py-3 px-4 text-xs font-bold text-white rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs ${
+                          isLocked
+                            ? 'bg-[#6D1A2B] hover:bg-[#521320]'
+                            : 'bg-[#9E3A1E] hover:bg-[#853018]'
+                        }`}
+                      >
+                        {isLocked ? (
+                          <>
+                            <Lock className="w-4 h-4" />
+                            <span>{isHi ? 'PRO अनलॉक करें' : 'Unlock PRO'}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-4 h-4" />
+                            <span>{isHi ? 'PYQ सेट हल करें' : 'Attempt PYQ Set'}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </main>
@@ -954,56 +987,71 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {publishedNews.map((article) => (
-              <article
-                key={article.id}
-                className="bg-[#FAF3E8]/95 backdrop-blur-sm border border-[#D4AF37]/40 rounded-2xl overflow-hidden flex flex-col justify-between shadow-md"
-              >
-                <div>
-                  <div className="h-48 w-full overflow-hidden border-b border-[#D4AF37]/30">
-                    <SafeImage
-                      src={article.imageUrl}
-                      alt={isHi ? article.titleHi : article.title}
-                      fallbackLabel={localizeCategory(article.category, isHi)}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-
-                  <div className="p-6 space-y-3">
-                    <div className="flex items-center gap-2 text-xs text-[#5C3A28] font-semibold">
-                      <span className="text-[#9E3A1E] font-bold">
-                        {localizeCategory(article.category, isHi)}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{localizeCommonText(article.date, isHi)}</span>
-                    </div>
-
-                    <h3 className="text-base font-extrabold text-[#2C1810] leading-snug line-clamp-2">
-                      {isHi ? article.titleHi : article.title}
-                    </h3>
-                    <div className="text-sm text-[#5C3A28] line-clamp-3 leading-relaxed">
-                      <FormattedText
-                        inline
-                        content={isHi ? article.summaryHi : article.summary}
+          {publishedNews.length === 0 ? (
+            <div className="bg-[#FAF3E8]/95 border border-[#D4AF37]/40 rounded-2xl p-8 sm:p-10 text-center space-y-3 shadow-sm">
+              <p className="text-base font-extrabold text-[#2C1810]">
+                {isHi
+                  ? 'अभी कोई राजस्थान समसामयिकी प्रकाशित नहीं हुई है।'
+                  : 'No Rajasthan Current Affairs articles published yet.'}
+              </p>
+              <p className="text-xs text-[#5C3A28] max-w-lg mx-auto leading-relaxed">
+                {isHi
+                  ? 'हमारी टीम सत्यापित RPSC/RSSB समसामयिकी संक्षेप तैयार कर रही है। एडमिन पैनल से लाइव लेख प्रकाशित होते ही वे यहाँ दिखाई देंगे।'
+                  : 'Verified RPSC/RSSB current affairs briefs will appear here as soon as they are published from the Admin Panel.'}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {publishedNews.map((article) => (
+                <article
+                  key={article.id}
+                  className="bg-[#FAF3E8]/95 backdrop-blur-sm border border-[#D4AF37]/40 rounded-2xl overflow-hidden flex flex-col justify-between shadow-md"
+                >
+                  <div>
+                    <div className="h-48 w-full overflow-hidden border-b border-[#D4AF37]/30">
+                      <SafeImage
+                        src={article.imageUrl}
+                        alt={isHi ? article.titleHi : article.title}
+                        fallbackLabel={localizeCategory(article.category, isHi)}
+                        className="w-full h-full object-cover"
                       />
                     </div>
-                  </div>
-                </div>
 
-                <div className="p-6 pt-0">
-                  <button
-                    type="button"
-                    onClick={() => onReadArticle(article)}
-                    className="text-sm font-bold text-[#9E3A1E] hover:text-[#6D1A2B] inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <span>{t('readMore')}</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
+                    <div className="p-6 space-y-3">
+                      <div className="flex items-center gap-2 text-xs text-[#5C3A28] font-semibold">
+                        <span className="text-[#9E3A1E] font-bold">
+                          {localizeCategory(article.category, isHi)}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{localizeCommonText(article.date, isHi)}</span>
+                      </div>
+
+                      <h3 className="text-base font-extrabold text-[#2C1810] leading-snug line-clamp-2">
+                        {isHi ? article.titleHi : article.title}
+                      </h3>
+                      <div className="text-sm text-[#5C3A28] line-clamp-3 leading-relaxed">
+                        <FormattedText
+                          inline
+                          content={isHi ? article.summaryHi : article.summary}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-6 pt-0">
+                    <button
+                      type="button"
+                      onClick={() => onReadArticle(article)}
+                      className="text-sm font-bold text-[#9E3A1E] hover:text-[#6D1A2B] inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>{t('readMore')}</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </main>
       )}
 

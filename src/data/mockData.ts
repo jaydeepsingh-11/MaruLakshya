@@ -19,6 +19,9 @@ export { INITIAL_EXAMS } from './examsData';
 import {
   CET_FULL_MOCK_1_IDS,
   CET_FULL_MOCK_2_IDS,
+  CET_PYQ_CORE_IDS,
+  CET_PYQ_PATWARI_VDO_IDS,
+  CET_PYQ_RAS_RSSB_IDS,
   CET_QUESTION_BANK,
   CET_RAJ_GK_SECTIONAL_IDS,
 } from './cetQuestionBank';
@@ -57,191 +60,7 @@ export const QUALITY_AUDIT_CRITERIA = [
   'Senior subject faculty final sign-off',
 ];
 
-export const INITIAL_CURRENT_AFFAIRS: CurrentAffairsArticle[] = [
-  {
-    id: 'ca-1',
-    title: 'Jaipur Urban Rapid Transit & Heritage Mobility Study Brief',
-    titleHi: 'जयपुर शहरी त्वरित परिवहन एवं विरासत संरक्षण अध्ययन संक्षेप',
-    category: 'State Infrastructure',
-    date: 'Sample Brief',
-    readTime: '3 min read',
-    imageUrl: '/src/assets/images/ca_jaipur_metro_1797591835090.jpg',
-    summary: 'Overview of Jaipur Metro Rail Corporation (JMRC) history and urban transport syllabus notes for RAS & CET. Replace or add live news from Admin Panel.',
-    summaryHi: 'आरएएस व सीईटी पाठ्यक्रम के लिए जयपुर मेट्रो रेल कॉर्पोरेशन (JMRC) एवं शहरी परिवहन पर अध्ययन संक्षेप। एडमिन पैनल से लाइव समाचार अपडेट करें।',
-    fullContent: [
-      'Study Reference: Jaipur Metro Rail Corporation (JMRC) began Phase-1A operations between Mansarovar and Chandpole in June 2015.',
-      'For Rajasthan Geography & Infrastructure units, aspirants focus on urban mobility corridors, multimodal integration, and heritage conservation norms inside Jaipur’s walled city.',
-      'Note for Platform Admin: This is a [Sample UI] editorial template. You can generate live drafts using AI or publish verified Rajasthan current affairs directly from Module 5 (Content Management) in the Admin Panel.',
-    ],
-    fullContentHi: [
-      'अध्ययन संदर्भ: जयपुर मेट्रो रेल कॉर्पोरेशन (JMRC) ने जून 2015 में मानसरोवर से चांदपोल (फेज-1A) का संचालन शुरू किया था।',
-      'राजस्थान के भूगोल और बुनियादी ढांचे की इकाइयों के लिए शहरी परिवहन गलियारों और विरासत संरक्षण मानकों से जुड़े प्रश्न पूछे जाते हैं।',
-      'एडमिन नोट: यह [Sample UI] टेम्पलेट है। आप एडमिन पैनल के मॉड्यूल 5 (Content Management) से AI ड्राफ्ट जनरेट कर सकते हैं या वास्तविक समसामयिकी प्रकाशित कर सकते हैं।',
-    ],
-    examRelevance: 'RAS Pre & Mains, CET (12th & Grad), Patwari',
-    keyFacts: [
-      'JMRC Original Phase-1A Launch: June 2015 (Mansarovar–Chandpole)',
-      'Editable from Admin Panel > Module 5: Content Management',
-    ],
-    mcqs: [
-      {
-        id: 'ca-1-mcq-1',
-        questionEn: 'In which year did Jaipur Metro Rail Corporation (JMRC) begin commercial Phase-1A operations between Mansarovar and Chandpole?',
-        questionHi: 'जयपुर मेट्रो रेल कॉर्पोरेशन (JMRC) ने मानसरोवर से चांदपोल (फेज-1A) के बीच वाणिज्यिक संचालन किस वर्ष शुरू किया था?',
-        optionsEn: ['2012', '2015', '2018', '2020'],
-        optionsHi: ['2012', '2015', '2018', '2020'],
-        correctIndex: 1,
-        explanationEn: 'Jaipur Metro Phase-1A began commercial operations in June 2015 between Mansarovar and Chandpole.',
-        explanationHi: 'जयपुर मेट्रो फेज-1A का वाणिज्यिक संचालन जून 2015 में मानसरोवर से चांदपोल के बीच प्रारंभ हुआ था।',
-      },
-      {
-        id: 'ca-1-mcq-2',
-        questionEn: 'Jaipur’s Walled City (Parakota) was inscribed on the UNESCO World Heritage List in which year?',
-        questionHi: 'जयपुर के परकोटा क्षेत्र (Walled City) को यूनेस्को विश्व धरोहर सूची में किस वर्ष शामिल किया गया था?',
-        optionsEn: ['2010', '2014', '2019', '2022'],
-        optionsHi: ['2010', '2014', '2019', '2022'],
-        correctIndex: 2,
-        explanationEn: 'The Walled City of Jaipur was inscribed as a UNESCO World Heritage Site in July 2019.',
-        explanationHi: 'जयपुर के परकोटा क्षेत्र को जुलाई 2019 में यूनेस्को विश्व धरोहर स्थल घोषित किया गया था।',
-      },
-      {
-        id: 'ca-1-mcq-3',
-        questionEn: 'Which body operates the metro rail network in Jaipur?',
-        questionHi: 'जयपुर में मेट्रो रेल नेटवर्क का संचालन किस निगम द्वारा किया जाता है?',
-        optionsEn: ['RSRTC', 'JMRC (Jaipur Metro Rail Corporation)', 'RIICO', 'JDA'],
-        optionsHi: ['RSRTC', 'JMRC (जयपुर मेट्रो रेल कॉर्पोरेशन)', 'RIICO', 'JDA'],
-        correctIndex: 1,
-        explanationEn: 'Jaipur Metro Rail Corporation Limited (JMRC) is the dedicated state enterprise operating Jaipur Metro.',
-        explanationHi: 'जयपुर मेट्रो रेल कॉर्पोरेशन लिमिटेड (JMRC) जयपुर मेट्रो के संचालन हेतु राज्य उपक्रम है।',
-      },
-    ],
-    status: 'published',
-    aiGenerated: false,
-    isSample: true,
-  },
-  {
-    id: 'ca-2',
-    title: 'Bhadla Solar Park & Rajasthan Renewable Energy Context',
-    titleHi: 'भड़ला सोलर पार्क एवं राजस्थान नवीकरणीय ऊर्जा संदर्भ',
-    category: 'Economy & Energy',
-    date: 'Sample Brief',
-    readTime: '4 min read',
-    imageUrl: '/src/assets/images/ca_solar_bhadla_1797591835439.jpg',
-    summary: 'Core syllabus brief on western Rajasthan’s solar parks and desert insolation advantage for state economy papers.',
-    summaryHi: 'राज्य अर्थव्यवस्था प्रश्नपत्रों के लिए पश्चिमी राजस्थान के सोलर पार्क और सौर ऊर्जा क्षमता पर आधारित मुख्य पाठ्यक्रम संक्षेप।',
-    fullContent: [
-      'Bhadla Solar Park in western Rajasthan is one of the largest utility-scale solar complexes, benefiting from high solar insolation and clear desert skies.',
-      'Aspirants preparing for RAS, SO, and CET should cross-verify latest Economic Survey figures published annually by the Directorate of Economics & Statistics, Rajasthan.',
-      'Note for Platform Admin: This is a [Sample UI] template. Replace with verified budget & energy updates via Content Management.',
-    ],
-    fullContentHi: [
-      'पश्चिमी राजस्थान में स्थित भड़ला सोलर पार्क उच्च सौर विकिरण के कारण भारत की प्रमुख नवीकरणीय ऊर्जा परियोजनाओं में से एक है।',
-      'आरएएस, सांख्यिकी अधिकारी और सीईटी अभ्यर्थियों को राजस्थान आर्थिक समीक्षा के आधिकारिक आंकड़ों से मिलान अवश्य करना चाहिए।',
-      'एडमिन नोट: यह [Sample UI] टेम्पलेट है जिसे आप एडमिन पैनल से संपादित कर सकते हैं।',
-    ],
-    examRelevance: 'RAS Economy & Geography, SO, CET (12th & Grad)',
-    keyFacts: [
-      'Topic Focus: Western Rajasthan Solar Corridor & Renewable Policy',
-      'Verify latest annual statistics via Official Rajasthan Economic Survey',
-    ],
-    mcqs: [
-      {
-        id: 'ca-2-mcq-1',
-        questionEn: 'Bhadla Solar Park is situated in which geographical region of Rajasthan?',
-        questionHi: 'भड़ला सोलर पार्क राजस्थान के किस भौगोलिक क्षेत्र में स्थित है?',
-        optionsEn: ['Hadoti Plateau', 'Western Arid Desert (Marwar/Phalodi region)', 'Mewar Plains', 'Shekhawati Hills'],
-        optionsHi: ['हाड़ौती पठार', 'पश्चिमी शुष्क मरुस्थल (मारवाड़/फलोदी क्षेत्र)', 'मेवाड़ मैदान', 'शेखावाटी पहाड़ियाँ'],
-        correctIndex: 1,
-        explanationEn: 'Bhadla Solar Park lies in the arid Thar desert region of western Rajasthan (Phalodi district).',
-        explanationHi: 'भड़ला सोलर पार्क पश्चिमी राजस्थान के शुष्क थार मरुस्थल (फलोदी क्षेत्र) में स्थित है।',
-      },
-      {
-        id: 'ca-2-mcq-2',
-        questionEn: 'Which Rajasthan state agency serves as the nodal body for renewable energy development (solar & wind)?',
-        questionHi: 'राजस्थान में नवीकरणीय ऊर्जा (सौर एवं पवन) विकास के लिए नोडल राज्य एजेंसी कौनसी है?',
-        optionsEn: ['RREC (Rajasthan Renewable Energy Corporation)', 'RSMML', 'RFC', 'RSWC'],
-        optionsHi: ['RREC (राजस्थान अक्षय ऊर्जा निगम)', 'RSMML', 'RFC', 'RSWC'],
-        correctIndex: 0,
-        explanationEn: 'Rajasthan Renewable Energy Corporation Limited (RREC) acts as the State Nodal Agency for non-conventional energy.',
-        explanationHi: 'राजस्थान अक्षय ऊर्जा निगम लिमिटेड (RREC) गैर-पारंपरिक ऊर्जा विकास हेतु राज्य की नोडल एजेंसी है।',
-      },
-      {
-        id: 'ca-2-mcq-3',
-        questionEn: 'Which department publishes the official annual Rajasthan Economic Survey?',
-        questionHi: 'राजस्थान की आधिकारिक वार्षिक आर्थिक समीक्षा (Economic Survey) किस निदेशालय द्वारा प्रकाशित की जाती है?',
-        optionsEn: ['Directorate of Economics & Statistics, Rajasthan', 'State Election Commission', 'Rajasthan Revenue Board', 'RIICO'],
-        optionsHi: ['आर्थिक एवं सांख्यिकी निदेशालय, राजस्थान', 'राज्य निर्वाचन आयोग', 'राजस्थान राजस्व मंडल', 'RIICO'],
-        correctIndex: 0,
-        explanationEn: 'The Directorate of Economics & Statistics (DES), Rajasthan publishes the annual Economic Review / Survey.',
-        explanationHi: 'आर्थिक एवं सांख्यिकी निदेशालय (DES), राजस्थान प्रतिवर्ष आधिकारिक आर्थिक समीक्षा प्रकाशित करता है।',
-      },
-    ],
-    status: 'published',
-    aiGenerated: false,
-    isSample: true,
-  },
-  {
-    id: 'ca-3',
-    title: 'Jaisalmer Desert Culture & Rajasthan Folk Music Traditions',
-    titleHi: 'जैसलमेर मरु संस्कृति एवं राजस्थान लोक संगीत परंपरा',
-    category: 'Art & Culture',
-    date: 'Sample Brief',
-    readTime: '3 min read',
-    imageUrl: '/src/assets/images/ca_desert_festival_1797591835671.jpg',
-    summary: 'Syllabus revision note covering Sonar Quila, Manganiyar & Langa folk traditions, and Maand singing style.',
-    summaryHi: 'सोनार किला, मांगणियार व लंगा लोक परंपरा और मांड गायकी शैली पर आधारित पाठ्यक्रम पुनरीक्षण नोट।',
-    fullContent: [
-      'Jaisalmer’s Trikuta Hill fort (Sonar Quila) and traditional Manganiyar & Langa folk music traditions are recurring high-weightage topics in RPSC and RSSB Art & Culture sections.',
-      'Maand singing style is famously associated with Allah Jilai Bai (Bikaner) and Gavri Devi (Jodhpur/Pali).',
-      'Note for Platform Admin: This is a [Sample UI] article. Publish verified state cultural notifications in Module 5.',
-    ],
-    fullContentHi: [
-      'जैसलमेर का सोनार किला (त्रिकूट पहाड़ी) तथा मांगणियार व लंगा लोक संगीत परंपराएं आरपीएससी एवं आरएसएसबी कला व संस्कृति में प्रमुख विषय हैं।',
-      'मांड गायकी की प्रमुख गायिकाएं अल्लाह जिलाई बाई (बीकानेर) एवं गवरी देवी (जोधपुर/पाली) रही हैं।',
-      'एडमिन नोट: यह [Sample UI] लेख है, जिसे आप एडमिन पैनल से अद्यतन कर सकते हैं।',
-    ],
-    examRelevance: 'RPSC 1st/2nd Grade, Patwari, CET, RAS Art & Culture',
-    keyFacts: [
-      'Key Heritage Focus: Sonar Quila (Trikuta Hill) & Maand Gayaki',
-      'Editable from Admin Panel > Module 5: Content Management',
-    ],
-    mcqs: [
-      {
-        id: 'ca-3-mcq-1',
-        questionEn: 'Jaisalmer Fort (Sonar Quila) is constructed on which hill?',
-        questionHi: 'जैसलमेर का सोनार किला किस पहाड़ी पर निर्मित है?',
-        optionsEn: ['Chidiya Tuk Hill', 'Trikuta Hill', 'Devagiri Hill', 'Kala Pahad'],
-        optionsHi: ['चिड़ियाटूक पहाड़ी', 'त्रिकूट पहाड़ी', 'देवगिरि पहाड़ी', 'काला पहाड़'],
-        correctIndex: 1,
-        explanationEn: 'Sonar Quila in Jaisalmer stands on Trikuta Hill (whereas Mehrangarh Fort in Jodhpur is on Chidiya Tuk Hill).',
-        explanationHi: 'जैसलमेर का सोनार किला त्रिकूट पहाड़ी पर स्थित है (जबकि मेहरानगढ़ दुर्ग चिड़ियाटूक पहाड़ी पर स्थित है)।',
-      },
-      {
-        id: 'ca-3-mcq-2',
-        questionEn: 'Padma Shri awardee Allah Jilai Bai is renowned for which traditional Rajasthani vocal style?',
-        questionHi: 'पद्मश्री सम्मानित अल्लाह जिलाई बाई राजस्थान की किस पारंपरिक गायन शैली के लिए प्रसिद्ध हैं?',
-        optionsEn: ['Maand Gayaki', 'Dhol-Thali', 'Gair Nartan', 'Bhavai'],
-        optionsHi: ['मांड गायकी', 'ढोल-थाली', 'गैर नर्तन', 'भवाई'],
-        correctIndex: 0,
-        explanationEn: 'Allah Jilai Bai of Bikaner is celebrated for her mastery of Maand folk singing, including "Kesariya Balam".',
-        explanationHi: 'बीकानेर की अल्लाह जिलाई बाई मांड गायकी (जैसे "केसरिया बालम") के लिए विश्वप्रसिद्ध हैं।',
-      },
-      {
-        id: 'ca-3-mcq-3',
-        questionEn: 'Which communities in western Rajasthan are famous for preserving Kamaycha and Sarangi folk traditions?',
-        questionHi: 'पश्चिमी राजस्थान के कौनसे समुदाय कमायचा एवं सारंगी लोक संगीत परंपरा के संरक्षण के लिए प्रसिद्ध हैं?',
-        optionsEn: ['Manganiyar & Langa', 'Kalbeliya & Bhil', 'Garasiya & Sahariya', 'Meena & Banjara'],
-        optionsHi: ['मांगणियार एवं लंगा', 'कालबेलिया एवं भील', 'गरासिया एवं सहरिया', 'मीणा एवं बंजारा'],
-        correctIndex: 0,
-        explanationEn: 'The Manganiyar and Langa musician communities of Barmer, Jaisalmer, and Jodhpur are renowned custodians of Kamaycha and Sindhi Sarangi music.',
-        explanationHi: 'बाड़मेर, जैसलमेर एवं जोधपुर के मांगणियार व लंगा कलाकार कमायचा और सिंधी सारंगी वादन परंपरा के प्रमुख संवाहक हैं।',
-      },
-    ],
-    status: 'published',
-    aiGenerated: false,
-    isSample: true,
-  },
-];
+export const INITIAL_CURRENT_AFFAIRS: CurrentAffairsArticle[] = [];
 
 export const INITIAL_QUESTIONS: QuestionItem[] = [
   {
@@ -461,6 +280,73 @@ export const INITIAL_MOCK_TESTS: MockTestItem[] = [
     questionIds: CET_RAJ_GK_SECTIONAL_IDS,
     description: 'Premium Sectional • 50 unique History, Art & Culture, Geography, Polity & Economy questions',
   },
+  // Verified CET PYQ Shift Sets (Derived from 223 unique PYQ-tagged questions in the CET bank)
+  {
+    id: 'cet-g-pyq-core-set',
+    examId: 'cet-graduate-2026',
+    title: 'CET Graduate PYQ Shift Set #01 (CET & 2024)',
+    titleHi: 'सीईटी स्नातक PYQ शिफ्ट सेट #01 (CET एवं 2024)',
+    examCode: 'CET-Grad',
+    type: 'pyq',
+    questionsCount: CET_PYQ_CORE_IDS.length,
+    durationMinutes: Math.max(30, Math.round(CET_PYQ_CORE_IDS.length * 1.2)),
+    totalMarks: CET_PYQ_CORE_IDS.length * 2,
+    marksPerCorrect: 2,
+    negativeMarking: 0.67,
+    hasFifthOptionE: true,
+    blankPenaltyEnabled: true,
+    languageMode: 'bilingual',
+    isFree: false,
+    attemptsCount: 0,
+    difficulty: 'Moderate',
+    status: 'Published',
+    questionIds: CET_PYQ_CORE_IDS,
+    description: 'Premium PYQ Set • Verified CET & CET 2024 previous year questions with 5th Option (E) & bilingual solutions',
+  },
+  {
+    id: 'cet-g-pyq-patwari-vdo-set',
+    examId: 'cet-graduate-2026',
+    title: 'RSSB PYQ Shift Set #02 (Patwari & VDO)',
+    titleHi: 'RSSB PYQ शिफ्ट सेट #02 (पटवारी एवं VDO)',
+    examCode: 'CET-Grad',
+    type: 'pyq',
+    questionsCount: CET_PYQ_PATWARI_VDO_IDS.length,
+    durationMinutes: Math.max(30, Math.round(CET_PYQ_PATWARI_VDO_IDS.length * 1.2)),
+    totalMarks: CET_PYQ_PATWARI_VDO_IDS.length * 2,
+    marksPerCorrect: 2,
+    negativeMarking: 0.67,
+    hasFifthOptionE: true,
+    blankPenaltyEnabled: true,
+    languageMode: 'bilingual',
+    isFree: false,
+    attemptsCount: 0,
+    difficulty: 'Moderate',
+    status: 'Published',
+    questionIds: CET_PYQ_PATWARI_VDO_IDS,
+    description: 'Premium PYQ Set • Verified RSSB Patwari & VDO previous year questions aligned to CET Graduate syllabus',
+  },
+  {
+    id: 'cet-g-pyq-ras-rssb-set',
+    examId: 'cet-graduate-2026',
+    title: 'RPSC & RSSB PYQ Shift Set #03 (RAS & Jr. Acct.)',
+    titleHi: 'RPSC व RSSB PYQ शिफ्ट सेट #03 (RAS एवं जूनियर अकाउंटेंट)',
+    examCode: 'CET-Grad',
+    type: 'pyq',
+    questionsCount: CET_PYQ_RAS_RSSB_IDS.length,
+    durationMinutes: Math.max(30, Math.round(CET_PYQ_RAS_RSSB_IDS.length * 1.2)),
+    totalMarks: CET_PYQ_RAS_RSSB_IDS.length * 2,
+    marksPerCorrect: 2,
+    negativeMarking: 0.67,
+    hasFifthOptionE: true,
+    blankPenaltyEnabled: true,
+    languageMode: 'bilingual',
+    isFree: false,
+    attemptsCount: 0,
+    difficulty: 'Hard',
+    status: 'Published',
+    questionIds: CET_PYQ_RAS_RSSB_IDS,
+    description: 'Premium PYQ Set • Verified RPSC RAS Pre & Jr. Accountant previous year questions for CET mastery',
+  },
 
   // 3. CET 12th Level
   {
@@ -651,11 +537,7 @@ export const INITIAL_MOCK_TESTS: MockTestItem[] = [
   },
 ];
 
-export const INITIAL_LEADERBOARD: LeaderboardEntry[] = [
-  { rank: 1, name: 'Sample Aspirant A [Sample UI]', city: 'Sikar', targetExam: 'RAS', score: 9.0, accuracy: 90, percentile: 98, testsCompleted: 5, isSample: true },
-  { rank: 2, name: 'Sample Aspirant B [Sample UI]', city: 'Jodhpur', targetExam: 'CET-Grad', score: 8.5, accuracy: 85, percentile: 94, testsCompleted: 4, isSample: true },
-  { rank: 3, name: 'Sample Aspirant C [Sample UI]', city: 'Jaipur', targetExam: '1st-Grade', score: 8.0, accuracy: 80, percentile: 89, testsCompleted: 3, isSample: true },
-];
+export const INITIAL_LEADERBOARD: LeaderboardEntry[] = [];
 
 export const INITIAL_PRICING_PLANS: PricingPlan[] = [
   {
@@ -708,40 +590,13 @@ export const INITIAL_PRICING_PLANS: PricingPlan[] = [
 
 export const INITIAL_REGISTERED_STUDENTS: UserProfile[] = [];
 
-export const INITIAL_REFERRALS: ReferralRecord[] = [
-  { id: 'ref-1', referrerName: 'Sample Referrer [Sample UI]', city: 'Jaipur', code: 'SAMPLE-10', invites: 0, paidConversions: 0, rewardEarnedInr: 0, payoutStatus: 'Pending', isSample: true },
-];
+export const INITIAL_REFERRALS: ReferralRecord[] = [];
 
-export const INITIAL_CONTENT_REGISTER: ContentRegisterItem[] = [
-  { id: 'cr-1', assetCode: 'ML-RAS-TEMPLATE', title: 'RAS Syllabus & Study Digest Template [Sample UI]', format: 'PDF Compendium', examCode: 'RAS', author: 'Editorial Desk', version: 'v1.0', status: 'Reviewing', isSample: true },
-];
+export const INITIAL_CONTENT_REGISTER: ContentRegisterItem[] = [];
 
-export const INITIAL_QUALITY_AUDITS: QualityAuditItem[] = [
-  {
-    id: 'qa-1',
-    testTitle: 'RAS Pre Practice Set #01 [Sample UI]',
-    examCode: 'RAS',
-    reviewer: 'Admin Reviewer',
-    updatedAt: 'Editable Checklist',
-    checks: [true, true, true, true, false, false, true, true, true, true, true, false, true, true, false],
-    isSample: true,
-  },
-];
+export const INITIAL_QUALITY_AUDITS: QualityAuditItem[] = [];
 
-export const INITIAL_COUPONS: CouponItem[] = [
-  {
-    id: 'cpn-1',
-    code: 'SAMPLE25',
-    discountType: 'percentage',
-    discountValue: 25,
-    applicablePlan: 'All Plans',
-    usedCount: 0,
-    maxRedemptions: 100,
-    expiresAt: '',
-    active: false,
-    isSample: true,
-  },
-];
+export const INITIAL_COUPONS: CouponItem[] = [];
 
 export const INITIAL_BANNERS: BannerItem[] = [
   {
@@ -754,28 +609,11 @@ export const INITIAL_BANNERS: BannerItem[] = [
   },
 ];
 
-export const INITIAL_EMAIL_OFFERS: EmailOfferItem[] = [
-  { id: 'em-1', subject: 'Welcome Notification Template [Sample UI]', segment: 'All Registered Students', openRate: '—', sentDate: 'Draft', status: 'Draft', isSample: true },
-];
+export const INITIAL_EMAIL_OFFERS: EmailOfferItem[] = [];
 
-export const INITIAL_SUPPORT_TICKETS: SupportTicket[] = [
-  {
-    id: 'TKT-SAMPLE-01',
-    studentName: 'Sample Student [Sample UI]',
-    email: 'student@example.in',
-    city: 'Jaipur',
-    subject: 'Sample Helpdesk Ticket Layout',
-    priority: 'Medium',
-    status: 'Open',
-    createdAt: 'Sample UI',
-    message: 'This is a [Sample UI] support ticket demonstrating the Admin helpdesk reply and resolution workflow.',
-    isSample: true,
-  },
-];
+export const INITIAL_SUPPORT_TICKETS: SupportTicket[] = [];
 
-export const INITIAL_CAMPAIGNS: CampaignItem[] = [
-  { id: 'cmp-1', name: 'Jaipur Campus Outreach [Sample UI]', channel: 'Campus & Digital', region: 'Rajasthan', budgetInr: 0, signups: 0, conversions: 0, status: 'Paused', isSample: true },
-];
+export const INITIAL_CAMPAIGNS: CampaignItem[] = [];
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   siteName: 'MaruLakshya',

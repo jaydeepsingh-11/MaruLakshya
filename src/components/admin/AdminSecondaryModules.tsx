@@ -40,18 +40,29 @@ export const AdminQualityAuditModule: React.FC<{
             Pre-publish verification across bilingual accuracy, RPSC/RSSB pattern, and Rajasthan district updates
           </p>
         </div>
-        <select
-          value={selectedAuditId}
-          onChange={(e) => setSelectedAuditId(e.target.value)}
-          className="px-3.5 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl text-[#7C2D12]"
-        >
-          {audits.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.examCode} — {a.testTitle}
-            </option>
-          ))}
-        </select>
+        {audits.length > 0 && (
+          <select
+            value={selectedAuditId}
+            onChange={(e) => setSelectedAuditId(e.target.value)}
+            className="px-3.5 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl text-[#7C2D12]"
+          >
+            {audits.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.examCode} — {a.testTitle}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
+
+      {!activeAudit && (
+        <div className="bg-white border border-dashed border-[#FED7AA] rounded-2xl p-8 text-center">
+          <p className="text-sm font-bold text-[#29150B]">No quality audit records yet</p>
+          <p className="text-xs text-[#7C2D12]/75 mt-1">
+            Audit checklists will appear here once mock test reviews are created.
+          </p>
+        </div>
+      )}
 
       {activeAudit && (
         <div className="bg-white border border-[#FED7AA] rounded-2xl p-6 space-y-5">
@@ -1291,28 +1302,36 @@ export const AdminExtrasBundle: React.FC<{
               </thead>
               <tbody className="divide-y divide-[#FDE68A]">
                 {activeStudentsWithRef.length === 0 ? (
-                  referrals.map((r) => (
-                    <tr key={r.id}>
-                      <td className="py-3 px-4 font-semibold">{r.referrerName}</td>
-                      <td className="py-3 px-4">{r.city}</td>
-                      <td className="py-3 px-4 font-mono-num text-[#C2410C] font-semibold">{r.code}</td>
-                      <td className="py-3 px-4 text-right font-mono-num">{r.invites}</td>
-                      <td className="py-3 px-4 text-right font-mono-num">{r.paidConversions}</td>
-                      <td className="py-3 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => onToggleReferralPayout(r.id)}
-                          className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${
-                            r.payoutStatus === 'Paid'
-                              ? 'bg-[#DCFCE7] text-[#15803D]'
-                              : 'bg-[#FEF3C7] text-[#B45309]'
-                          }`}
-                        >
-                          ₹{r.rewardEarnedInr} ({r.payoutStatus})
-                        </button>
+                  referrals.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 px-4 text-center text-[#7C2D12]/75">
+                        No referral records yet. Share referral links to track clicks, points, and payouts here.
                       </td>
                     </tr>
-                  ))
+                  ) : (
+                    referrals.map((r) => (
+                      <tr key={r.id}>
+                        <td className="py-3 px-4 font-semibold">{r.referrerName}</td>
+                        <td className="py-3 px-4">{r.city}</td>
+                        <td className="py-3 px-4 font-mono-num text-[#C2410C] font-semibold">{r.code}</td>
+                        <td className="py-3 px-4 text-right font-mono-num">{r.invites}</td>
+                        <td className="py-3 px-4 text-right font-mono-num">{r.paidConversions}</td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => onToggleReferralPayout(r.id)}
+                            className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${
+                              r.payoutStatus === 'Paid'
+                                ? 'bg-[#DCFCE7] text-[#15803D]'
+                                : 'bg-[#FEF3C7] text-[#B45309]'
+                            }`}
+                          >
+                            ₹{r.rewardEarnedInr} ({r.payoutStatus})
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )
                 ) : (
                   activeStudentsWithRef.map((s) => (
                     <tr key={s.id}>
@@ -1353,24 +1372,32 @@ export const AdminExtrasBundle: React.FC<{
             </tr>
           </thead>
           <tbody className="divide-y divide-[#FDE68A]">
-            {contentRegister.map((c) => (
-              <tr key={c.id}>
-                <td className="py-3 px-4 font-mono-num font-semibold text-[#C2410C]">{c.assetCode}</td>
-                <td className="py-3 px-4 font-semibold text-[#29150B]">{c.title}</td>
-                <td className="py-3 px-4">{c.format}</td>
-                <td className="py-3 px-4">{c.author}</td>
-                <td className="py-3 px-4 font-mono-num">{c.version}</td>
-                <td className="py-3 px-4 text-right">
-                  <button
-                    type="button"
-                    onClick={() => onToggleRegisterStatus(c.id)}
-                    className="px-3 py-1 rounded-lg bg-[#FFFBEB] border border-[#FED7AA] font-semibold text-[#7C2D12] cursor-pointer"
-                  >
-                    {c.status}
-                  </button>
+            {contentRegister.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-8 px-4 text-center text-[#7C2D12]/75">
+                  No registered content assets yet. Approved PDFs and compendiums will appear here.
                 </td>
               </tr>
-            ))}
+            ) : (
+              contentRegister.map((c) => (
+                <tr key={c.id}>
+                  <td className="py-3 px-4 font-mono-num font-semibold text-[#C2410C]">{c.assetCode}</td>
+                  <td className="py-3 px-4 font-semibold text-[#29150B]">{c.title}</td>
+                  <td className="py-3 px-4">{c.format}</td>
+                  <td className="py-3 px-4">{c.author}</td>
+                  <td className="py-3 px-4 font-mono-num">{c.version}</td>
+                  <td className="py-3 px-4 text-right">
+                    <button
+                      type="button"
+                      onClick={() => onToggleRegisterStatus(c.id)}
+                      className="px-3 py-1 rounded-lg bg-[#FFFBEB] border border-[#FED7AA] font-semibold text-[#7C2D12] cursor-pointer"
+                    >
+                      {c.status}
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
@@ -1683,11 +1710,18 @@ export const AdminExtrasBundle: React.FC<{
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#FDE68A]">
-                {coupons.map((c) => (
-                  <tr key={c.id}>
-                    <td className="py-3 px-4 font-mono-num font-bold text-[#C2410C]">
-                      {c.code} {c.isSample ? '[Sample UI]' : ''}
+                {coupons.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 px-4 text-center text-[#7C2D12]/75">
+                      No coupons created yet. Use the form above to launch a real discount code.
                     </td>
+                  </tr>
+                ) : (
+                  coupons.map((c) => (
+                    <tr key={c.id}>
+                      <td className="py-3 px-4 font-mono-num font-bold text-[#C2410C]">
+                        {c.code}
+                      </td>
                     <td className="py-3 px-4">{c.applicablePlan}</td>
                     <td className="py-3 px-4 text-[#5C3A28]">{c.creatorName || 'Platform'}</td>
                     <td className="py-3 px-4 text-right font-mono-num font-semibold">
@@ -1710,7 +1744,8 @@ export const AdminExtrasBundle: React.FC<{
                       </button>
                     </td>
                   </tr>
-                ))}
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -2037,15 +2072,23 @@ export const AdminExtrasBundle: React.FC<{
               </tr>
             </thead>
             <tbody className="divide-y divide-[#FDE68A]">
-              {emails.map((em) => (
-                <tr key={em.id}>
-                  <td className="py-3 px-4 font-semibold text-[#29150B]">{em.subject}</td>
-                  <td className="py-3 px-4">{em.segment}</td>
-                  <td className="py-3 px-4 text-right font-mono-num">{em.openRate}</td>
-                  <td className="py-3 px-4 font-mono-num">{em.sentDate}</td>
-                  <td className="py-3 px-4 text-right font-semibold text-[#C2410C]">{em.status}</td>
+              {emails.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-8 px-4 text-center text-[#7C2D12]/75">
+                    No email broadcasts sent yet.
+                  </td>
                 </tr>
-              ))}
+              ) : (
+                emails.map((em) => (
+                  <tr key={em.id}>
+                    <td className="py-3 px-4 font-semibold text-[#29150B]">{em.subject}</td>
+                    <td className="py-3 px-4">{em.segment}</td>
+                    <td className="py-3 px-4 text-right font-mono-num">{em.openRate}</td>
+                    <td className="py-3 px-4 font-mono-num">{em.sentDate}</td>
+                    <td className="py-3 px-4 text-right font-semibold text-[#C2410C]">{em.status}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -2065,6 +2108,15 @@ export const AdminExtrasBundle: React.FC<{
             {tickets.filter((t) => t.status === 'Open' || t.status === 'In Review').length} Open Tickets
           </span>
         </div>
+
+        {tickets.length === 0 && (
+          <div className="bg-white border border-dashed border-[#FED7AA] rounded-2xl p-8 text-center">
+            <p className="text-sm font-bold text-[#29150B]">No student support tickets right now</p>
+            <p className="text-xs text-[#7C2D12]/75 mt-1">
+              Incoming student queries and payment issues will show up here.
+            </p>
+          </div>
+        )}
 
         {tickets.map((t) => (
           <div key={t.id} className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-3">
@@ -2141,27 +2193,35 @@ export const AdminExtrasBundle: React.FC<{
             </tr>
           </thead>
           <tbody className="divide-y divide-[#FDE68A]">
-            {campaigns.map((cmp, idx) => (
-              <tr key={cmp.id}>
-                <td className="py-3 px-4 font-semibold text-[#29150B]">{cmp.name}</td>
-                <td className="py-3 px-4">{cmp.channel}</td>
-                <td className="py-3 px-4">{cmp.region}</td>
-                <td className="py-3 px-4 text-right font-mono-num">₹{cmp.budgetInr.toLocaleString()}</td>
-                <td className="py-3 px-4 text-right font-mono-num">{cmp.signups.toLocaleString()}</td>
-                <td className="py-3 px-4 text-right font-mono-num font-bold text-[#C2410C]">
-                  {Math.max(5, 100 - (idx * 17))}/100 seats
-                </td>
-                <td className="py-3 px-4 text-right">
-                  <button
-                    type="button"
-                    onClick={() => onToggleCampaignStatus(cmp.id)}
-                    className="px-3 py-1 rounded-lg bg-[#FFFBEB] border border-[#FED7AA] font-semibold text-[#7C2D12] cursor-pointer"
-                  >
-                    {cmp.status}
-                  </button>
+            {campaigns.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="py-8 px-4 text-center text-[#7C2D12]/75">
+                  No outreach campaigns configured yet.
                 </td>
               </tr>
-            ))}
+            ) : (
+              campaigns.map((cmp, idx) => (
+                <tr key={cmp.id}>
+                  <td className="py-3 px-4 font-semibold text-[#29150B]">{cmp.name}</td>
+                  <td className="py-3 px-4">{cmp.channel}</td>
+                  <td className="py-3 px-4">{cmp.region}</td>
+                  <td className="py-3 px-4 text-right font-mono-num">₹{cmp.budgetInr.toLocaleString()}</td>
+                  <td className="py-3 px-4 text-right font-mono-num">{cmp.signups.toLocaleString()}</td>
+                  <td className="py-3 px-4 text-right font-mono-num font-bold text-[#C2410C]">
+                    {Math.max(5, 100 - (idx * 17))}/100 seats
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    <button
+                      type="button"
+                      onClick={() => onToggleCampaignStatus(cmp.id)}
+                      className="px-3 py-1 rounded-lg bg-[#FFFBEB] border border-[#FED7AA] font-semibold text-[#7C2D12] cursor-pointer"
+                    >
+                      {cmp.status}
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

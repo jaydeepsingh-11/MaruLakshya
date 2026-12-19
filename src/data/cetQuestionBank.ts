@@ -81,6 +81,27 @@ export const CET_FULL_MOCK_2_IDS: string[] = BALANCED_CET_IDS.slice(150);
 const RAJ_GK_POOL = UNIQUE_CET_MCQS.filter((m) => [1, 2, 3, 4].includes(m.chapterId));
 export const CET_RAJ_GK_SECTIONAL_IDS: string[] = buildBalancedSequence(RAJ_GK_POOL).slice(0, 50);
 
+// Verified PYQ Shift Sets partitioned with zero overlap across all PYQ-tagged CET bank questions
+const PYQ_TAGGED_MCQS = UNIQUE_CET_MCQS.filter((m) => Boolean(m.pyqBadge));
+const pyqCetCorePool: CetMcq[] = [];
+const pyqPatwariVdoPool: CetMcq[] = [];
+const pyqRasRssbPool: CetMcq[] = [];
+
+for (const m of PYQ_TAGGED_MCQS) {
+  const badge = m.pyqBadge || '';
+  if (/^PYQ:\s*CET(\s|$)/i.test(badge)) {
+    pyqCetCorePool.push(m);
+  } else if (/Patwari|VDO/i.test(badge)) {
+    pyqPatwariVdoPool.push(m);
+  } else {
+    pyqRasRssbPool.push(m);
+  }
+}
+
+export const CET_PYQ_CORE_IDS: string[] = buildBalancedSequence(pyqCetCorePool);
+export const CET_PYQ_PATWARI_VDO_IDS: string[] = buildBalancedSequence(pyqPatwariVdoPool);
+export const CET_PYQ_RAS_RSSB_IDS: string[] = buildBalancedSequence(pyqRasRssbPool);
+
 const LEGACY_PLACEHOLDER_TEST_IDS = new Set([
   'cet-g-mock-free-1',
   'cet-g-mock-series-2-10',

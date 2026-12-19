@@ -97,7 +97,7 @@ interface AdminPanelViewProps {
   onLogout: () => void;
   onSaveSiteSettings: (next: SiteSettings) => void;
   onResetSiteSettings: () => void;
-  onUpdateExam: (updated: ExamItem) => void;
+  onUpdateExam: (updated: ExamItem) => Promise<{ ok: boolean; error?: string; notConfigured?: boolean; missingTable?: boolean } | void> | void;
   onAddExam: (exam: ExamItem) => void;
   onAddCurrentAffairs: (article: CurrentAffairsArticle) => void;
   onUpdateCurrentAffairs: (article: CurrentAffairsArticle) => void;
@@ -218,6 +218,50 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const [showAddExamModal, setShowAddExamModal] = useState(false);
   const [saveNotice, setSaveNotice] = useState('');
   const [editingExam, setEditingExam] = useState<ExamItem | null>(null);
+  const [examSyncMap, setExamSyncMap] = useState<
+    Record<string, { status: 'syncing' | 'synced' | 'warning' | 'error'; message?: string }>
+  >({});
+
+  const triggerExamUpdateWithSync = async (updated: ExamItem, noticeText: string) => {
+    setExamSyncMap((prev) => ({
+      ...prev,
+      [updated.id]: { status: 'syncing', message: 'Syncing with database...' },
+    }));
+    try {
+      const res = await onUpdateExam(updated);
+      if (!res || res.ok) {
+        setExamSyncMap((prev) => ({
+          ...prev,
+          [updated.id]: { status: 'synced', message: 'Synced to Supabase' },
+        }));
+      } else if (res.notConfigured || res.missingTable) {
+        setExamSyncMap((prev) => ({
+          ...prev,
+          [updated.id]: {
+            status: 'warning',
+            message: res.error || 'Saved locally only (DB table missing or not configured)',
+          },
+        }));
+      } else {
+        setExamSyncMap((prev) => ({
+          ...prev,
+          [updated.id]: {
+            status: 'error',
+            message: res.error || 'Database sync failed',
+          },
+        }));
+      }
+      triggerNotice(noticeText);
+    } catch (err) {
+      setExamSyncMap((prev) => ({
+        ...prev,
+        [updated.id]: {
+          status: 'error',
+          message: err instanceof Error ? err.message : 'Database sync failed',
+        },
+      }));
+    }
+  };
 
   const [newExamForm, setNewExamForm] = useState<{
     title: string;
@@ -390,8 +434,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const handleSaveExamEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingExam) return;
-    onUpdateExam(editingExam);
-    triggerNotice(`Saved "${editingExam.title}" — live on Guest Home & Student Portal.`);
+    const savedExam = editingExam;
+    void triggerExamUpdateWithSync(
+      savedExam,
+      `Saved "${savedExam.title}" — live on Guest Home & Student Portal.`
+    );
     setEditingExam(null);
   };
 
@@ -1392,8 +1439,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                               value={ex.mode}
                               onChange={(e) => {
                                 const updatedMode = e.target.value as ExamAttemptMode;
-                                onUpdateExam({ ...ex, mode: updatedMode });
-                                triggerNotice(`${ex.code} switched to ${updatedMode} Mode.`);
+                                void triggerExamUpdateWithSync(
+                                  { ...ex, mode: updatedMode },
+                                  `${ex.code} switched to ${updatedMode} Mode.`
+                                );
                               }}
                               className="px-2 py-1 text-xs font-semibold rounded-lg border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] cursor-pointer"
                             >
@@ -1402,38 +1451,81 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                             </select>
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap">
-                            <select
-                              aria-label={`Availability Stage for ${ex.title}`}
-                              value={currentStage}
-                              onChange={(e) => {
-                                const newStage = e.target.value as ExamAvailabilityStatus;
-                                onUpdateExam({
-                                  ...ex,
-                                  availabilityStatus: newStage,
-                                  isLive: newStage === 'live',
-                                });
-                                triggerNotice(
-                                  `${ex.code} set to ${
-                                    newStage === 'live'
-                                      ? '🟢 Live'
-                                      : newStage === 'coming_soon'
-                                        ? '⏳ Coming Soon'
-                                        : '🛠️ In Progress'
-                                  }`
+                            <div className="space-y-1.5">
+                              <div
+                                role="group"
+                                aria-label={`One-click status toggle for ${ex.title}`}
+                                className="inline-flex items-center p-0.5 rounded-lg border border-[#FED7AA] bg-[#FFFBEB] gap-0.5"
+                              >
+                                {(
+                                  [
+                                    { key: 'live', label: 'LIVE', activeCls: 'bg-[#15803D] text-white shadow-xs' },
+                                    { key: 'in_progress', label: 'Launching Soon', activeCls: 'bg-[#1D4ED8] text-white shadow-xs' },
+                                    { key: 'coming_soon', label: 'Coming Soon', activeCls: 'bg-[#C2410C] text-white shadow-xs' },
+                                  ] as const
+                                ).map((opt) => {
+                                  const isActive = currentStage === opt.key;
+                                  return (
+                                    <button
+                                      key={opt.key}
+                                      type="button"
+                                      disabled={examSyncMap[ex.id]?.status === 'syncing'}
+                                      onClick={() => {
+                                        if (isActive) return;
+                                        void triggerExamUpdateWithSync(
+                                          {
+                                            ...ex,
+                                            availabilityStatus: opt.key,
+                                            isLive: opt.key === 'live',
+                                          },
+                                          `${ex.code} set to ${opt.label}`
+                                        );
+                                      }}
+                                      className={`px-2 py-1 text-[10px] font-bold rounded-md transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+                                        isActive
+                                          ? opt.activeCls
+                                          : 'text-[#7C2D12] hover:bg-white'
+                                      }`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              {(() => {
+                                const sync = examSyncMap[ex.id];
+                                if (!sync) return null;
+                                if (sync.status === 'syncing') {
+                                  return (
+                                    <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#1D4ED8]">
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                      <span>Syncing...</span>
+                                    </div>
+                                  );
+                                }
+                                if (sync.status === 'synced') {
+                                  return (
+                                    <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#15803D]">
+                                      <CheckCircle2 className="w-3 h-3" />
+                                      <span>Synced</span>
+                                    </div>
+                                  );
+                                }
+                                return (
+                                  <div
+                                    title={sync.message}
+                                    className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
+                                      sync.status === 'warning' ? 'text-[#B45309]' : 'text-[#B91C1C]'
+                                    }`}
+                                  >
+                                    <AlertCircle className="w-3 h-3 shrink-0" />
+                                    <span className="max-w-[160px] truncate">
+                                      {sync.status === 'warning' ? 'Local only' : 'Sync error'}
+                                    </span>
+                                  </div>
                                 );
-                              }}
-                              className={`px-2.5 py-1 text-xs font-bold rounded-lg border cursor-pointer ${
-                                currentStage === 'live'
-                                  ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#15803D]'
-                                  : currentStage === 'coming_soon'
-                                    ? 'bg-[#FFFBEB] border-[#FDBA74] text-[#C2410C]'
-                                    : 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]'
-                              }`}
-                            >
-                              <option value="live">🟢 Live (Signup &amp; Tests)</option>
-                              <option value="coming_soon">⏳ Coming Soon</option>
-                              <option value="in_progress">🛠️ In Progress</option>
-                            </select>
+                              })()}
+                            </div>
                           </td>
                           <td className="py-3 px-4 text-[#3F2417] max-w-[200px]">{ex.datesSummary}</td>
                           <td className="py-3 px-4 text-[#3F2417] max-w-[180px]">
@@ -2155,6 +2247,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 <h3 className="text-sm font-bold text-[#29150B]">
                   Live Published Articles ({publishedArticles.length})
                 </h3>
+                {publishedArticles.length === 0 && (
+                  <div className="bg-white border border-dashed border-[#FED7AA] rounded-xl p-6 text-center text-xs text-[#7C2D12]/75">
+                    No published Current Affairs articles yet. Use the AI generator or form above to publish real updates.
+                  </div>
+                )}
                 {publishedArticles.map((a) => (
                   <div
                     key={a.id}
@@ -2164,7 +2261,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                       <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                         <span className="text-[#C2410C]">{a.category}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="text-[#7C2D12]">{a.isSample ? '[Sample UI]' : a.date}</span>
+                        <span className="text-[#7C2D12]">{a.date}</span>
                         <span className="px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#15803D]">
                           Published
                         </span>
