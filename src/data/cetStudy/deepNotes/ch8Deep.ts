@@ -1,4 +1,7 @@
 import { CetChapterDeepData } from '../types';
+import { CH8_BOOK_PROSE_CHAPTERS } from './ch8Volumes/bookProseChapters';
+import { CH8_VOL1_HARDWARE_OS_NET } from './ch8Volumes/vol1HardwareOsNet';
+import { CH8_VOL2_OFFICE_CYBER } from './ch8Volumes/vol2OfficeCyber';
 
 export const CH8_DEEP: CetChapterDeepData = {
   chapterId: 8,
@@ -6,9 +9,14 @@ export const CH8_DEEP: CetChapterDeepData = {
   verifiedSources: [
     'NCERT Computer Science Class 11 & 12 (Official Textbooks)',
     'RS-CIT / VMOU Kota Official IT Syllabus & Study Modules',
-    'CERT-In (Indian Computer Emergency Response Team) & Information Technology Act, 2000',
+    'CERT-In (Indian Computer Emergency Response Team) & Information Technology Act, 2000 (with 2008 amendments)',
+    'ISO / IEC OSI 7-Layer Standards & IEEE Networking Specifications',
+    'RSSB Graduate CET & Patwari Official Computer Question Banks',
   ],
   deepSections: [
+    ...CH8_BOOK_PROSE_CHAPTERS,
+    ...CH8_VOL1_HARDWARE_OS_NET,
+    ...CH8_VOL2_OFFICE_CYBER,
     {
       id: 'c8-deep-number-osi',
       titleEn: 'Number Systems, CPU Cycle & OSI 7-Layer Network Model',
@@ -95,6 +103,30 @@ export const CH8_DEEP: CetChapterDeepData = {
       trapHi: 'Save (Ctrl+S) और Save As (F12) को एक जैसा समझ लेना।',
       factEn: 'Save updates the existing file in place; Save As (F12) creates a new copy with a different name, location, or file format.',
       factHi: 'Save मौजूदा फ़ाइल को अपडेट करता है, जबकि Save As (F12) नए नाम/स्थान/प्रारूप में अलग प्रति बनाता है।',
+    },
+    {
+      trapEn: 'Confusing COUNT with COUNTA in MS Excel.',
+      trapHi: 'MS Excel में COUNT और COUNTA फ़ंक्शन को एक मान लेना।',
+      factEn: 'COUNT counts cells containing NUMBERS only; COUNTA counts ALL non-empty cells (text, numbers, symbols).',
+      factHi: 'COUNT केवल संख्या वाली सेल गिनता है, जबकि COUNTA सभी गैर-खाली सेल (टेक्स्ट, संख्या, प्रतीक) गिनता है।',
+    },
+    {
+      trapEn: 'Confusing Hub with Switch in computer networks.',
+      trapHi: 'कंप्यूटर नेटवर्क में हब (Hub) और स्विच (Switch) को एक समझना।',
+      factEn: 'A Hub broadcasts incoming data packets blindly to ALL ports; a Switch (Layer 2) intelligently forwards frames only to the specific destination MAC address.',
+      factHi: 'हब आने वाले डेटा को सभी पोर्ट पर ब्रॉडकास्ट करता है, जबकि स्विच (Switch) केवल संबंधित लक्ष्य MAC पते पर ही पैकेट भेजता है।',
+    },
+    {
+      trapEn: 'Assuming a Computer Virus can replicate across networks without a host file.',
+      trapHi: 'कंप्यूटर वायरस को बिना होस्ट फाइल के नेटवर्क में अपने आप फैलने योग्य मान लेना।',
+      factEn: 'A Virus requires a host program/file to spread when executed. A Worm is distinct because it self-replicates across networks independently without needing a host file.',
+      factHi: 'वायरस को फैलने के लिए होस्ट फाइल/प्रोग्राम चाहिए, जबकि वर्म (Worm) बिना होस्ट फाइल के नेटवर्क में स्वतः फैलता है।',
+    },
+    {
+      trapEn: 'Forgetting that every valid formula in MS Excel must start with "=".',
+      trapHi: 'यह भूल जाना कि MS Excel का प्रत्येक सूत्र "=" से शुरू होना अनिवार्य है।',
+      factEn: 'Typing SUM(A1:A5) without "=" treats it as plain text instead of executing calculation.',
+      factHi: 'बिना "=" के SUM(A1:A5) लिखने पर एक्सेल इसे फॉर्मूला नहीं बल्कि सादा टेक्स्ट मान लेगा।',
     },
   ],
 };

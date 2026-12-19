@@ -1,4 +1,7 @@
 import { CetChapterDeepData } from '../types';
+import { CH9_BOOK_PROSE_CHAPTERS } from './ch9Volumes/bookProseChapters';
+import { CH9_VOL1_AWARDS_SPORTS_SUMMITS } from './ch9Volumes/vol1AwardsSportsSummits';
+import { CH9_VOL2_RAJ_CURRENT_STATIC } from './ch9Volumes/vol2RajCurrentStatic';
 
 export const CH9_DEEP: CetChapterDeepData = {
   chapterId: 9,
@@ -8,8 +11,15 @@ export const CH9_DEEP: CetChapterDeepData = {
     'DIPR Rajasthan (Sujas Magazine & Official State Portal)',
     'United Nations & Specialized Agencies Official Headquarter Directory',
     'Ministry of Youth Affairs & Sports, Government of India — National Sports Awards',
+    'Ministry of External Affairs (mea.gov.in) — 18th BRICS Summit New Delhi (Sept 2026)',
+    'UNFCCC Official Portal (COP30 Belém 2025 & COP31 Antalya 2026)',
+    'Geographical Indications Registry (ipindia.gov.in) — Rajasthan GI Updates (2005–2026)',
+    'Sahitya Akademi & National Tiger Conservation Authority (NTCA) Official Records',
   ],
   deepSections: [
+    ...CH9_BOOK_PROSE_CHAPTERS,
+    ...CH9_VOL1_AWARDS_SPORTS_SUMMITS,
+    ...CH9_VOL2_RAJ_CURRENT_STATIC,
     {
       id: 'c9-deep-global-hq',
       titleEn: 'Permanent International Organizations & Headquarters',
@@ -104,6 +114,30 @@ export const CH9_DEEP: CetChapterDeepData = {
       trapHi: 'राजस्थान दिवस (30 मार्च) और राजस्थान स्थापना दिवस (1 नवंबर) को एक समझ लेना।',
       factEn: '30 March 1949 = Greater Rajasthan formed (Jaipur, Jodhpur, Jaisalmer, Bikaner joined). 1 November 1956 = Final 7th stage of reorganization (current state shape).',
       factHi: '30 मार्च 1949 को वृहद राजस्थान (जयपुर, जोधपुर, जैसलमेर, बीकानेर) बना था; 1 नवंबर 1956 को राजस्थान का वर्तमान स्वरूप अस्तित्व में आया।',
+    },
+    {
+      trapEn: 'Assuming all six Nobel Prizes are presented in Stockholm, Sweden.',
+      trapHi: 'सभी छह नोबेल पुरस्कार स्टॉकहोम (स्वीडन) में ही दिए जाने का भ्रम।',
+      factEn: 'Five Nobel Prizes (Physics, Chemistry, Medicine, Literature, Economics) are awarded in Stockholm, Sweden. Only the Nobel Peace Prize is presented in Oslo, Norway.',
+      factHi: 'पाँच नोबेल पुरस्कार स्टॉकहोम (स्वीडन) में दिए जाते हैं, जबकि केवल नोबेल शांति पुरस्कार ओस्लो (नॉर्वे) में प्रदान किया जाता है।',
+    },
+    {
+      trapEn: 'Saying Sahitya Akademi Awards cover only the 22 Eighth Schedule languages.',
+      trapHi: 'साहित्य अकादमी पुरस्कार को केवल 8वीं अनुसूची की 22 भाषाओं तक सीमित मान लेना।',
+      factEn: 'Sahitya Akademi recognises 24 languages: all 22 languages in the 8th Schedule PLUS English and Rajasthani.',
+      factHi: 'साहित्य अकादमी पुरस्कार कुल 24 भाषाओं में दिए जाते हैं — 8वीं अनुसूची की 22 भाषाओं के अतिरिक्त अंग्रेज़ी और राजस्थानी भी शामिल हैं।',
+    },
+    {
+      trapEn: 'Confusing Bharat Ratna annual cap (3) with the 2024 awards.',
+      trapHi: 'भारत रत्न की सामान्य वार्षिक सीमा (3) को लेकर 2024 के विजेताओं में भ्रम।',
+      factEn: 'Normally restricted to a maximum of 3 per year, 2024 saw an exceptional 5 recipients: Karpoori Thakur, L.K. Advani, P.V. Narasimha Rao, Chaudhary Charan Singh, and M.S. Swaminathan.',
+      factHi: 'सामान्यतः प्रतिवर्ष अधिकतम 3 भारत रत्न दिए जाते हैं, किंतु वर्ष 2024 में विशेष रूप से 5 विभूतियों (कर्पूरी ठाकुर, एल.के. आडवाणी, पी.वी. नरसिम्हा राव, चौधरी चरण सिंह व एम.एस. स्वामीनाथन) को सम्मानित किया गया।',
+    },
+    {
+      trapEn: 'Mixing up COP30 (2025) and COP31 (2026) climate summit hosts.',
+      trapHi: 'COP30 (2025) और COP31 (2026) के मेजबान देशों को आपस में बदल देना।',
+      factEn: 'COP30 (Nov 2025) = Belém, Brazil. COP31 (Nov 2026) = Antalya, Türkiye (with Australia as President of Negotiations).',
+      factHi: 'COP30 (नवंबर 2025) = बेलेम, ब्राज़ील। COP31 (नवंबर 2026) = अंताल्या, तुर्किये (वार्ता अध्यक्ष: ऑस्ट्रेलिया)।',
     },
   ],
 };
