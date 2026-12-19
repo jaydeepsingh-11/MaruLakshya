@@ -87,6 +87,7 @@ import {
   upsertQuestionInSupabase,
 } from './lib/supabaseData';
 import { STORAGE_KEYS, loadLocalArrayStrict, loadLocalState, saveLocalState } from './lib/localStore';
+import { mergeMockTestsWithDefaults, mergeQuestionsWithDefaults } from './data/cetQuestionBank';
 import { sanitizeBrandUrl } from './components/ui/JharokhaMotif';
 import { GuestHomeView } from './components/landing/GuestHomeView';
 import { StudentPortalView } from './components/student/StudentPortalView';
@@ -212,10 +213,16 @@ export default function App() {
     )
   );
   const [questions, setQuestions] = useState<QuestionItem[]>(() =>
-    loadLocalArrayStrict(STORAGE_KEYS.QUESTIONS, INITIAL_QUESTIONS)
+    mergeQuestionsWithDefaults(
+      loadLocalArrayStrict(STORAGE_KEYS.QUESTIONS, INITIAL_QUESTIONS),
+      INITIAL_QUESTIONS
+    )
   );
   const [mockTests, setMockTests] = useState<MockTestItem[]>(() =>
-    loadLocalArrayStrict(STORAGE_KEYS.MOCK_TESTS, INITIAL_MOCK_TESTS)
+    mergeMockTestsWithDefaults(
+      loadLocalArrayStrict(STORAGE_KEYS.MOCK_TESTS, INITIAL_MOCK_TESTS),
+      INITIAL_MOCK_TESTS
+    )
   );
   const [audits, setAudits] = useState<QualityAuditItem[]>(() =>
     loadLocalArrayStrict(STORAGE_KEYS.AUDITS, INITIAL_QUALITY_AUDITS)
@@ -370,12 +377,14 @@ export default function App() {
           saveLocalState(STORAGE_KEYS.EXAMS, refreshedExams);
         }
         if (refreshedTests && refreshedTests.length > 0) {
-          setMockTests(refreshedTests);
-          saveLocalState(STORAGE_KEYS.MOCK_TESTS, refreshedTests);
+          const mergedTests = mergeMockTestsWithDefaults(refreshedTests, INITIAL_MOCK_TESTS);
+          setMockTests(mergedTests);
+          saveLocalState(STORAGE_KEYS.MOCK_TESTS, mergedTests);
         }
         if (refreshedQs && refreshedQs.length > 0) {
-          setQuestions(refreshedQs);
-          saveLocalState(STORAGE_KEYS.QUESTIONS, refreshedQs);
+          const mergedQs = mergeQuestionsWithDefaults(refreshedQs, INITIAL_QUESTIONS);
+          setQuestions(mergedQs);
+          saveLocalState(STORAGE_KEYS.QUESTIONS, mergedQs);
         }
         if (refreshedBanners && refreshedBanners.length > 0) {
           setBanners(refreshedBanners);
@@ -492,8 +501,12 @@ export default function App() {
       if (dbNews && dbNews.length > 0) setCurrentAffairs(dbNews);
       if (dbPlans && dbPlans.length > 0) setPricingPlans(dbPlans);
       if (dbCoupons && dbCoupons.length > 0) setCoupons(dbCoupons);
-      if (dbMockTests && dbMockTests.length > 0) setMockTests(dbMockTests);
-      if (dbQuestions && dbQuestions.length > 0) setQuestions(dbQuestions);
+      if (dbMockTests && dbMockTests.length > 0) {
+        setMockTests(mergeMockTestsWithDefaults(dbMockTests, INITIAL_MOCK_TESTS));
+      }
+      if (dbQuestions && dbQuestions.length > 0) {
+        setQuestions(mergeQuestionsWithDefaults(dbQuestions, INITIAL_QUESTIONS));
+      }
       if (dbBanners && dbBanners.length > 0) setBanners(dbBanners);
       if (dbWatchlists && dbWatchlists.length > 0) setWatchlists(dbWatchlists);
     };

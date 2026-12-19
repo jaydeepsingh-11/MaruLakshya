@@ -278,55 +278,28 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     });
   }, [exams, examBoardFilter, examSearch, priorityExam]);
 
-  // Strict single-exam isolation: active exam only sees its own mocks, PYQs, sectionals & drills
+  const liveExams = useMemo(
+    () =>
+      exams.filter((ex) =>
+        ex.availabilityStatus ? ex.availabilityStatus === 'live' : ex.isLive !== false
+      ),
+    [exams]
+  );
+
+  const isActiveExamLive = activeExam.availabilityStatus
+    ? activeExam.availabilityStatus === 'live'
+    : activeExam.isLive !== false;
+
+  // Strict single-exam & LIVE-only isolation: only LIVE exams display real published mock tests
   const activeExamTests = useMemo(() => {
+    if (!isActiveExamLive) return [];
     const publishedForExam = mockTests.filter(
       (t) =>
         t.status === 'Published' &&
         (t.examCode === activeExam.code || (t.examId && t.examId === activeExam.id))
     );
-    const list: MockTestItem[] = [...publishedForExam];
-
-    if (!list.some((t) => t.type === 'mock')) {
-      list.push({
-        id: `auto-mock-${activeExam.id}`,
-        title: `${activeExam.title} ${activeExam.mode} Practice Mock #01 [Sample UI]`,
-        titleHi: `${activeExam.titleHi} ${activeExam.mode} अभ्यास सेट #01 [Sample UI]`,
-        examCode: activeExam.code,
-        type: 'mock',
-        questionsCount: 5,
-        durationMinutes: Math.min(20, activeExam.durationMinutes || 15),
-        totalMarks: 10,
-        isFree: true,
-        attemptsCount: 0,
-        difficulty: 'Moderate',
-        status: 'Published',
-        questionIds: ['q-1', 'q-2', 'q-4', 'q-5', 'q-7'],
-        isSample: true,
-      });
-    }
-
-    if (!list.some((t) => t.type === 'pyq')) {
-      list.push({
-        id: `auto-pyq-${activeExam.id}`,
-        title: `${activeExam.title} Previous Year Practice Set [Sample UI]`,
-        titleHi: `${activeExam.titleHi} विगत वर्ष अभ्यास प्रश्नपत्र [Sample UI]`,
-        examCode: activeExam.code,
-        type: 'pyq',
-        questionsCount: 5,
-        durationMinutes: Math.min(20, activeExam.durationMinutes || 15),
-        totalMarks: 10,
-        isFree: true,
-        attemptsCount: 0,
-        difficulty: 'Moderate',
-        status: 'Published',
-        questionIds: ['q-4', 'q-6', 'q-1', 'q-2', 'q-7'],
-        isSample: true,
-      });
-    }
-
-    return list.filter((t) => testTypeFilter === 'all' || t.type === testTypeFilter);
-  }, [mockTests, activeExam, testTypeFilter]);
+    return publishedForExam.filter((t) => testTypeFilter === 'all' || t.type === testTypeFilter);
+  }, [mockTests, activeExam, isActiveExamLive, testTypeFilter]);
 
   const publishedNews = useMemo(() => {
     return currentAffairs.filter((a) => {
@@ -784,7 +757,12 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               aria-label={isHi ? 'सक्रिय लक्ष्य परीक्षा बदलें' : 'Switch Active Target Exam'}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             >
-              {exams.map((ex) => (
+              {!isActiveExamLive && (
+                <option value={activeExam.id} disabled>
+                  {isHi ? activeExam.titleHi : activeExam.title} ({isHi ? 'आगामी' : 'Upcoming'})
+                </option>
+              )}
+              {liveExams.map((ex) => (
                 <option key={ex.id} value={ex.id}>
                   {isHi ? ex.titleHi : ex.title} ({ex.mode})
                 </option>
@@ -1382,89 +1360,151 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-                {activeExamTests.map((test) => (
-                  <div
-                    key={test.id}
-                    className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between text-xs text-[#7C2D12]/80 gap-2">
-                        <span className="font-semibold text-[#C2410C]">
-                          {activeExam.code} ·{' '}
-                          {test.type === 'pyq'
-                            ? isHi
-                              ? 'PYQ सेट'
-                              : 'PYQ Set'
-                            : test.type === 'sectional'
-                              ? isHi
-                                ? 'विषयवार टेस्ट'
-                                : 'Sectional Test'
-                              : test.type === 'remedial'
-                                ? isHi
-                                  ? 'सुधार ड्रिल'
-                                  : 'Remedial Drill'
-                                : isHi
-                                  ? 'पूर्ण मॉक'
-                                  : 'Full Mock'}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                            test.isFree
-                              ? 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'
-                              : 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]'
-                          }`}
+              {activeExamTests.length === 0 ? (
+                <div className="bg-white border border-[#FED7AA] rounded-2xl p-6 sm:p-8 text-center space-y-3">
+                  <p className="text-base font-bold text-[#29150B]">
+                    {!isActiveExamLive
+                      ? isHi
+                        ? `${activeExam.titleHi} अभी LIVE नहीं है।`
+                        : `${activeExam.title} is not LIVE yet.`
+                      : isHi
+                        ? 'इस श्रेणी में अभी कोई प्रकाशित मॉक टेस्ट उपलब्ध नहीं है।'
+                        : 'No published tests available in this category yet.'}
+                  </p>
+                  <p className="text-xs text-[#5C3A28] max-w-lg mx-auto">
+                    {!isActiveExamLive
+                      ? isHi
+                        ? 'केवल LIVE परीक्षाओं के मॉक टेस्ट ही दिखाई देते हैं। प्री-रजिस्टर करें ताकि लॉन्च होते ही सूचना मिल सके।'
+                        : 'Mock tests are only shown for LIVE exams. Pre-register to get notified as soon as this exam launches.'
+                      : isHi
+                        ? 'सभी उपलब्ध टेस्ट देखने के लिए "सभी सेट" फ़िल्टर चुनें।'
+                        : 'Switch back to All Sets to view the published tests for this live exam.'}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    {!isActiveExamLive ? (
+                      <>
+                        {onJoinWatchlist && (
+                          <button
+                            type="button"
+                            onClick={() => onJoinWatchlist(activeExam)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold rounded-xl cursor-pointer transition-colors"
+                          >
+                            <Bell className="w-3.5 h-3.5" />
+                            <span>{isHi ? 'प्री-रजिस्टर करें' : 'Pre-Register'}</span>
+                          </button>
+                        )}
+                        {liveExams[0] && (
+                          <button
+                            type="button"
+                            onClick={() => onChangeActiveExam(liveExams[0].id)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-semibold rounded-xl cursor-pointer transition-colors"
+                          >
+                            <span>
+                              {isHi
+                                ? `${liveExams[0].code} (LIVE) टेस्ट देखें`
+                                : `Switch to ${liveExams[0].code} (LIVE)`}
+                            </span>
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      testTypeFilter !== 'all' && (
+                        <button
+                          type="button"
+                          onClick={() => setTestTypeFilter('all')}
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-semibold rounded-xl cursor-pointer transition-colors"
                         >
-                          {test.isFree ? t('free') : t('pro')} · {activeExam.mode}
-                        </span>
-                      </div>
-
-                      <h3 className="text-base font-bold text-[#29150B]">
-                        {localizeCommonText(testLang === 'hi' ? test.titleHi : test.title, testLang === 'hi')}
-                      </h3>
-
-                      {test.description && (
-                        <p className="text-[11px] text-[#5C3A28] leading-relaxed">
-                          {localizeCommonText(test.description, isHi)}
-                        </p>
-                      )}
-
-                      <div className="flex items-center gap-4 text-xs text-[#5C3A28] tabular-nums pt-1">
-                        <span className="flex items-center gap-1">
-                          <BookOpen className="w-3.5 h-3.5 text-[#C2410C]" />
-                          {test.questionsCount} {isHi ? 'प्रश्न' : 'Qs'}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-[#C2410C]" />
-                          {activeExam.mode === 'OMR'
-                            ? isHi
-                              ? `${test.durationMinutes} मि (+10 मि OMR)`
-                              : `${test.durationMinutes}m (+10m OMR)`
-                            : isHi
-                              ? `${test.durationMinutes} मि`
-                              : `${test.durationMinutes}m`}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Award className="w-3.5 h-3.5 text-[#C2410C]" />
-                          {test.totalMarks} {isHi ? 'अंक' : 'Marks'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => onLaunchTest(test, testLang, activeExam)}
-                      className="w-full min-h-[42px] py-2.5 px-4 bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <Play className="w-3.5 h-3.5" />
-                      <span>
-                        {activeExam.mode === 'OMR' ? t('startMockTest') : t('startCbtTest')} (
-                        {testLang === 'hi' ? 'हिंदी' : 'EN'})
-                      </span>
-                    </button>
+                          <span>{t('allSets')}</span>
+                        </button>
+                      )
+                    )}
                   </div>
-                ))}
-              </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                  {activeExamTests.map((test) => (
+                    <div
+                      key={test.id}
+                      className="bg-white border border-[#FED7AA] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between text-xs text-[#7C2D12]/80 gap-2">
+                          <span className="font-semibold text-[#C2410C]">
+                            {activeExam.code} ·{' '}
+                            {test.type === 'pyq'
+                              ? isHi
+                                ? 'PYQ सेट'
+                                : 'PYQ Set'
+                              : test.type === 'sectional'
+                                ? isHi
+                                  ? 'विषयवार टेस्ट'
+                                  : 'Sectional Test'
+                                : test.type === 'remedial'
+                                  ? isHi
+                                    ? 'सुधार ड्रिल'
+                                    : 'Remedial Drill'
+                                  : isHi
+                                    ? 'पूर्ण मॉक'
+                                    : 'Full Mock'}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                              test.isFree
+                                ? 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'
+                                : 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]'
+                            }`}
+                          >
+                            {test.isFree ? t('free') : t('pro')} · {activeExam.mode}
+                          </span>
+                        </div>
+
+                        <h3 className="text-base font-bold text-[#29150B]">
+                          {localizeCommonText(testLang === 'hi' ? test.titleHi : test.title, testLang === 'hi')}
+                        </h3>
+
+                        {test.description && (
+                          <p className="text-[11px] text-[#5C3A28] leading-relaxed">
+                            {localizeCommonText(test.description, isHi)}
+                          </p>
+                        )}
+
+                        <div className="flex items-center gap-4 text-xs text-[#5C3A28] tabular-nums pt-1">
+                          <span className="flex items-center gap-1">
+                            <BookOpen className="w-3.5 h-3.5 text-[#C2410C]" />
+                            {test.questionsCount} {isHi ? 'प्रश्न' : 'Qs'}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 text-[#C2410C]" />
+                            {activeExam.mode === 'OMR'
+                              ? isHi
+                                ? `${test.durationMinutes} मि (+10 मि OMR)`
+                                : `${test.durationMinutes}m (+10m OMR)`
+                              : isHi
+                                ? `${test.durationMinutes} मि`
+                                : `${test.durationMinutes}m`}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Award className="w-3.5 h-3.5 text-[#C2410C]" />
+                            {test.totalMarks} {isHi ? 'अंक' : 'Marks'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onLaunchTest(test, testLang, activeExam)}
+                        className="w-full min-h-[42px] py-2.5 px-4 bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                        <span>
+                          {activeExam.mode === 'OMR' ? t('startMockTest') : t('startCbtTest')} (
+                          {testLang === 'hi' ? 'हिंदी' : 'EN'})
+                        </span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

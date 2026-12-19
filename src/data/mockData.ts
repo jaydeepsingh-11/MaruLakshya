@@ -16,6 +16,12 @@ import {
   UserProfile,
 } from '../types';
 export { INITIAL_EXAMS } from './examsData';
+import {
+  CET_FULL_MOCK_1_IDS,
+  CET_FULL_MOCK_2_IDS,
+  CET_QUESTION_BANK,
+  CET_RAJ_GK_SECTIONAL_IDS,
+} from './cetQuestionBank';
 
 export const HERO_IMAGE_PATH = '/src/assets/images/hero_rajasthan_campus_1797591833669.jpg';
 export const COVER_RAS_GUIDE_PATH = '/src/assets/images/cover_ras_guide_1797591833693.jpg';
@@ -350,6 +356,7 @@ export const INITIAL_QUESTIONS: QuestionItem[] = [
     explanationHi: 'भारतीय नागरिक सुरक्षा संहिता (BNSS) 2023 की धारा 173 संज्ञेय अपराधों में सूचना दर्ज करने (FIR) से संबंधित है।',
     yearTag: 'APO / JLO Law Core',
   },
+  ...CET_QUESTION_BANK,
 ];
 
 export const INITIAL_MOCK_TESTS: MockTestItem[] = [
@@ -387,7 +394,7 @@ export const INITIAL_MOCK_TESTS: MockTestItem[] = [
     description: 'Premium Series • High-yield RPSC standard questions with detailed explanations.',
   },
 
-  // 2. CET Graduate Level
+  // 2. CET Graduate Level (100% real unique bilingual CET MCQs — zero duplicates)
   {
     id: 'cet-g-mock-free-1',
     examId: 'cet-graduate-2026',
@@ -395,15 +402,20 @@ export const INITIAL_MOCK_TESTS: MockTestItem[] = [
     titleHi: 'सीईटी स्नातक स्तर पूर्ण मॉक टेस्ट #01 (OMR)',
     examCode: 'CET-Grad',
     type: 'mock',
-    questionsCount: 150,
+    questionsCount: CET_FULL_MOCK_1_IDS.length,
     durationMinutes: 180,
-    totalMarks: 300,
+    totalMarks: CET_FULL_MOCK_1_IDS.length * 2,
+    marksPerCorrect: 2,
+    negativeMarking: 0.67,
+    hasFifthOptionE: true,
+    blankPenaltyEnabled: true,
+    languageMode: 'bilingual',
     isFree: true,
     attemptsCount: 0,
     difficulty: 'Moderate',
     status: 'Published',
-    questionIds: ['q-1', 'q-2', 'q-4', 'q-5', 'q-6', 'q-7'],
-    description: 'Free 1st Practice Set • RSSB OMR pattern with mandatory 5th Option (E) + 10 extra minutes',
+    questionIds: CET_FULL_MOCK_1_IDS,
+    description: 'Free 1st Full Mock Test • 150 unique bilingual CET questions with RSSB 5th Option (E) + 10 extra minutes',
   },
   {
     id: 'cet-g-mock-series-2-10',
@@ -412,15 +424,20 @@ export const INITIAL_MOCK_TESTS: MockTestItem[] = [
     titleHi: 'सीईटी स्नातक स्तर OMR सीरीज़ सेट #02 (प्रीमियम)',
     examCode: 'CET-Grad',
     type: 'mock',
-    questionsCount: 150,
-    durationMinutes: 180,
-    totalMarks: 300,
+    questionsCount: CET_FULL_MOCK_2_IDS.length,
+    durationMinutes: Math.round(CET_FULL_MOCK_2_IDS.length * 1.2),
+    totalMarks: CET_FULL_MOCK_2_IDS.length * 2,
+    marksPerCorrect: 2,
+    negativeMarking: 0.67,
+    hasFifthOptionE: true,
+    blankPenaltyEnabled: true,
+    languageMode: 'bilingual',
     isFree: false,
     attemptsCount: 0,
     difficulty: 'Hard',
     status: 'Published',
-    questionIds: ['q-7', 'q-2', 'q-1', 'q-4', 'q-5', 'q-6'],
-    description: 'Premium Series • RSSB pattern OMR simulations with bilingual solutions & rank',
+    questionIds: CET_FULL_MOCK_2_IDS,
+    description: 'Premium Series • Fresh unique CET questions (zero overlap with Set #01) with bilingual solutions',
   },
   {
     id: 'cet-g-sectional-raj-gk',
@@ -429,15 +446,20 @@ export const INITIAL_MOCK_TESTS: MockTestItem[] = [
     titleHi: 'राजस्थान सामान्य ज्ञान मेगा टेस्ट (खंडवार)',
     examCode: 'CET-Grad',
     type: 'sectional',
-    questionsCount: 50,
-    durationMinutes: 50,
-    totalMarks: 100,
+    questionsCount: CET_RAJ_GK_SECTIONAL_IDS.length,
+    durationMinutes: 60,
+    totalMarks: CET_RAJ_GK_SECTIONAL_IDS.length * 2,
+    marksPerCorrect: 2,
+    negativeMarking: 0.67,
+    hasFifthOptionE: true,
+    blankPenaltyEnabled: true,
+    languageMode: 'bilingual',
     isFree: false,
     attemptsCount: 0,
     difficulty: 'Moderate',
     status: 'Published',
-    questionIds: ['q-1', 'q-2', 'q-4', 'q-5', 'q-6'],
-    description: 'Premium Sectional • Covers History, Art & Culture, Geography, Polity & Economy of Rajasthan',
+    questionIds: CET_RAJ_GK_SECTIONAL_IDS,
+    description: 'Premium Sectional • 50 unique History, Art & Culture, Geography, Polity & Economy questions',
   },
 
   // 3. CET 12th Level
