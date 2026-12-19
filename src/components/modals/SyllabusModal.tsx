@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ExamItem } from '../../types';
 import { localizeCommonText, localizeStatus, useLanguage } from '../../contexts/LanguageContext';
+import { FormattedText } from '../ui/FormattedText';
 
 interface SyllabusModalProps {
   exam: ExamItem | null;
@@ -414,9 +415,10 @@ export const SyllabusModal: React.FC<SyllabusModalProps> = ({
                 <p className="text-xs font-bold text-[#7C2D12]">
                   {isHi ? 'आधिकारिक पैटर्न सारांश' : 'Official Pattern Summary'}
                 </p>
-                <p className="text-sm text-[#3F2417] leading-relaxed">
-                  {localizeCommonText(exam.patternSummary, isHi)}
-                </p>
+                <FormattedText
+                  content={localizeCommonText(exam.patternSummary, isHi)}
+                  className="text-sm text-[#3F2417]"
+                />
               </div>
 
               {/* Mandatory 5th Option E Visual Callout */}
@@ -432,12 +434,15 @@ export const SyllabusModal: React.FC<SyllabusModalProps> = ({
                           ? 'RSSB अनिवार्य 5वां विकल्प (E) नियम — ध्यान से पढ़ें'
                           : 'RSSB Mandatory 5th Option (E) Rule — Read Carefully'}
                       </h3>
-                      <p className="text-xs text-[#3F2417] leading-relaxed">
-                        {isHi
-                          ? 'प्रत्येक प्रश्न में 5 गोले (A, B, C, D, E) दिए जाएंगे। सभी 150 प्रश्नों में से किसी एक विकल्प को काला करना अनिवार्य है।'
-                          : pattern?.notes ||
-                            'Every question provides 5 bubbles (A, B, C, D, E). Darkening one option is mandatory for all 150 questions.'}
-                      </p>
+                      <FormattedText
+                        content={
+                          isHi
+                            ? 'प्रत्येक प्रश्न में 5 गोले (A, B, C, D, E) दिए जाएंगे। सभी 150 प्रश्नों में से किसी एक विकल्प को काला करना अनिवार्य है।'
+                            : pattern?.notes ||
+                              'Every question provides 5 bubbles (A, B, C, D, E). Darkening one option is mandatory for all 150 questions.'
+                        }
+                        className="text-xs text-[#3F2417]"
+                      />
                     </div>
                   </div>
 
@@ -510,9 +515,10 @@ export const SyllabusModal: React.FC<SyllabusModalProps> = ({
                     ? `विषयवार सिलेबस (${exam.syllabus.length} मॉड्यूल)`
                     : `Subject-wise Syllabus (${exam.syllabus.length} Modules)`}
                 </p>
-                <p className="text-xs sm:text-sm text-[#3F2417] leading-relaxed">
-                  {localizeCommonText(exam.syllabusSummary, isHi)}
-                </p>
+                <FormattedText
+                  content={localizeCommonText(exam.syllabusSummary, isHi)}
+                  className="text-xs sm:text-sm text-[#3F2417]"
+                />
               </div>
 
               <div className="space-y-2.5">
@@ -638,7 +644,9 @@ export const SyllabusModal: React.FC<SyllabusModalProps> = ({
                         </span>{' '}
                         {localizeCommonText(post.qualification, isHi)}
                       </p>
-                      {post.notes && <p className="text-[#5C3A28]">{post.notes}</p>}
+                      {post.notes && (
+                        <FormattedText content={post.notes} className="text-[#5C3A28]" />
+                      )}
                     </div>
                   </div>
                 ))}

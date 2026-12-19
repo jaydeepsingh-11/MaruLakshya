@@ -22,6 +22,7 @@ import {
   CetRevisionTable,
 } from '../../data/cetStudy';
 import { deduplicateQuestions } from '../../lib/cetDeduplicate';
+import { FormattedText } from '../ui/FormattedText';
 
 type BookFontScale = 'sm' | 'md' | 'lg';
 
@@ -102,13 +103,18 @@ const TableAppendix: React.FC<{
                     >
                       <span className="font-bold text-[#6D1A2B]">{header}: </span>
                       <span className="text-[#1F2421]">
-                        {langView === 'hi'
-                          ? valHi
-                          : langView === 'en'
-                            ? valEn
-                            : valHi === valEn
+                        <FormattedText
+                          inline
+                          content={
+                            langView === 'hi'
                               ? valHi
-                              : `${valHi} (${valEn})`}
+                              : langView === 'en'
+                                ? valEn
+                                : valHi === valEn
+                                  ? valHi
+                                  : `${valHi} (${valEn})`
+                          }
+                        />
                       </span>
                     </div>
                   );
@@ -140,7 +146,11 @@ const TableAppendix: React.FC<{
                           key={cIdx}
                           className="py-2.5 px-3 text-[#1F2421] align-top break-words whitespace-normal leading-relaxed"
                         >
-                          {showHi && <span className="font-medium block">{valHi}</span>}
+                          {showHi && (
+                            <span className="font-medium block">
+                              <FormattedText inline content={valHi} />
+                            </span>
+                          )}
                           {showEn && (!showHi || valEn !== valHi) && (
                             <span
                               className={
@@ -149,7 +159,7 @@ const TableAppendix: React.FC<{
                                   : 'font-medium block'
                               }
                             >
-                              {valEn}
+                              <FormattedText inline content={valEn} />
                             </span>
                           )}
                         </td>
@@ -211,18 +221,17 @@ const BookChapterSection: React.FC<{
           return (
             <div key={pIdx} className={pIdx > 0 ? 'mt-4' : ''}>
               {showHi && pHi && (
-                <p className="break-words whitespace-normal text-[#24211D]">{pHi}</p>
+                <FormattedText content={pHi} className="text-[#24211D]" />
               )}
               {showEn && pEn && (
-                <p
+                <FormattedText
+                  content={pEn}
                   className={
                     showHi
-                      ? 'mt-1.5 text-[0.9em] italic text-[#5C5346] break-words whitespace-normal leading-relaxed'
-                      : `break-words whitespace-normal text-[#24211D] ${pIdx === 0 ? 'cet-book-dropcap' : ''}`
+                      ? 'mt-1.5 text-[0.9em] italic text-[#5C5346]'
+                      : `text-[#24211D] ${pIdx === 0 ? 'cet-book-dropcap' : ''}`
                   }
-                >
-                  {pEn}
-                </p>
+                />
               )}
             </div>
           );
@@ -240,17 +249,16 @@ const BookChapterSection: React.FC<{
               <li key={fIdx} className="flex items-start gap-2.5 break-words whitespace-normal">
                 <span className="text-[#B84A39] font-bold mt-0.5 shrink-0">•</span>
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  {showHi && <p className="text-[#1F2421]">{fact.hi}</p>}
+                  {showHi && <FormattedText content={fact.hi} className="text-[#1F2421]" />}
                   {showEn && (
-                    <p
+                    <FormattedText
+                      content={fact.en}
                       className={
                         showHi
                           ? 'text-[0.88em] italic text-[#5C5346]'
                           : 'text-[#1F2421]'
                       }
-                    >
-                      {fact.en}
-                    </p>
+                    />
                   )}
                 </div>
               </li>
@@ -582,11 +590,12 @@ export const CetChapterReader: React.FC<CetChapterReaderProps> = ({
           </p>
 
           <div className="max-w-2xl mx-auto pt-2 cet-book-prose text-left sm:text-center text-sm sm:text-base text-[#3A352E] italic">
-            {showHi && <p className="break-words whitespace-normal">{chapter.overviewHi}</p>}
+            {showHi && <FormattedText content={chapter.overviewHi} />}
             {showEn && (
-              <p className={showHi ? 'mt-1.5 text-xs sm:text-sm text-[#5C5346]' : ''}>
-                {chapter.overviewEn}
-              </p>
+              <FormattedText
+                content={chapter.overviewEn}
+                className={showHi ? 'mt-1.5 text-xs sm:text-sm text-[#5C5346]' : ''}
+              />
             )}
           </div>
 
@@ -644,11 +653,12 @@ export const CetChapterReader: React.FC<CetChapterReaderProps> = ({
             </header>
 
             <div className={`cet-book-prose ${FONT_CLASS[fontScale]}`}>
-              {showHi && <p className="break-words whitespace-normal">{part.summaryHi}</p>}
+              {showHi && <FormattedText content={part.summaryHi} />}
               {showEn && (
-                <p className={showHi ? 'mt-1.5 text-[0.9em] italic text-[#5C5346]' : ''}>
-                  {part.summaryEn}
-                </p>
+                <FormattedText
+                  content={part.summaryEn}
+                  className={showHi ? 'mt-1.5 text-[0.9em] italic text-[#5C5346]' : ''}
+                />
               )}
             </div>
 
@@ -660,11 +670,12 @@ export const CetChapterReader: React.FC<CetChapterReaderProps> = ({
                   <li key={idx} className="flex items-start gap-2.5 break-words whitespace-normal">
                     <span className="text-[#B84A39] font-bold mt-0.5 shrink-0">•</span>
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      {showHi && <p className="text-[#1F2421]">{kp.hi}</p>}
+                      {showHi && <FormattedText content={kp.hi} className="text-[#1F2421]" />}
                       {showEn && (
-                        <p className={showHi ? 'text-[0.88em] italic text-[#5C5346]' : ''}>
-                          {kp.en}
-                        </p>
+                        <FormattedText
+                          content={kp.en}
+                          className={showHi ? 'text-[0.88em] italic text-[#5C5346]' : ''}
+                        />
                       )}
                     </div>
                   </li>
@@ -723,19 +734,19 @@ export const CetChapterReader: React.FC<CetChapterReaderProps> = ({
                   className="pl-4 border-l-2 border-[#B84A39]/60 space-y-1 break-words whitespace-normal"
                 >
                   {showHi && (
-                    <p>
+                    <p className="break-words whitespace-normal">
                       <strong className="text-[#B84A39]">भ्रम: </strong>
-                      <span>{item.trapHi}</span>{' '}
+                      <FormattedText inline content={item.trapHi} />{' '}
                       <strong className="text-[#1F5C3A]">सही तथ्य: </strong>
-                      <span>{item.factHi}</span>
+                      <FormattedText inline content={item.factHi} />
                     </p>
                   )}
                   {showEn && (
-                    <p className={showHi ? 'text-[0.88em] italic text-[#5C5346]' : ''}>
+                    <p className={showHi ? 'text-[0.88em] italic text-[#5C5346] break-words whitespace-normal' : 'break-words whitespace-normal'}>
                       <strong className="text-[#B84A39]">Trap: </strong>
-                      <span>{item.trapEn}</span>{' '}
+                      <FormattedText inline content={item.trapEn} />{' '}
                       <strong className="text-[#1F5C3A]">Verified Fact: </strong>
-                      <span>{item.factEn}</span>
+                      <FormattedText inline content={item.factEn} />
                     </p>
                   )}
                 </li>

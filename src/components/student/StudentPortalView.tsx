@@ -55,6 +55,7 @@ import {
 } from '../../types';
 import { askGroqDoubt } from '../../lib/groq';
 import { BrandLogoMark, SafeImage } from '../ui/JharokhaMotif';
+import { FormattedText } from '../ui/FormattedText';
 import { StudentWalletTab } from './StudentWalletTab';
 import { FeaturedCetCard } from '../exams/FeaturedCetCard';
 import {
@@ -1463,9 +1464,10 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                         </h3>
 
                         {test.description && (
-                          <p className="text-[11px] text-[#5C3A28] leading-relaxed">
-                            {localizeCommonText(test.description, isHi)}
-                          </p>
+                          <FormattedText
+                            content={localizeCommonText(test.description, isHi)}
+                            className="text-[11px] text-[#5C3A28]"
+                          />
                         )}
 
                         <div className="flex items-center gap-4 text-xs text-[#5C3A28] tabular-nums pt-1">
@@ -1578,9 +1580,12 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                           <h3 className="text-base font-bold text-[#29150B] line-clamp-2">
                             {isHi ? article.titleHi || article.title : article.title}
                           </h3>
-                          <p className="text-sm text-[#5C3A28] line-clamp-3">
-                            {isHi ? article.summaryHi || article.summary : article.summary}
-                          </p>
+                          <div className="text-sm text-[#5C3A28] line-clamp-3">
+                            <FormattedText
+                              content={isHi ? article.summaryHi || article.summary : article.summary}
+                              inline
+                            />
+                          </div>
                         </div>
                       </div>
 
@@ -1758,7 +1763,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                     className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                   >
                     <div
-                      className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                      className={`max-w-[92%] sm:max-w-[85%] min-w-0 rounded-2xl px-4 py-3 text-sm leading-relaxed break-words whitespace-normal ${
                         msg.role === 'user'
                           ? 'bg-[#C2410C] text-white'
                           : msg.isError
@@ -1766,7 +1771,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                             : 'bg-white border border-[#FED7AA] text-[#29150B]'
                       }`}
                     >
-                      {msg.content}
+                      <FormattedText content={msg.content} />
                     </div>
                   </div>
                 ))}
@@ -1906,25 +1911,33 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                         </div>
 
                         <div className="space-y-1">
-                          <p className="text-sm font-bold text-[#29150B]">
-                            {isHi ? q.questionHi || q.questionEn : q.questionEn}
-                          </p>
-                          <p className="text-xs text-[#7C2D12]">
-                            {isHi ? q.questionEn : q.questionHi}
-                          </p>
+                          <FormattedText
+                            content={isHi ? q.questionHi || q.questionEn : q.questionEn}
+                            className="text-sm font-bold text-[#29150B]"
+                          />
+                          <FormattedText
+                            content={isHi ? q.questionEn : q.questionHi}
+                            className="text-xs text-[#7C2D12]"
+                          />
                         </div>
 
-                        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3 space-y-1 text-xs">
-                          <p className="font-bold text-[#15803D]">
+                        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3 space-y-1.5 text-xs">
+                          <p className="font-bold text-[#15803D] break-words whitespace-normal">
                             {isHi ? 'सही उत्तर: ' : 'Correct Answer: '}
                             {String.fromCharCode(65 + q.correctIndex)}.{' '}
-                            {isHi
-                              ? q.optionsHi?.[q.correctIndex] || q.optionsEn[q.correctIndex]
-                              : q.optionsEn[q.correctIndex]}
+                            <FormattedText
+                              content={
+                                isHi
+                                  ? q.optionsHi?.[q.correctIndex] || q.optionsEn[q.correctIndex]
+                                  : q.optionsEn[q.correctIndex]
+                              }
+                              inline
+                            />
                           </p>
-                          <p className="text-[#3F2417] leading-relaxed">
-                            {isHi ? q.explanationHi || q.explanationEn : q.explanationEn}
-                          </p>
+                          <FormattedText
+                            content={isHi ? q.explanationHi || q.explanationEn : q.explanationEn}
+                            className="text-[#3F2417]"
+                          />
                         </div>
                       </div>
                     );

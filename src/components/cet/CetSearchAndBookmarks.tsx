@@ -14,6 +14,7 @@ import {
   CetMcq,
   CetProgressState,
 } from '../../data/cetStudy';
+import { FormattedText } from '../ui/FormattedText';
 
 interface CetSearchAndBookmarksProps {
   mode: 'search' | 'bookmarks';
@@ -381,12 +382,16 @@ export const CetSearchAndBookmarks: React.FC<CetSearchAndBookmarksProps> = ({
                       <span>{saved ? (showHi ? 'सहेजा' : 'Saved') : showHi ? 'सहेजें' : 'Save'}</span>
                     </button>
                   </div>
-                  <p className="text-sm font-bold text-[#1F2421] leading-relaxed break-words whitespace-normal">
-                    {showHi ? m.questionHi : m.questionEn}
-                  </p>
+                  <FormattedText
+                    content={showHi ? m.questionHi : m.questionEn}
+                    className="text-sm font-bold text-[#1F2421]"
+                  />
                   <p className="text-xs text-[#1F5C3A] font-semibold break-words whitespace-normal">
                     {showHi ? 'सही उत्तर: ' : 'Ans: '}
-                    {showHi ? m.optionsHi[m.correctIndex] : m.optionsEn[m.correctIndex]}
+                    <FormattedText
+                      inline
+                      content={showHi ? m.optionsHi[m.correctIndex] : m.optionsEn[m.correctIndex]}
+                    />
                   </p>
                 </div>
               );

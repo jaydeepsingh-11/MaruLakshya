@@ -23,6 +23,7 @@ import {
   QuestionItem,
 } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { FormattedText } from '../ui/FormattedText';
 
 interface CbtTestModalProps {
   test: MockTestItem | null;
@@ -1081,8 +1082,13 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                     </div>
 
                     <div className="space-y-1 text-sm font-semibold text-[#2C1810]">
-                      {showHi && <p>{q.questionHi}</p>}
-                      {showEn && q.questionEn !== q.questionHi && <p className={showHi ? 'text-xs font-medium text-[#5C3A28]' : ''}>{q.questionEn}</p>}
+                      {showHi && <FormattedText content={q.questionHi} />}
+                      {showEn && q.questionEn !== q.questionHi && (
+                        <FormattedText
+                          content={q.questionEn}
+                          className={showHi ? 'text-xs font-medium text-[#5C3A28]' : ''}
+                        />
+                      )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
@@ -1092,7 +1098,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                         return (
                           <div
                             key={optIdx}
-                            className={`px-3 py-2 rounded-lg border ${
+                            className={`px-3 py-2 rounded-lg border break-words whitespace-normal ${
                               isRightOpt
                                 ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#14532D] font-bold'
                                 : isPickedOpt
@@ -1103,25 +1109,25 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                             <span className="font-bold mr-1.5">
                               ({String.fromCharCode(65 + optIdx)})
                             </span>
-                            {showHi && <span>{q.optionsHi[optIdx]}</span>}
+                            {showHi && <FormattedText inline content={q.optionsHi[optIdx]} />}
                             {showHi && showEn && q.optionsEn[optIdx] !== q.optionsHi[optIdx] && (
                               <span className="opacity-75"> / </span>
                             )}
                             {showEn && (!showHi || q.optionsEn[optIdx] !== q.optionsHi[optIdx]) && (
-                              <span>{q.optionsEn[optIdx]}</span>
+                              <FormattedText inline content={q.optionsEn[optIdx]} />
                             )}
                           </div>
                         );
                       })}
                     </div>
 
-                    <div className="rounded-lg bg-[#EFE0C9]/70 border border-[#C89F72]/40 p-2.5 text-xs text-[#2C1810]">
-                      <strong className="text-[#6D1A2B]">Explanation: </strong>
-                      {showHi && <span>{q.explanationHi}</span>}
+                    <div className="rounded-lg bg-[#EFE0C9]/70 border border-[#C89F72]/40 p-2.5 text-xs text-[#2C1810] space-y-1">
+                      <strong className="text-[#6D1A2B] block">Explanation:</strong>
+                      {showHi && <FormattedText content={q.explanationHi} />}
                       {showHi && showEn && q.explanationEn !== q.explanationHi && (
-                        <p className="mt-1 text-[#5C3A28]">{q.explanationEn}</p>
+                        <FormattedText content={q.explanationEn} className="text-[#5C3A28]" />
                       )}
-                      {!showHi && showEn && <span>{q.explanationEn}</span>}
+                      {!showHi && showEn && <FormattedText content={q.explanationEn} />}
                     </div>
                   </div>
                 );
@@ -1276,21 +1282,21 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
               {/* Question Stem */}
               <div className="space-y-2.5">
                 {showQuestionHi && (
-                  <p className="text-base sm:text-lg font-bold leading-relaxed text-[#2C1810]">
-                    {currentQuestion.questionHi}
-                  </p>
+                  <FormattedText
+                    content={currentQuestion.questionHi}
+                    className="text-base sm:text-lg font-bold text-[#2C1810]"
+                  />
                 )}
                 {showQuestionEn &&
                   (!showQuestionHi || currentQuestion.questionEn !== currentQuestion.questionHi) && (
-                    <p
-                      className={`leading-relaxed ${
+                    <FormattedText
+                      content={currentQuestion.questionEn}
+                      className={
                         showQuestionHi
                           ? 'text-sm sm:text-base font-medium text-[#5C3A28] border-t border-[#C89F72]/30 pt-2'
                           : 'text-base sm:text-lg font-bold text-[#2C1810]'
-                      }`}
-                    >
-                      {currentQuestion.questionEn}
-                    </p>
+                      }
+                    />
                   )}
               </div>
 
@@ -1321,23 +1327,23 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                       </span>
                       <div className="flex-1 min-w-0 space-y-0.5 pt-1 text-sm">
                         {showQuestionHi && (
-                          <p className="font-semibold text-[#2C1810]">
-                            {currentQuestion.optionsHi[optIdx]}
-                          </p>
+                          <div className="font-semibold text-[#2C1810] break-words whitespace-normal">
+                            <FormattedText inline content={currentQuestion.optionsHi[optIdx]} />
+                          </div>
                         )}
                         {showQuestionEn &&
                           (!showQuestionHi ||
                             currentQuestion.optionsEn[optIdx] !==
                               currentQuestion.optionsHi[optIdx]) && (
-                            <p
+                            <div
                               className={
                                 showQuestionHi
-                                  ? 'text-xs text-[#5C3A28]'
-                                  : 'font-semibold text-[#2C1810]'
+                                  ? 'text-xs text-[#5C3A28] break-words whitespace-normal'
+                                  : 'font-semibold text-[#2C1810] break-words whitespace-normal'
                               }
                             >
-                              {currentQuestion.optionsEn[optIdx]}
-                            </p>
+                              <FormattedText inline content={currentQuestion.optionsEn[optIdx]} />
+                            </div>
                           )}
                       </div>
                     </button>

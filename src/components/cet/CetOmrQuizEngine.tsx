@@ -11,6 +11,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { CetLangView, CetMcq, CetQuizScoreRecord } from '../../data/cetStudy';
+import { FormattedText } from '../ui/FormattedText';
 
 interface CetOmrQuizEngineProps {
   titleEn: string;
@@ -342,21 +343,29 @@ export const CetOmrQuizEngine: React.FC<CetOmrQuizEngineProps> = ({
                   </button>
                 </div>
 
-                <p className="text-sm font-bold text-[#1F2421] leading-relaxed break-words whitespace-normal">
-                  {showHi ? q.questionHi : q.questionEn}
-                </p>
+                <FormattedText
+                  content={showHi ? q.questionHi : q.questionEn}
+                  className="text-sm font-bold text-[#1F2421]"
+                />
                 {showHi && showEn && (
-                  <p className="text-xs text-[#5C5346] break-words whitespace-normal">{q.questionEn}</p>
+                  <FormattedText
+                    content={q.questionEn}
+                    className="text-xs text-[#5C5346]"
+                  />
                 )}
 
-                <div className="rounded-xl border border-[#E5D9C5] bg-[#FDFBF7] p-3 text-xs sm:text-sm space-y-1">
+                <div className="rounded-xl border border-[#E5D9C5] bg-[#FDFBF7] p-3 text-xs sm:text-sm space-y-1.5">
                   <p className="font-bold text-[#1F5C3A] break-words whitespace-normal">
                     {showHi ? 'सही उत्तर: ' : 'Correct Answer: '}({OPTION_LETTERS[q.correctIndex]}){' '}
-                    {showHi ? q.optionsHi[q.correctIndex] : q.optionsEn[q.correctIndex]}
+                    <FormattedText
+                      inline
+                      content={showHi ? q.optionsHi[q.correctIndex] : q.optionsEn[q.correctIndex]}
+                    />
                   </p>
-                  <p className="text-[#1F2421] leading-relaxed break-words whitespace-normal">
-                    {showHi ? q.explanationHi : q.explanationEn}
-                  </p>
+                  <FormattedText
+                    content={showHi ? q.explanationHi : q.explanationEn}
+                    className="text-[#1F2421]"
+                  />
                 </div>
               </div>
             );
@@ -526,20 +535,20 @@ export const CetOmrQuizEngine: React.FC<CetOmrQuizEngineProps> = ({
         {/* Question Stem */}
         <div className="space-y-1.5">
           {showHi && (
-            <p className="text-base sm:text-lg font-bold text-[#1F2421] leading-relaxed break-words whitespace-normal">
-              {currentMcq.questionHi}
-            </p>
+            <FormattedText
+              content={currentMcq.questionHi}
+              className="text-base sm:text-lg font-bold text-[#1F2421]"
+            />
           )}
           {showEn && (
-            <p
+            <FormattedText
+              content={currentMcq.questionEn}
               className={
                 showHi
-                  ? 'text-sm font-medium text-[#5C5346] leading-relaxed break-words whitespace-normal'
-                  : 'text-base sm:text-lg font-bold text-[#1F2421] leading-relaxed break-words whitespace-normal'
+                  ? 'text-sm font-medium text-[#5C5346]'
+                  : 'text-base sm:text-lg font-bold text-[#1F2421]'
               }
-            >
-              {currentMcq.questionEn}
-            </p>
+            />
           )}
         </div>
 
@@ -588,16 +597,16 @@ export const CetOmrQuizEngine: React.FC<CetOmrQuizEngineProps> = ({
                 </span>
                 <div className="min-w-0 flex-1 space-y-0.5">
                   {showHi && (
-                    <p
+                    <div
                       className={`text-sm sm:text-base leading-snug break-words whitespace-normal ${
                         isOptionE ? 'font-bold text-[#6D1A2B]' : 'font-semibold text-[#1F2421]'
                       }`}
                     >
-                      {currentMcq.optionsHi[optIdx]}
-                    </p>
+                      <FormattedText inline content={currentMcq.optionsHi[optIdx]} />
+                    </div>
                   )}
                   {showEn && (!showHi || currentMcq.optionsEn[optIdx] !== currentMcq.optionsHi[optIdx]) && (
-                    <p
+                    <div
                       className={
                         showHi
                           ? 'text-xs text-[#5C5346] leading-snug break-words whitespace-normal'
@@ -606,8 +615,8 @@ export const CetOmrQuizEngine: React.FC<CetOmrQuizEngineProps> = ({
                             }`
                       }
                     >
-                      {currentMcq.optionsEn[optIdx]}
-                    </p>
+                      <FormattedText inline content={currentMcq.optionsEn[optIdx]} />
+                    </div>
                   )}
                 </div>
                 {mode === 'practice' && isAnswered && isCorrectOpt && (
@@ -638,14 +647,16 @@ export const CetOmrQuizEngine: React.FC<CetOmrQuizEngineProps> = ({
                     : `✗ Incorrect. Correct option is (${OPTION_LETTERS[currentMcq.correctIndex]}):`}
             </p>
             {showHi && (
-              <p className="text-sm text-[#1F2421] leading-relaxed break-words whitespace-normal">
-                {currentMcq.explanationHi}
-              </p>
+              <FormattedText
+                content={currentMcq.explanationHi}
+                className="text-sm text-[#1F2421]"
+              />
             )}
             {showEn && (
-              <p className="text-xs sm:text-sm text-[#5C5346] leading-relaxed break-words whitespace-normal">
-                {currentMcq.explanationEn}
-              </p>
+              <FormattedText
+                content={currentMcq.explanationEn}
+                className="text-xs sm:text-sm text-[#5C5346]"
+              />
             )}
           </div>
         )}

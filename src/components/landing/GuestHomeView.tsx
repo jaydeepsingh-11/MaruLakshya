@@ -41,6 +41,7 @@ import {
   SafeImage,
   sanitizeBrandUrl,
 } from '../ui/JharokhaMotif';
+import { FormattedText } from '../ui/FormattedText';
 import { FeaturedCetCard } from '../exams/FeaturedCetCard';
 import {
   LanguageToggle,
@@ -955,9 +956,12 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                     <h3 className="text-base font-extrabold text-[#2C1810] leading-snug line-clamp-2">
                       {isHi ? article.titleHi : article.title}
                     </h3>
-                    <p className="text-sm text-[#5C3A28] line-clamp-3 leading-relaxed">
-                      {isHi ? article.summaryHi : article.summary}
-                    </p>
+                    <div className="text-sm text-[#5C3A28] line-clamp-3 leading-relaxed">
+                      <FormattedText
+                        inline
+                        content={isHi ? article.summaryHi : article.summary}
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -1019,9 +1023,10 @@ export const GuestHomeView: React.FC<GuestHomeViewProps> = ({
                       </span>
                     </div>
 
-                    <p className={`text-sm leading-relaxed ${plan.featured ? 'text-[#FAF3E8]/90' : 'text-[#5C3A28]'}`}>
-                      {plan.description}
-                    </p>
+                    <FormattedText
+                      content={plan.description}
+                      className={`text-sm ${plan.featured ? 'text-[#FAF3E8]/90' : 'text-[#5C3A28]'}`}
+                    />
 
                     <ul className="space-y-3 pt-4 border-t border-current/15">
                       {plan.highlights.map((feat, idx) => (

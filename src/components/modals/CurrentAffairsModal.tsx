@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { CurrentAffairsArticle, SiteSettings } from '../../types';
 import { SafeImage } from '../ui/JharokhaMotif';
+import { FormattedText } from '../ui/FormattedText';
 import { localizeCategory, localizeCommonText, useLanguage } from '../../contexts/LanguageContext';
 
 interface CurrentAffairsModalProps {
@@ -154,7 +155,7 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
             {(lang === 'en' || lang === 'bilingual') && (
               <div className="space-y-3">
                 {article.fullContent.map((para, idx) => (
-                  <p key={`en-${idx}`}>{para}</p>
+                  <FormattedText key={`en-${idx}`} content={para} />
                 ))}
               </div>
             )}
@@ -165,9 +166,11 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
                   हिंदी सारांश एवं परीक्षा बिंदु
                 </p>
                 {article.fullContentHi.map((para, idx) => (
-                  <p key={`hi-${idx}`} className="text-[#3F2417]">
-                    {para}
-                  </p>
+                  <FormattedText
+                    key={`hi-${idx}`}
+                    content={para}
+                    className="text-[#3F2417]"
+                  />
                 ))}
               </div>
             )}
@@ -181,7 +184,7 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
               {article.keyFacts.map((fact, idx) => (
                 <li key={idx} className="flex items-start gap-2.5 text-sm text-[#3F2417]">
                   <Check className="w-4 h-4 text-[#C2410C] mt-0.5 shrink-0" />
-                  <span>{fact}</span>
+                  <FormattedText content={fact} inline />
                 </li>
               ))}
             </ul>
@@ -241,14 +244,16 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
                           {isHi ? `प्रश्न ${qIdx + 1}` : `Question ${qIdx + 1}`}
                         </p>
                         {(lang === 'en' || lang === 'bilingual') && (
-                          <p className="text-sm font-semibold text-[#29150B] leading-snug">
-                            {q.questionEn}
-                          </p>
+                          <FormattedText
+                            content={q.questionEn}
+                            className="text-sm font-semibold text-[#29150B]"
+                          />
                         )}
                         {(lang === 'hi' || lang === 'bilingual') && q.questionHi && (
-                          <p className="text-xs font-medium text-[#7C2D12] leading-snug">
-                            {q.questionHi}
-                          </p>
+                          <FormattedText
+                            content={q.questionHi}
+                            className="text-xs font-medium text-[#7C2D12]"
+                          />
                         )}
                       </div>
 
@@ -288,14 +293,18 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
                               <span className="font-bold shrink-0">
                                 {String.fromCharCode(65 + oIdx)}.
                               </span>
-                              <span className="flex-1 space-y-0.5">
+                              <span className="flex-1 min-w-0 space-y-0.5 break-words whitespace-normal">
                                 {(lang === 'en' || lang === 'bilingual') && (
-                                  <span className="block">{optEn}</span>
+                                  <span className="block">
+                                    <FormattedText inline content={optEn} />
+                                  </span>
                                 )}
                                 {(lang === 'hi' || lang === 'bilingual') &&
                                   optHi &&
                                   optHi !== optEn && (
-                                    <span className="block text-[11px] opacity-85">{optHi}</span>
+                                    <span className="block text-[11px] opacity-85">
+                                      <FormattedText inline content={optHi} />
+                                    </span>
                                   )}
                               </span>
                               {isAnswered && isCorrectOption && (
@@ -321,10 +330,16 @@ export const CurrentAffairsModal: React.FC<CurrentAffairsModalProps> = ({
                                 : 'Explanation'}
                           </p>
                           {(lang === 'en' || lang === 'bilingual') && (
-                            <p className="text-[#3F2417] leading-relaxed">{q.explanationEn}</p>
+                            <FormattedText
+                              content={q.explanationEn}
+                              className="text-[#3F2417]"
+                            />
                           )}
                           {(lang === 'hi' || lang === 'bilingual') && q.explanationHi && (
-                            <p className="text-[#7C2D12] leading-relaxed">{q.explanationHi}</p>
+                            <FormattedText
+                              content={q.explanationHi}
+                              className="text-[#7C2D12]"
+                            />
                           )}
                         </div>
                       )}
