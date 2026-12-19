@@ -6,10 +6,13 @@ import {
   CheckCircle2,
   FileText,
   Home,
+  Lock,
   Play,
   Search,
   Sparkles,
+  X,
 } from 'lucide-react';
+import { PricingPlan, UserProfile } from '../../types';
 import {
   ALL_CET_MCQS,
   CET_CHAPTERS,
@@ -34,11 +37,19 @@ import { CetSearchAndBookmarks } from './CetSearchAndBookmarks';
 type HubScreen = 'home' | 'reader' | 'quiz' | 'search' | 'bookmarks';
 
 interface CetStudyHubProps {
+  currentUser?: UserProfile | null;
+  onOpenAuth?: (mode: 'login' | 'register') => void;
+  onSelectPaidPlanForCheckout?: (plan: PricingPlan) => void;
+  pricingPlans?: PricingPlan[];
   onBackToApp?: () => void;
   embedded?: boolean;
 }
 
 export const CetStudyHub: React.FC<CetStudyHubProps> = ({
+  currentUser,
+  onOpenAuth,
+  onSelectPaidPlanForCheckout,
+  pricingPlans,
   onBackToApp,
   embedded = false,
 }) => {
@@ -49,6 +60,7 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
   const [activeChapterId, setActiveChapterId] = useState<number>(
     () => progress.lastReadChapterId || 1
   );
+  const [lockedChapterTarget, setLockedChapterTarget] = useState<number | null>(null);
 
   const [quizPayload, setQuizPayload] = useState<{
     titleEn: string;
@@ -71,6 +83,19 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
   );
 
   const openChapter = (id: number) => {
+    if (!currentUser) {
+      if (onOpenAuth) {
+        onOpenAuth('login');
+      } else {
+        setLockedChapterTarget(id);
+      }
+      return;
+    }
+    // Chapter 1 is free for authenticated users. Chapters 2-9 require a Pro/Single/Bundle plan.
+    if (id > 1 && (!currentUser.plan || currentUser.plan === 'free')) {
+      setLockedChapterTarget(id);
+      return;
+    }
     setActiveChapterId(id);
     setProgress((prev) => setLastReadChapter(prev, id));
     setScreen('reader');
@@ -333,11 +358,12 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {CET_CHAPTERS.map((ch) => {
                   const done = progress.completedChapterIds.includes(ch.id);
+                  const isLocked = ch.id > 1 && (!currentUser || !currentUser.plan || currentUser.plan === 'free');
                   return (
                     <div
                       key={ch.id}
                       className={`rounded-2xl border bg-[#FFFFFF] p-4 flex flex-col justify-between gap-3.5 min-w-0 ${
-                        done ? 'border-[#1F5C3A]/60' : 'border-[#E5D9C5]'
+                        done ? 'border-[#1F5C3A]/60' : isLocked ? 'border-[#C59B27]/60' : 'border-[#E5D9C5]'
                       }`}
                     >
                       <div className="space-y-2 min-w-0">
@@ -345,16 +371,23 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
                           <span className="px-2 py-0.5 rounded-md bg-[#F3ECE1] border border-[#E5D9C5] text-[#6D1A2B] text-[10px] font-bold">
                             {ch.code}
                           </span>
-                          {done ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1F5C3A]">
-                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                              {showHi ? 'पूर्ण' : 'Done'}
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-bold text-[#B84A39]">
-                              {ch.mcqs.length} MCQs
-                            </span>
-                          )}
+                          <div className="flex items-center gap-1.5">
+                            {ch.id === 1 ? (
+                              <span className="px-2 py-0.5 rounded bg-[#1F5C3A]/15 text-[#1F5C3A] text-[10px] font-bold">
+                                {showHi ? 'निःशुल्क (Free)' : 'FREE'}
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded bg-[#C59B27]/20 text-[#854D0E] text-[10px] font-bold inline-flex items-center gap-1">
+                                <Lock className="w-3 h-3" />
+                                {showHi ? 'प्रीमियम (Pro)' : 'PRO'}
+                              </span>
+                            )}
+                            {done && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1F5C3A]">
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         <h3 className="text-sm sm:text-base font-extrabold text-[#1F2421] leading-snug break-words whitespace-normal">
@@ -371,18 +404,48 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
                         <button
                           type="button"
                           onClick={() => openChapter(ch.id)}
-                          className="flex-1 min-h-[44px] px-3 rounded-xl border border-[#E5D9C5] bg-[#FDFBF7] hover:bg-[#F3ECE1] text-[#6D1A2B] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          className={`flex-1 min-h-[44px] px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                            isLocked
+                              ? 'bg-[#FFFBEB] border-[#C59B27] text-[#854D0E] hover:bg-[#FEF3C7]'
+                              : 'border-[#E5D9C5] bg-[#FDFBF7] hover:bg-[#F3ECE1] text-[#6D1A2B]'
+                          }`}
                         >
-                          <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                          <span>{showHi ? 'नोट्स' : 'Read'}</span>
+                          {isLocked ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <BookOpen className="w-3.5 h-3.5 shrink-0" />}
+                          <span>
+                            {isLocked
+                              ? showHi
+                                ? 'अनलॉक करें'
+                                : 'Unlock'
+                              : showHi
+                                ? 'नोट्स'
+                                : 'Read'}
+                          </span>
                         </button>
                         <button
                           type="button"
-                          onClick={() => startChapterQuiz(ch.id, 'practice')}
-                          className="flex-1 min-h-[44px] px-3 rounded-xl bg-[#6D1A2B] hover:bg-[#541220] text-[#FDFBF7] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          onClick={() => {
+                            if (isLocked) {
+                              openChapter(ch.id);
+                            } else {
+                              startChapterQuiz(ch.id, 'practice');
+                            }
+                          }}
+                          className={`flex-1 min-h-[44px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                            isLocked
+                              ? 'bg-[#C59B27] hover:bg-[#B45309] text-white'
+                              : 'bg-[#6D1A2B] hover:bg-[#541220] text-[#FDFBF7]'
+                          }`}
                         >
-                          <Play className="w-3.5 h-3.5 shrink-0" />
-                          <span>{showHi ? 'क्विज़' : 'OMR Quiz'}</span>
+                          {isLocked ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <Play className="w-3.5 h-3.5 shrink-0" />}
+                          <span>
+                            {isLocked
+                              ? showHi
+                                ? 'प्रीमियम'
+                                : 'Locked'
+                              : showHi
+                                ? 'क्विज़'
+                                : 'OMR Quiz'}
+                          </span>
                         </button>
                       </div>
                     </div>
@@ -476,6 +539,71 @@ export const CetStudyHub: React.FC<CetStudyHubProps> = ({
           );
         })}
       </nav>
+
+      {/* Locked Chapter / Auth Prompt Modal */}
+      {lockedChapterTarget !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#29150B]/75 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl border-2 border-[#D97706] bg-[#FFFBEB] shadow-2xl overflow-hidden p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="w-10 h-10 rounded-xl bg-[#C2410C]/15 text-[#C2410C] flex items-center justify-center font-bold">
+                <Lock className="w-5 h-5" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setLockedChapterTarget(null)}
+                className="p-2 text-[#7C2D12] hover:bg-[#FEF3C7] rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-lg font-bold text-[#7C2D12]">
+                {!currentUser
+                  ? (showHi ? 'लॉगिन आवश्यक है (Login Required)' : 'Login Required')
+                  : (showHi ? `अध्याय ${lockedChapterTarget} प्रीमियम है` : `Chapter ${lockedChapterTarget} is Premium Locked`)}
+              </h3>
+              <p className="text-xs sm:text-sm text-[#5C3A28] leading-relaxed">
+                {!currentUser
+                  ? (showHi
+                      ? 'अध्याय 1 (निःशुल्क) समेत सभी अध्यायों को एक्सेस करने के लिए कृपया पहले निःशुल्क लॉगिन या रजिस्टर करें।'
+                      : 'Please login or register to access Chapter 1 (Free) and all exam chapters.')
+                  : (showHi
+                      ? 'अध्याय 1 पूरी तरह निःशुल्क है। अध्याय 2 से 9 तक सभी अध्यायों और 280 OMR प्रश्नों को अनलॉक करने के लिए सिंगल या बंडल प्लान अपग्रेड करें।'
+                      : 'Chapter 1 is free. Chapters 2 to 9 and all 280 OMR MCQs require upgrading to Single Exam or Bundle Plan.')}
+              </p>
+            </div>
+
+            <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
+              {!currentUser ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLockedChapterTarget(null);
+                    if (onOpenAuth) onOpenAuth('login');
+                  }}
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>{showHi ? 'लॉगिन / रजिस्टर करें' : 'Login / Register Now'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLockedChapterTarget(null);
+                    if (onSelectPaidPlanForCheckout && pricingPlans && pricingPlans.length > 1) {
+                      onSelectPaidPlanForCheckout(pricingPlans[1]);
+                    }
+                  }}
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>{showHi ? 'प्लान अपग्रेड करें (Upgrade Plan)' : 'Upgrade Plan to Unlock'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

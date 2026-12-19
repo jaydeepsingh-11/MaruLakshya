@@ -534,7 +534,13 @@ export default function App() {
     <>
       {showCetHub && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-[#FDFBF7]">
-          <CetStudyHub onBackToApp={() => setShowCetHub(false)} />
+          <CetStudyHub
+            currentUser={currentUser}
+            onOpenAuth={handleOpenAuth}
+            onSelectPaidPlanForCheckout={(plan) => setCheckoutPlan(plan)}
+            pricingPlans={pricingPlans}
+            onBackToApp={() => setShowCetHub(false)}
+          />
         </div>
       )}
 
