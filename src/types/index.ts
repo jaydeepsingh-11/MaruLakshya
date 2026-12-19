@@ -38,6 +38,17 @@ export interface UserProfile {
   isSample?: boolean;
 }
 
+export type PaperLanguageMode = 'bilingual' | 'hindi_only' | 'english_only';
+
+export interface MockTestSection {
+  id: string;
+  title: string;
+  titleHi?: string;
+  questionCount: number;
+  durationMinutes?: number;
+  languageMode?: PaperLanguageMode;
+}
+
 export interface TestAttemptRecord {
   testId: string;
   examId: string;
@@ -45,7 +56,15 @@ export interface TestAttemptRecord {
   mode: ExamAttemptMode;
   scorePercent: number;
   correct: number;
+  wrong?: number;
+  optionECount?: number;
+  unattempted?: number;
   total: number;
+  totalMarks?: number;
+  positiveMarks?: number;
+  negativeDeduction?: number;
+  netScore?: number;
+  accuracy?: number;
   missedQuestionIds?: string[];
   completedAt: string;
 }
@@ -200,6 +219,8 @@ export interface QuestionItem {
   id: string;
   examCode: ExamCode;
   subject: string;
+  sectionId?: string;
+  languageMode?: PaperLanguageMode;
   difficulty: 'Easy' | 'Moderate' | 'Hard';
   questionEn: string;
   questionHi: string;
@@ -223,6 +244,12 @@ export interface MockTestItem {
   questionsCount: number;
   durationMinutes: number;
   totalMarks: number;
+  marksPerCorrect?: number;
+  negativeMarking?: number;
+  hasFifthOptionE?: boolean;
+  blankPenaltyEnabled?: boolean;
+  languageMode?: PaperLanguageMode;
+  sections?: MockTestSection[];
   isFree: boolean;
   attemptsCount: number;
   difficulty: 'Easy' | 'Moderate' | 'Hard';

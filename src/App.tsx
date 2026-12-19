@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Eye } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Eye, Info, X } from 'lucide-react';
 import {
   AppView,
   BannerItem,
@@ -46,18 +46,24 @@ import {
 } from './data/mockData';
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import {
+  DbWriteResult,
   adminMarkOrderPaidInSupabase,
   deleteCurrentAffairsInSupabase,
+  deleteMockTestInSupabase,
+  deleteQuestionInSupabase,
   fetchAllOrdersFromSupabase,
   fetchAllStudentProfiles,
+  fetchBannersFromSupabase,
   fetchCouponsFromSupabase,
   fetchCreatorCommissionsFromSupabase,
   fetchCurrentAffairsFromSupabase,
   fetchExamWatchlists,
   fetchExamsFromSupabase,
   fetchLeaderboardFromSupabase,
+  fetchMockTestsFromSupabase,
   fetchPlansFromSupabase,
   fetchProfileById,
+  fetchQuestionsFromSupabase,
   fetchSiteSettingsFromSupabase,
   fetchUserAttemptsFromSupabase,
   fetchUserOrdersFromSupabase,
@@ -71,11 +77,15 @@ import {
   signOutFromSupabase,
   updateCommissionStatusInSupabase,
   updateProfileInSupabase,
+  upsertBannerInSupabase,
   upsertCouponInSupabase,
   upsertCurrentAffairsInSupabase,
   upsertExamInSupabase,
+  upsertMockTestInSupabase,
   upsertPlanInSupabase,
+  upsertQuestionInSupabase,
 } from './lib/supabaseData';
+import { STORAGE_KEYS, loadLocalArrayStrict, loadLocalState, saveLocalState } from './lib/localStore';
 import { sanitizeBrandUrl } from './components/ui/JharokhaMotif';
 import { GuestHomeView } from './components/landing/GuestHomeView';
 import { StudentPortalView } from './components/student/StudentPortalView';
@@ -128,35 +138,112 @@ export default function App() {
   const [watchlistModalExam, setWatchlistModalExam] = useState<ExamItem | null>(null);
   const [adminPreviewTarget, setAdminPreviewTarget] = useState<'none' | 'guest' | 'student'>('none');
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
-  const [attempts, setAttempts] = useState<TestAttemptRecord[]>([]);
+  const [attempts, setAttempts] = useState<TestAttemptRecord[]>(() =>
+    loadLocalArrayStrict(STORAGE_KEYS.ATTEMPTS, [])
+  );
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
 
-  // Shared Interactive Platform State backed by Supabase
-  const [exams, setExams] = useState<ExamItem[]>(() =>
-    INITIAL_EXAMS.map((ex) => ({ ...ex, mode: ex.mode || 'OMR' }))
+  // Global toast notifications for live Admin & DB sync feedback
+  const [toasts, setToasts] = useState<
+    { id: string; type: 'success' | 'error' | 'warning' | 'info'; message: string }[]
+  >([]);
+
+  const pushToast = useCallback(
+    (type: 'success' | 'error' | 'warning' | 'info', message: string) => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev.slice(-3), { id, type, message }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, type === 'error' ? 7500 : 4200);
+    },
+    []
   );
-  const [activeExamId, setActiveExamId] = useState<string>(INITIAL_EXAMS[0].id);
+
+  const reportDbResult = useCallback(
+    (label: string, res: DbWriteResult) => {
+      if (res.ok) {
+        if (res.error) {
+          pushToast('warning', `${label}: ${res.error}`);
+        } else {
+          pushToast('success', `${label} saved & synced to database.`);
+        }
+      } else if (res.notConfigured) {
+        pushToast('info', `${label} saved locally (Supabase not connected).`);
+      } else if (res.missingTable) {
+        pushToast(
+          'warning',
+          `${label} saved locally. DB table not created yet — run the SQL migration to sync across devices.`
+        );
+      } else {
+        pushToast(
+          'error',
+          `DB Sync Failed (${label}): ${res.error || 'Unknown error. Check RLS policy / permissions.'}`
+        );
+      }
+    },
+    [pushToast]
+  );
+
+  // Shared Interactive Platform State — Single Source of Truth (Supabase + localStorage cache)
+  const [exams, setExams] = useState<ExamItem[]>(() =>
+    loadLocalState(
+      STORAGE_KEYS.EXAMS,
+      INITIAL_EXAMS.map((ex) => ({ ...ex, mode: ex.mode || 'OMR' }))
+    )
+  );
+  const [activeExamId, setActiveExamId] = useState<string>(() => {
+    const cachedExams = loadLocalState(STORAGE_KEYS.EXAMS, INITIAL_EXAMS);
+    return cachedExams[0]?.id || INITIAL_EXAMS[0].id;
+  });
   const [students, setStudents] = useState<UserProfile[]>(INITIAL_REGISTERED_STUDENTS);
   const [currentAffairs, setCurrentAffairs] = useState<CurrentAffairsArticle[]>(() =>
-    INITIAL_CURRENT_AFFAIRS.map((a) => ({
-      ...a,
-      status: a.status === 'published' || (a.status as string) === 'Published' ? 'published' : 'draft',
-      aiGenerated: Boolean(a.aiGenerated),
-      mcqs: Array.isArray(a.mcqs) ? a.mcqs : [],
-    }))
+    loadLocalArrayStrict(
+      STORAGE_KEYS.CURRENT_AFFAIRS,
+      INITIAL_CURRENT_AFFAIRS.map((a) => ({
+        ...a,
+        status:
+          a.status === 'published' || (a.status as string) === 'Published' ? 'published' : 'draft',
+        aiGenerated: Boolean(a.aiGenerated),
+        mcqs: Array.isArray(a.mcqs) ? a.mcqs : [],
+      }))
+    )
   );
-  const [questions, setQuestions] = useState<QuestionItem[]>(INITIAL_QUESTIONS);
-  const [mockTests, setMockTests] = useState<MockTestItem[]>(INITIAL_MOCK_TESTS);
-  const [audits, setAudits] = useState<QualityAuditItem[]>(INITIAL_QUALITY_AUDITS);
-  const [referrals, setReferrals] = useState<ReferralRecord[]>(INITIAL_REFERRALS);
-  const [contentRegister, setContentRegister] = useState<ContentRegisterItem[]>(INITIAL_CONTENT_REGISTER);
-  const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>(INITIAL_PRICING_PLANS);
-  const [coupons, setCoupons] = useState<CouponItem[]>(INITIAL_COUPONS);
-  const [banners, setBanners] = useState<BannerItem[]>(INITIAL_BANNERS);
-  const [emails, setEmails] = useState<EmailOfferItem[]>(INITIAL_EMAIL_OFFERS);
-  const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_SUPPORT_TICKETS);
-  const [campaigns, setCampaigns] = useState<CampaignItem[]>(INITIAL_CAMPAIGNS);
-  const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [questions, setQuestions] = useState<QuestionItem[]>(() =>
+    loadLocalArrayStrict(STORAGE_KEYS.QUESTIONS, INITIAL_QUESTIONS)
+  );
+  const [mockTests, setMockTests] = useState<MockTestItem[]>(() =>
+    loadLocalArrayStrict(STORAGE_KEYS.MOCK_TESTS, INITIAL_MOCK_TESTS)
+  );
+  const [audits, setAudits] = useState<QualityAuditItem[]>(() =>
+    loadLocalArrayStrict(STORAGE_KEYS.AUDITS, INITIAL_QUALITY_AUDITS)
+  );
+  const [referrals, setReferrals] = useState<ReferralRecord[]>(() =>
+    loadLocalArrayStrict(STORAGE_KEYS.REFERRALS, INITIAL_REFERRALS)
+  );
+  const [contentRegister, setContentRegister] = useState<ContentRegisterItem[]>(() =>
+    loadLocalArrayStrict(STORAGE_KEYS.CONTENT_REGISTER, INITIAL_CONTENT_REGISTER)
+  );
+  const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>(() =>
+    loadLocalState(STORAGE_KEYS.PLANS, INITIAL_PRICING_PLANS)
+  );
+  const [coupons, setCoupons] = useState<CouponItem[]>(() =>
+    loadLocalArrayStrict(STORAGE_KEYS.COUPONS, INITIAL_COUPONS)
+  );
+  const [banners, setBanners] = useState<BannerItem[]>(() =>
+    loadLocalArrayStrict(STORAGE_KEYS.BANNERS, INITIAL_BANNERS)
+  );
+  const [emails, setEmails] = useState<EmailOfferItem[]>(() =>
+    loadLocalArrayStrict(STORAGE_KEYS.EMAILS, INITIAL_EMAIL_OFFERS)
+  );
+  const [tickets, setTickets] = useState<SupportTicket[]>(() =>
+    loadLocalArrayStrict(STORAGE_KEYS.TICKETS, INITIAL_SUPPORT_TICKETS)
+  );
+  const [campaigns, setCampaigns] = useState<CampaignItem[]>(() =>
+    loadLocalArrayStrict(STORAGE_KEYS.CAMPAIGNS, INITIAL_CAMPAIGNS)
+  );
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() =>
+    loadLocalState(STORAGE_KEYS.SITE_SETTINGS, DEFAULT_SITE_SETTINGS)
+  );
 
   // Phase 6: Orders, Wallet, Creator Commissions & Referral Capture
   const [userOrders, setUserOrders] = useState<OrderRecord[]>([]);
@@ -252,32 +339,102 @@ export default function App() {
         user.role === 'admin' ? fetchCreatorCommissionsFromSupabase() : Promise.resolve(null),
       ]);
 
-      if (userAttempts) setAttempts(userAttempts);
+      if (userAttempts) {
+        setAttempts(userAttempts);
+        saveLocalState(STORAGE_KEYS.ATTEMPTS, userAttempts);
+      }
       if (ordersRes) setUserOrders(ordersRes);
       if (txRes) setWalletTransactions(txRes);
       if (userCommsRes) setUserCommissions(userCommsRes);
-      if (adminNews && adminNews.length > 0) setCurrentAffairs(adminNews);
+      if (adminNews && adminNews.length > 0) {
+        setCurrentAffairs(adminNews);
+        saveLocalState(STORAGE_KEYS.CURRENT_AFFAIRS, adminNews);
+      }
       if (allProfiles) setStudents(allProfiles.filter((p) => p.role !== 'admin'));
       if (adminOrdersRes) setAllOrders(adminOrdersRes);
       if (adminCommsRes) setAllCommissions(adminCommsRes);
 
       if (user.role === 'admin' && isSupabaseConfigured) {
         await seedExamsIfEmptyInSupabase(INITIAL_EXAMS);
-        const refreshedExams = await fetchExamsFromSupabase();
+        const [refreshedExams, refreshedTests, refreshedQs, refreshedBanners] = await Promise.all([
+          fetchExamsFromSupabase(),
+          fetchMockTestsFromSupabase(),
+          fetchQuestionsFromSupabase(),
+          fetchBannersFromSupabase(),
+        ]);
         if (refreshedExams && refreshedExams.length > 0) {
           setExams(refreshedExams);
+          saveLocalState(STORAGE_KEYS.EXAMS, refreshedExams);
+        }
+        if (refreshedTests && refreshedTests.length > 0) {
+          setMockTests(refreshedTests);
+          saveLocalState(STORAGE_KEYS.MOCK_TESTS, refreshedTests);
+        }
+        if (refreshedQs && refreshedQs.length > 0) {
+          setQuestions(refreshedQs);
+          saveLocalState(STORAGE_KEYS.QUESTIONS, refreshedQs);
+        }
+        if (refreshedBanners && refreshedBanners.length > 0) {
+          setBanners(refreshedBanners);
+          saveLocalState(STORAGE_KEYS.BANNERS, refreshedBanners);
         }
       }
     },
     []
   );
 
-  // Sync view state changes into localStorage
+  // Sync view state & watchlists into localStorage
   useEffect(() => {
     if (typeof window !== 'undefined') {
       window.localStorage.setItem('marulakshya_view', view);
     }
   }, [view]);
+
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.EXAMS, exams);
+  }, [exams]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.MOCK_TESTS, mockTests);
+  }, [mockTests]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.QUESTIONS, questions);
+  }, [questions]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.CURRENT_AFFAIRS, currentAffairs);
+  }, [currentAffairs]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.PLANS, pricingPlans);
+  }, [pricingPlans]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.COUPONS, coupons);
+  }, [coupons]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.BANNERS, banners);
+  }, [banners]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.TICKETS, tickets);
+  }, [tickets]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.CAMPAIGNS, campaigns);
+  }, [campaigns]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.AUDITS, audits);
+  }, [audits]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.CONTENT_REGISTER, contentRegister);
+  }, [contentRegister]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.REFERRALS, referrals);
+  }, [referrals]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.EMAILS, emails);
+  }, [emails]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.SITE_SETTINGS, siteSettings);
+  }, [siteSettings]);
+  useEffect(() => {
+    saveLocalState(STORAGE_KEYS.ATTEMPTS, attempts);
+  }, [attempts]);
 
   // Capture ?ref=CODE query param once on visit and record referral click in Supabase
   useEffect(() => {
@@ -303,13 +460,26 @@ export default function App() {
     const loadPublicData = async () => {
       if (!isSupabaseConfigured) return;
 
-      const [dbSettings, dbExams, dbNews, dbPlans, dbCoupons, dbWatchlists] = await Promise.all([
+      const [
+        dbSettings,
+        dbExams,
+        dbNews,
+        dbPlans,
+        dbCoupons,
+        dbMockTests,
+        dbQuestions,
+        dbBanners,
+        dbWatchlists,
+      ] = await Promise.all([
         fetchSiteSettingsFromSupabase(),
         fetchExamsFromSupabase(),
         fetchCurrentAffairsFromSupabase(false),
         fetchPlansFromSupabase(),
         fetchCouponsFromSupabase(),
-        fetchExamWatchlists(),
+        fetchMockTestsFromSupabase(),
+        fetchQuestionsFromSupabase(),
+        fetchBannersFromSupabase(),
+        Promise.resolve(fetchExamWatchlists()),
       ]);
 
       if (!mounted) return;
@@ -319,6 +489,9 @@ export default function App() {
       if (dbNews && dbNews.length > 0) setCurrentAffairs(dbNews);
       if (dbPlans && dbPlans.length > 0) setPricingPlans(dbPlans);
       if (dbCoupons && dbCoupons.length > 0) setCoupons(dbCoupons);
+      if (dbMockTests && dbMockTests.length > 0) setMockTests(dbMockTests);
+      if (dbQuestions && dbQuestions.length > 0) setQuestions(dbQuestions);
+      if (dbBanners && dbBanners.length > 0) setBanners(dbBanners);
       if (dbWatchlists && dbWatchlists.length > 0) setWatchlists(dbWatchlists);
     };
 
@@ -563,7 +736,15 @@ export default function App() {
     mode,
     scorePercent,
     correct,
+    wrong,
+    optionECount,
+    unattempted,
     total,
+    totalMarks,
+    positiveMarks,
+    negativeDeduction,
+    netScore,
+    accuracy,
     missedQuestionIds,
   }: {
     testId: string;
@@ -571,7 +752,15 @@ export default function App() {
     mode: ExamAttemptMode;
     scorePercent: number;
     correct: number;
+    wrong?: number;
+    optionECount?: number;
+    unattempted?: number;
     total: number;
+    totalMarks?: number;
+    positiveMarks?: number;
+    negativeDeduction?: number;
+    netScore?: number;
+    accuracy?: number;
     missedQuestionIds?: string[];
   }) => {
     const resolvedExam =
@@ -583,7 +772,15 @@ export default function App() {
       mode,
       scorePercent,
       correct,
+      wrong,
+      optionECount,
+      unattempted,
       total,
+      totalMarks,
+      positiveMarks,
+      negativeDeduction,
+      netScore,
+      accuracy,
       missedQuestionIds,
       completedAt: new Date().toISOString(),
     };
@@ -819,27 +1016,39 @@ export default function App() {
           }}
           onSaveSiteSettings={(next) => {
             setSiteSettings(next);
-            void saveSiteSettingsToSupabase(next);
+            void saveSiteSettingsToSupabase(next).then((res) =>
+              reportDbResult('Website Settings', res)
+            );
           }}
           onResetSiteSettings={() => {
             setSiteSettings(DEFAULT_SITE_SETTINGS);
-            void saveSiteSettingsToSupabase(DEFAULT_SITE_SETTINGS);
+            void saveSiteSettingsToSupabase(DEFAULT_SITE_SETTINGS).then((res) =>
+              reportDbResult('Default Website Settings', res)
+            );
           }}
           onUpdateExam={(updated) => {
             setExams((prev) => prev.map((ex) => (ex.id === updated.id ? updated : ex)));
-            void upsertExamInSupabase(updated);
+            void upsertExamInSupabase(updated).then((res) =>
+              reportDbResult(`Exam "${updated.code}"`, res)
+            );
           }}
           onAddExam={(exam) => {
             setExams((prev) => [exam, ...prev]);
-            void upsertExamInSupabase(exam);
+            void upsertExamInSupabase(exam).then((res) =>
+              reportDbResult(`Exam "${exam.code}"`, res)
+            );
           }}
           onAddCurrentAffairs={(article) => {
             setCurrentAffairs((prev) => [article, ...prev]);
-            void upsertCurrentAffairsInSupabase(article);
+            void upsertCurrentAffairsInSupabase(article).then((res) =>
+              reportDbResult('Current Affairs Article', res)
+            );
           }}
           onUpdateCurrentAffairs={(updated) => {
             setCurrentAffairs((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
-            void upsertCurrentAffairsInSupabase(updated);
+            void upsertCurrentAffairsInSupabase(updated).then((res) =>
+              reportDbResult('Current Affairs Update', res)
+            );
           }}
           onToggleArticleStatus={(id) => {
             const target = currentAffairs.find((a) => a.id === id);
@@ -849,13 +1058,17 @@ export default function App() {
               status: target.status === 'published' ? 'draft' : 'published',
             };
             setCurrentAffairs((prev) => prev.map((a) => (a.id === id ? updated : a)));
-            void upsertCurrentAffairsInSupabase(updated);
+            void upsertCurrentAffairsInSupabase(updated).then((res) =>
+              reportDbResult(`Article (${updated.status})`, res)
+            );
           }}
           onDeleteArticle={(id) => {
             setCurrentAffairs((prev) => prev.filter((a) => a.id !== id));
-            void deleteCurrentAffairsInSupabase(id);
+            void deleteCurrentAffairsInSupabase(id).then((res) =>
+              reportDbResult('Delete Article', res)
+            );
           }}
-          onToggleAuditCheck={(auditId, checkIndex) =>
+          onToggleAuditCheck={(auditId, checkIndex) => {
             setAudits((prev) =>
               prev.map((a) =>
                 a.id === auditId
@@ -865,43 +1078,85 @@ export default function App() {
                     }
                   : a
               )
-            )
-          }
-          onAddQuestion={(q) => setQuestions((prev) => [q, ...prev])}
-          onToggleTestPublish={(id) =>
-            setMockTests((prev) =>
-              prev.map((t) =>
-                t.id === id
-                  ? { ...t, status: t.status === 'Published' ? 'Draft' : 'Published' }
-                  : t
-              )
-            )
-          }
-          onAddTest={(t) => setMockTests((prev) => [t, ...prev])}
-          onToggleReferralPayout={(id) =>
+            );
+            pushToast('success', 'Quality audit checklist updated.');
+          }}
+          onAddQuestion={(q) => {
+            setQuestions((prev) => [q, ...prev]);
+            void upsertQuestionInSupabase(q).then((res) =>
+              reportDbResult('Question', res)
+            );
+          }}
+          onUpdateQuestion={(q) => {
+            setQuestions((prev) => prev.map((item) => (item.id === q.id ? q : item)));
+            void upsertQuestionInSupabase(q).then((res) =>
+              reportDbResult('Question Update', res)
+            );
+          }}
+          onDeleteQuestion={(id) => {
+            setQuestions((prev) => prev.filter((item) => item.id !== id));
+            void deleteQuestionInSupabase(id).then((res) =>
+              reportDbResult('Delete Question', res)
+            );
+          }}
+          onToggleTestPublish={(id) => {
+            const target = mockTests.find((t) => t.id === id);
+            if (!target) return;
+            const updated: MockTestItem = {
+              ...target,
+              status: target.status === 'Published' ? 'Draft' : 'Published',
+            };
+            setMockTests((prev) => prev.map((t) => (t.id === id ? updated : t)));
+            void upsertMockTestInSupabase(updated).then((res) =>
+              reportDbResult(`Mock Test (${updated.status})`, res)
+            );
+          }}
+          onAddTest={(t) => {
+            setMockTests((prev) => [t, ...prev]);
+            void upsertMockTestInSupabase(t).then((res) =>
+              reportDbResult(`Mock Test "${t.title}"`, res)
+            );
+          }}
+          onUpdateTest={(updated) => {
+            setMockTests((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+            void upsertMockTestInSupabase(updated).then((res) =>
+              reportDbResult(`Mock Test "${updated.title}"`, res)
+            );
+          }}
+          onDeleteTest={(id) => {
+            setMockTests((prev) => prev.filter((t) => t.id !== id));
+            void deleteMockTestInSupabase(id).then((res) =>
+              reportDbResult('Delete Mock Test', res)
+            );
+          }}
+          onToggleReferralPayout={(id) => {
             setReferrals((prev) =>
               prev.map((r) =>
                 r.id === id
                   ? { ...r, payoutStatus: r.payoutStatus === 'Paid' ? 'Pending' : 'Paid' }
                   : r
               )
-            )
-          }
+            );
+            pushToast('success', 'Referral payout status updated.');
+          }}
           onUpdateCommissionStatus={(id, status) => {
             setAllCommissions((prev) =>
               prev.map((c) => (c.id === id ? { ...c, status } : c))
             );
-            void updateCommissionStatusInSupabase(id, status);
+            void updateCommissionStatusInSupabase(id, status).then((res) =>
+              reportDbResult('Commission Status', res)
+            );
           }}
-          onToggleRegisterStatus={(id) =>
+          onToggleRegisterStatus={(id) => {
             setContentRegister((prev) =>
               prev.map((c) =>
                 c.id === id
                   ? { ...c, status: c.status === 'Verified' ? 'Reviewing' : 'Verified' }
                   : c
               )
-            )
-          }
+            );
+            pushToast('success', 'Content register status updated.');
+          }}
           onAddSyllabusTopic={(examId, topic) => {
             const target = exams.find((ex) => ex.id === examId);
             if (!target || target.syllabus.length === 0) return;
@@ -912,14 +1167,18 @@ export default function App() {
             };
             const updatedExam: ExamItem = { ...target, syllabus: updatedSyllabus };
             setExams((prev) => prev.map((ex) => (ex.id === examId ? updatedExam : ex)));
-            void upsertExamInSupabase(updatedExam);
+            void upsertExamInSupabase(updatedExam).then((res) =>
+              reportDbResult('Syllabus Topic', res)
+            );
           }}
           onUpdateExamSyllabusPdf={(examId, url) => {
             const target = exams.find((ex) => ex.id === examId);
             if (!target) return;
             const updatedExam: ExamItem = { ...target, syllabusPdfUrl: url };
             setExams((prev) => prev.map((ex) => (ex.id === examId ? updatedExam : ex)));
-            void upsertExamInSupabase(updatedExam);
+            void upsertExamInSupabase(updatedExam).then((res) =>
+              reportDbResult('Syllabus PDF Link', res)
+            );
           }}
           onUpdatePlanPrice={(id, price) => {
             const target = pricingPlans.find((p) => p.id === id);
@@ -927,23 +1186,30 @@ export default function App() {
               prev.map((p) => (p.id === id ? { ...p, priceInr: price } : p))
             );
             if (target) {
-              void upsertPlanInSupabase({ ...target, priceInr: price });
+              void upsertPlanInSupabase({ ...target, priceInr: price }).then((res) =>
+                reportDbResult(`Plan Price (${target.name})`, res)
+              );
             }
           }}
           onAddCoupon={(coupon) => {
             setCoupons((prev) => [coupon, ...prev]);
-            void upsertCouponInSupabase(coupon);
+            void upsertCouponInSupabase(coupon).then((res) =>
+              reportDbResult(`Coupon "${coupon.code}"`, res)
+            );
           }}
           onToggleCoupon={(id) => {
             const target = coupons.find((c) => c.id === id);
             if (!target) return;
             const updated = { ...target, active: !target.active };
             setCoupons((prev) => prev.map((c) => (c.id === id ? updated : c)));
-            void upsertCouponInSupabase(updated);
+            void upsertCouponInSupabase(updated).then((res) =>
+              reportDbResult(`Coupon "${updated.code}"`, res)
+            );
           }}
           onAdminMarkOrderPaid={(order) => {
             void (async () => {
-              await adminMarkOrderPaidInSupabase(order, coupons);
+              const res = await adminMarkOrderPaidInSupabase(order, coupons);
+              reportDbResult('Mark Order Paid', res);
               const [freshOrders, freshComms] = await Promise.all([
                 fetchAllOrdersFromSupabase(),
                 fetchCreatorCommissionsFromSupabase(),
@@ -957,7 +1223,8 @@ export default function App() {
           }}
           onAdminRefundOrder={(orderId) => {
             void (async () => {
-              await refundOrderInSupabase(orderId);
+              const res = await refundOrderInSupabase(orderId);
+              reportDbResult('Refund Order', res);
               setAllOrders((prev) =>
                 prev.map((o) => (o.id === orderId ? { ...o, status: 'refunded' } : o))
               );
@@ -966,25 +1233,30 @@ export default function App() {
               );
             })();
           }}
-          onToggleBanner={(id) =>
-            setBanners((prev) =>
-              prev.map((b) => (b.id === id ? { ...b, active: !b.active } : b))
-            )
-          }
-          onAddBanner={(title, subtitle) =>
-            setBanners((prev) => [
-              {
-                id: `bn-${Date.now()}`,
-                title,
-                subtitle,
-                ctaText: 'Start Free Mock Test',
-                placement: 'Hero Ribbon',
-                active: true,
-              },
-              ...prev,
-            ])
-          }
-          onSendEmailOffer={(subject, segment) =>
+          onToggleBanner={(id) => {
+            const target = banners.find((b) => b.id === id);
+            if (!target) return;
+            const updated: BannerItem = { ...target, active: !target.active };
+            setBanners((prev) => prev.map((b) => (b.id === id ? updated : b)));
+            void upsertBannerInSupabase(updated).then((res) =>
+              reportDbResult('Banner Status', res)
+            );
+          }}
+          onAddBanner={(title, subtitle) => {
+            const newBanner: BannerItem = {
+              id: `bn-${Date.now()}`,
+              title,
+              subtitle,
+              ctaText: 'Start Free Mock Test',
+              placement: 'Hero Ribbon',
+              active: true,
+            };
+            setBanners((prev) => [newBanner, ...prev]);
+            void upsertBannerInSupabase(newBanner).then((res) =>
+              reportDbResult('Launch Banner', res)
+            );
+          }}
+          onSendEmailOffer={(subject, segment) => {
             setEmails((prev) => [
               {
                 id: `em-${Date.now()}`,
@@ -999,14 +1271,16 @@ export default function App() {
                 status: 'Sent',
               },
               ...prev,
-            ])
-          }
-          onResolveTicket={(id, reply) =>
+            ]);
+            pushToast('success', 'Email campaign queued & saved.');
+          }}
+          onResolveTicket={(id, reply) => {
             setTickets((prev) =>
               prev.map((t) => (t.id === id ? { ...t, status: 'Resolved', reply } : t))
-            )
-          }
-          onToggleCampaignStatus={(id) =>
+            );
+            pushToast('success', 'Ticket marked as resolved.');
+          }}
+          onToggleCampaignStatus={(id) => {
             setCampaigns((prev) =>
               prev.map((c) =>
                 c.id === id
@@ -1021,11 +1295,14 @@ export default function App() {
                     }
                   : c
               )
-            )
-          }
+            );
+            pushToast('success', 'Campaign status updated.');
+          }}
           onUpdateStudentPlan={(studentId, plan) => {
             setStudents((prev) => prev.map((s) => (s.id === studentId ? { ...s, plan } : s)));
-            void updateProfileInSupabase(studentId, { plan });
+            void updateProfileInSupabase(studentId, { plan }).then((res) =>
+              reportDbResult('Student Plan Update', res)
+            );
           }}
         />
       )}
@@ -1121,8 +1398,51 @@ export default function App() {
         onSuccess={(entry) => {
           void saveExamWatchlistEntry(entry);
           setWatchlists((prev) => [entry, ...prev]);
+          pushToast('success', `Watchlist alert enabled for ${entry.examCode}.`);
         }}
       />
+
+      {/* Global Toast Notifications */}
+      {toasts.length > 0 && (
+        <div
+          aria-live="polite"
+          className="fixed top-4 right-4 z-[120] flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
+        >
+          {toasts.map((toast) => {
+            const palette =
+              toast.type === 'success'
+                ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#14532D]'
+                : toast.type === 'error'
+                  ? 'bg-[#FEF2F2] border-[#FCA5A5] text-[#7F1D1D]'
+                  : toast.type === 'warning'
+                    ? 'bg-[#FFFBEB] border-[#FCD34D] text-[#78350F]'
+                    : 'bg-[#FAF3E8] border-[#D4AF37]/60 text-[#2C1810]';
+            const Icon =
+              toast.type === 'success'
+                ? CheckCircle2
+                : toast.type === 'error' || toast.type === 'warning'
+                  ? AlertCircle
+                  : Info;
+            return (
+              <div
+                key={toast.id}
+                className={`pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs font-semibold leading-snug ${palette}`}
+              >
+                <Icon className="w-4 h-4 shrink-0 mt-0.5" />
+                <span className="flex-1 break-words">{toast.message}</span>
+                <button
+                  type="button"
+                  onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
+                  className="opacity-65 hover:opacity-100 shrink-0 cursor-pointer"
+                  aria-label="Dismiss notification"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }

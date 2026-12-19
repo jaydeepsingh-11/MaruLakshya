@@ -105,8 +105,12 @@ interface AdminPanelViewProps {
   onDeleteArticle: (id: string) => void;
   onToggleAuditCheck: (auditId: string, checkIndex: number) => void;
   onAddQuestion: (q: QuestionItem) => void;
+  onUpdateQuestion: (q: QuestionItem) => void;
+  onDeleteQuestion: (id: string) => void;
   onToggleTestPublish: (id: string) => void;
   onAddTest: (t: MockTestItem) => void;
+  onUpdateTest: (t: MockTestItem) => void;
+  onDeleteTest: (id: string) => void;
   onToggleReferralPayout: (id: string) => void;
   onUpdateCommissionStatus: (id: string, status: CreatorCommission['status']) => void;
   onToggleRegisterStatus: (id: string) => void;
@@ -180,8 +184,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   onDeleteArticle,
   onToggleAuditCheck,
   onAddQuestion,
+  onUpdateQuestion,
+  onDeleteQuestion,
   onToggleTestPublish,
   onAddTest,
+  onUpdateTest,
+  onDeleteTest,
   onToggleReferralPayout,
   onUpdateCommissionStatus,
   onToggleRegisterStatus,
@@ -2202,7 +2210,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
           {/* 8. QUESTION BANK */}
           {activeModule === 'question-bank' && (
-            <AdminQuestionBankModule exams={exams} questions={questions} onAddQuestion={onAddQuestion} />
+            <AdminQuestionBankModule
+              exams={exams}
+              questions={questions}
+              onAddQuestion={onAddQuestion}
+              onUpdateQuestion={onUpdateQuestion}
+              onDeleteQuestion={onDeleteQuestion}
+            />
           )}
 
           {/* 9. MOCK TESTS */}
@@ -2210,8 +2224,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             <AdminMockTestsModule
               exams={exams}
               tests={mockTests}
+              questions={questions}
               onTogglePublish={onToggleTestPublish}
               onAddTest={onAddTest}
+              onUpdateTest={onUpdateTest}
+              onDeleteTest={onDeleteTest}
             />
           )}
 

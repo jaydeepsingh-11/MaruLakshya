@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase.js';
 import {
+  BannerItem,
   CouponItem,
   CreatorCommission,
   CurrentAffairsArticle,
@@ -11,8 +12,12 @@ import {
   ExamStatusBadge,
   ExamWatchlistRecord,
   LeaderboardEntry,
+  MockTestItem,
+  MockTestSection,
   OrderRecord,
+  PaperLanguageMode,
   PricingPlan,
+  QuestionItem,
   SiteSettings,
   SyllabusUnit,
   TestAttemptRecord,
@@ -214,12 +219,12 @@ function mapExamRow(row: ExamRow): ExamItem {
     id: row.id,
     slug: row.slug || (isCetGrad ? CET_GRADUATE_2026_EXAM.slug : undefined),
     code: row.code,
-    title: row.name_en || row.title,
-    titleHi: row.name_hi || row.title_hi || row.title,
+    title: row.title || row.name_en || '',
+    titleHi: row.title_hi || row.name_hi || row.title || '',
     boardCategory: board,
     conductingBody: row.conducting_body || '',
     officialWebsiteUrl:
-      row.official_portal || row.official_website_url || 'https://rpsc.rajasthan.gov.in',
+      row.official_website_url || row.official_portal || 'https://rpsc.rajasthan.gov.in',
     ssoPortalUrl: row.sso_portal || (isCetGrad ? CET_GRADUATE_2026_EXAM.ssoPortalUrl : undefined),
     category: row.category || board,
     mode,
@@ -253,7 +258,7 @@ function mapExamRow(row: ExamRow): ExamItem {
     syllabusSummary: row.syllabus_summary || '',
     syllabusPdfUrl: row.syllabus_pdf_url || '',
     status,
-    statusDetail: row.status_badge || row.status_detail || status,
+    statusDetail: row.status_detail || row.status_badge || status,
     lastVerifiedDate: row.last_verified_date || (isCetGrad ? '18 Dec 2026' : 'Verified'),
     durationMinutes: typeof row.duration_minutes === 'number' ? row.duration_minutes : 150,
     pyqYears: row.pyq_years || '',
@@ -642,12 +647,14 @@ export async function loginWithSupabase(params: {
 export async function updateProfileInSupabase(
   userId: string,
   updates: Partial<{ active_exam_id: string; target_exam: string; plan: UserProfile['plan'] }>
-): Promise<void> {
-  if (!supabase) return;
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false, error: 'Supabase not configured' };
   const { error } = await supabase.from('profiles').update(updates).eq('id', userId);
   if (error) {
     console.warn('[Supabase] Error updating profile:', error.message);
+    return { ok: false, error: error.message };
   }
+  return { ok: true };
 }
 
 export async function signOutFromSupabase(): Promise<void> {
@@ -765,19 +772,53 @@ export async function fetchExamsFromSupabase(): Promise<ExamItem[] | null> {
   return mapped.sort((a, b) => Number(Boolean(b.isPriority)) - Number(Boolean(a.isPriority)));
 }
 
-export async function upsertExamInSupabase(exam: ExamItem): Promise<{ ok: boolean; error?: string }> {
-  if (!supabase) return { ok: false };
+export interface DbWriteResult {
+  ok: boolean;
+  error?: string;
+  missingTable?: boolean;
+  notConfigured?: boolean;
+}
+
+function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  const msg = (error.message || '').toLowerCase();
+  return (
+    error.code === '42P01' ||
+    error.code === 'PGRST205' ||
+    msg.includes('could not find the table') ||
+    msg.includes('does not exist')
+  );
+}
+
+export async function upsertExamInSupabase(exam: ExamItem): Promise<DbWriteResult> {
+  if (!supabase) return { ok: false, notConfigured: true };
   const payload = toExamRow(exam);
   const { error } = await supabase.from('exams').upsert(payload, { onConflict: 'id' });
   if (error) {
     console.warn('[Supabase] Error saving exam:', error.message);
-    // If availability_status column hasn't been migrated yet in Supabase, retry without it
+    // Retry without newer optional columns if migration hasn't run yet
     if (error.message.toLowerCase().includes('column') || error.code === 'PGRST204') {
-      const { availability_status: _, ...legacyPayload } = payload;
-      const { error: retryErr } = await supabase.from('exams').upsert(legacyPayload, { onConflict: 'id' });
-      if (!retryErr) return { ok: true };
+      const { availability_status: _, is_live: __, ...legacyPayload } = payload;
+      const { error: retryErr } = await supabase
+        .from('exams')
+        .upsert(legacyPayload, { onConflict: 'id' });
+      if (!retryErr) {
+        return {
+          ok: true,
+          error: 'Saved core exam fields (run SQL migration to sync availability_status column).',
+        };
+      }
+      return {
+        ok: false,
+        error: retryErr.message,
+        missingTable: isMissingTableError(retryErr),
+      };
     }
-    return { ok: false, error: error.message };
+    return {
+      ok: false,
+      error: error.message,
+      missingTable: isMissingTableError(error),
+    };
   }
   return { ok: true };
 }
@@ -871,12 +912,14 @@ export async function upsertCurrentAffairsInSupabase(
   return { ok: true };
 }
 
-export async function deleteCurrentAffairsInSupabase(id: string): Promise<void> {
-  if (!supabase) return;
+export async function deleteCurrentAffairsInSupabase(id: string): Promise<DbWriteResult> {
+  if (!supabase) return { ok: false, notConfigured: true };
   const { error } = await supabase.from('current_affairs').delete().eq('id', id);
   if (error) {
     console.warn('[Supabase] Error deleting current_affairs article:', error.message);
+    return { ok: false, error: error.message, missingTable: isMissingTableError(error) };
   }
+  return { ok: true };
 }
 
 // -------------------- TEST ATTEMPTS & LEADERBOARD --------------------
@@ -1095,8 +1138,8 @@ export async function fetchPlansFromSupabase(): Promise<PricingPlan[] | null> {
     .sort((a, b) => (orderMap[a.id] ?? 9) - (orderMap[b.id] ?? 9));
 }
 
-export async function upsertPlanInSupabase(plan: PricingPlan): Promise<void> {
-  if (!supabase) return;
+export async function upsertPlanInSupabase(plan: PricingPlan): Promise<DbWriteResult> {
+  if (!supabase) return { ok: false, notConfigured: true };
   const { error } = await supabase.from('plans').upsert(
     {
       id: plan.id,
@@ -1113,7 +1156,9 @@ export async function upsertPlanInSupabase(plan: PricingPlan): Promise<void> {
   );
   if (error) {
     console.warn('[Supabase] Error saving plan:', error.message);
+    return { ok: false, error: error.message, missingTable: isMissingTableError(error) };
   }
+  return { ok: true };
 }
 
 interface CouponRow {
@@ -1644,3 +1689,286 @@ export async function updateCommissionStatusInSupabase(
   return { ok: true };
 }
 
+// -------------------- MOCK TESTS, QUESTIONS & BANNERS (DYNAMIC ADMIN SYNC) --------------------
+
+interface MockTestRow {
+  id: string;
+  exam_id?: string | null;
+  title: string;
+  title_hi?: string | null;
+  exam_code: string;
+  type: string;
+  year?: number | null;
+  questions_count: number;
+  duration_minutes: number;
+  total_marks: number;
+  marks_per_correct?: number | null;
+  negative_marking?: number | null;
+  has_fifth_option_e?: boolean | null;
+  blank_penalty_enabled?: boolean | null;
+  language_mode?: string | null;
+  sections?: MockTestSection[] | null;
+  is_free: boolean;
+  attempts_count?: number | null;
+  difficulty?: string | null;
+  status: string;
+  question_ids: string[] | null;
+  description?: string | null;
+  is_sample?: boolean | null;
+}
+
+function mapMockTestRow(row: MockTestRow): MockTestItem {
+  const mode =
+    row.language_mode === 'hindi_only' || row.language_mode === 'english_only'
+      ? row.language_mode
+      : 'bilingual';
+  return {
+    id: row.id,
+    examId: row.exam_id || undefined,
+    title: row.title,
+    titleHi: row.title_hi || row.title,
+    examCode: row.exam_code,
+    type:
+      row.type === 'pyq' || row.type === 'sectional' || row.type === 'remedial'
+        ? row.type
+        : 'mock',
+    year: typeof row.year === 'number' ? row.year : undefined,
+    questionsCount: Number(row.questions_count) || (row.question_ids?.length ?? 0),
+    durationMinutes: Number(row.duration_minutes) || 60,
+    totalMarks: Number(row.total_marks) || 100,
+    marksPerCorrect:
+      typeof row.marks_per_correct === 'number' ? row.marks_per_correct : undefined,
+    negativeMarking:
+      typeof row.negative_marking === 'number' ? row.negative_marking : undefined,
+    hasFifthOptionE:
+      typeof row.has_fifth_option_e === 'boolean' ? row.has_fifth_option_e : undefined,
+    blankPenaltyEnabled:
+      typeof row.blank_penalty_enabled === 'boolean' ? row.blank_penalty_enabled : undefined,
+    languageMode: mode as PaperLanguageMode,
+    sections: Array.isArray(row.sections) ? row.sections : undefined,
+    isFree: Boolean(row.is_free),
+    attemptsCount: Number(row.attempts_count || 0),
+    difficulty:
+      row.difficulty === 'Easy' || row.difficulty === 'Hard' ? row.difficulty : 'Moderate',
+    status: row.status === 'Draft' ? 'Draft' : 'Published',
+    questionIds: Array.isArray(row.question_ids) ? row.question_ids : [],
+    description: row.description || undefined,
+    isSample: Boolean(row.is_sample),
+  };
+}
+
+function toMockTestRow(test: MockTestItem): MockTestRow {
+  return {
+    id: test.id,
+    exam_id: test.examId || null,
+    title: test.title,
+    title_hi: test.titleHi || test.title,
+    exam_code: test.examCode,
+    type: test.type,
+    year: typeof test.year === 'number' ? test.year : null,
+    questions_count: test.questionsCount,
+    duration_minutes: test.durationMinutes,
+    total_marks: test.totalMarks,
+    marks_per_correct: typeof test.marksPerCorrect === 'number' ? test.marksPerCorrect : null,
+    negative_marking: typeof test.negativeMarking === 'number' ? test.negativeMarking : null,
+    has_fifth_option_e: typeof test.hasFifthOptionE === 'boolean' ? test.hasFifthOptionE : true,
+    blank_penalty_enabled:
+      typeof test.blankPenaltyEnabled === 'boolean' ? test.blankPenaltyEnabled : true,
+    language_mode: test.languageMode || 'bilingual',
+    sections: Array.isArray(test.sections) ? test.sections : [],
+    is_free: test.isFree,
+    attempts_count: test.attemptsCount || 0,
+    difficulty: test.difficulty,
+    status: test.status,
+    question_ids: test.questionIds,
+    description: test.description || null,
+    is_sample: Boolean(test.isSample),
+  };
+}
+
+export async function fetchMockTestsFromSupabase(): Promise<MockTestItem[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.from('mock_tests').select('*');
+  if (error) {
+    if (!isMissingTableError(error)) {
+      console.warn('[Supabase] Error loading mock_tests:', error.message);
+    }
+    return null;
+  }
+  return (data as MockTestRow[]).map(mapMockTestRow);
+}
+
+export async function upsertMockTestInSupabase(test: MockTestItem): Promise<DbWriteResult> {
+  if (!supabase) return { ok: false, notConfigured: true };
+  const { error } = await supabase
+    .from('mock_tests')
+    .upsert(toMockTestRow(test), { onConflict: 'id' });
+  if (error) {
+    if (!isMissingTableError(error)) {
+      console.warn('[Supabase] Error saving mock_test:', error.message);
+    }
+    return { ok: false, error: error.message, missingTable: isMissingTableError(error) };
+  }
+  return { ok: true };
+}
+
+export async function deleteMockTestInSupabase(id: string): Promise<DbWriteResult> {
+  if (!supabase) return { ok: false, notConfigured: true };
+  const { error } = await supabase.from('mock_tests').delete().eq('id', id);
+  if (error) {
+    return { ok: false, error: error.message, missingTable: isMissingTableError(error) };
+  }
+  return { ok: true };
+}
+
+interface QuestionRow {
+  id: string;
+  exam_code: string;
+  subject: string;
+  section_id?: string | null;
+  language_mode?: string | null;
+  difficulty?: string | null;
+  question_en: string;
+  question_hi: string;
+  options_en: [string, string, string, string];
+  options_hi: [string, string, string, string];
+  correct_index: number;
+  explanation_en: string;
+  explanation_hi: string;
+  year_tag?: string | null;
+  is_sample?: boolean | null;
+}
+
+function mapQuestionRow(row: QuestionRow): QuestionItem {
+  const mode =
+    row.language_mode === 'hindi_only' || row.language_mode === 'english_only'
+      ? row.language_mode
+      : 'bilingual';
+  return {
+    id: row.id,
+    examCode: row.exam_code,
+    subject: row.subject,
+    sectionId: row.section_id || undefined,
+    languageMode: mode as PaperLanguageMode,
+    difficulty:
+      row.difficulty === 'Easy' || row.difficulty === 'Hard' ? row.difficulty : 'Moderate',
+    questionEn: row.question_en,
+    questionHi: row.question_hi || row.question_en,
+    optionsEn: row.options_en,
+    optionsHi: row.options_hi || row.options_en,
+    correctIndex: ([0, 1, 2, 3].includes(row.correct_index) ? row.correct_index : 0) as
+      | 0
+      | 1
+      | 2
+      | 3,
+    explanationEn: row.explanation_en || '',
+    explanationHi: row.explanation_hi || row.explanation_en || '',
+    yearTag: row.year_tag || undefined,
+    isSample: Boolean(row.is_sample),
+  };
+}
+
+function toQuestionRow(q: QuestionItem): QuestionRow {
+  return {
+    id: q.id,
+    exam_code: q.examCode,
+    subject: q.subject,
+    section_id: q.sectionId || null,
+    language_mode: q.languageMode || 'bilingual',
+    difficulty: q.difficulty,
+    question_en: q.questionEn,
+    question_hi: q.questionHi,
+    options_en: q.optionsEn,
+    options_hi: q.optionsHi,
+    correct_index: q.correctIndex,
+    explanation_en: q.explanationEn,
+    explanation_hi: q.explanationHi,
+    year_tag: q.yearTag || null,
+    is_sample: Boolean(q.isSample),
+  };
+}
+
+export async function fetchQuestionsFromSupabase(): Promise<QuestionItem[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.from('questions').select('*');
+  if (error) {
+    if (!isMissingTableError(error)) {
+      console.warn('[Supabase] Error loading questions:', error.message);
+    }
+    return null;
+  }
+  return (data as QuestionRow[]).map(mapQuestionRow);
+}
+
+export async function upsertQuestionInSupabase(q: QuestionItem): Promise<DbWriteResult> {
+  if (!supabase) return { ok: false, notConfigured: true };
+  const { error } = await supabase
+    .from('questions')
+    .upsert(toQuestionRow(q), { onConflict: 'id' });
+  if (error) {
+    return { ok: false, error: error.message, missingTable: isMissingTableError(error) };
+  }
+  return { ok: true };
+}
+
+export async function deleteQuestionInSupabase(id: string): Promise<DbWriteResult> {
+  if (!supabase) return { ok: false, notConfigured: true };
+  const { error } = await supabase.from('questions').delete().eq('id', id);
+  if (error) {
+    return { ok: false, error: error.message, missingTable: isMissingTableError(error) };
+  }
+  return { ok: true };
+}
+
+interface BannerRow {
+  id: string;
+  title: string;
+  subtitle: string;
+  cta_text: string;
+  placement: string;
+  active: boolean;
+  is_sample?: boolean | null;
+}
+
+export async function fetchBannersFromSupabase(): Promise<BannerItem[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.from('site_banners').select('*');
+  if (error) {
+    if (!isMissingTableError(error)) {
+      console.warn('[Supabase] Error loading site_banners:', error.message);
+    }
+    return null;
+  }
+  return (data as BannerRow[]).map((r) => ({
+    id: r.id,
+    title: r.title,
+    subtitle: r.subtitle,
+    ctaText: r.cta_text || 'Start Free Mock Test',
+    placement:
+      r.placement === 'Student Top' || r.placement === 'Checkout'
+        ? r.placement
+        : 'Hero Ribbon',
+    active: Boolean(r.active),
+    isSample: Boolean(r.is_sample),
+  }));
+}
+
+export async function upsertBannerInSupabase(banner: BannerItem): Promise<DbWriteResult> {
+  if (!supabase) return { ok: false, notConfigured: true };
+  const { error } = await supabase.from('site_banners').upsert(
+    {
+      id: banner.id,
+      title: banner.title,
+      subtitle: banner.subtitle,
+      cta_text: banner.ctaText,
+      placement: banner.placement,
+      active: banner.active,
+      is_sample: Boolean(banner.isSample),
+    },
+    { onConflict: 'id' }
+  );
+  if (error) {
+    return { ok: false, error: error.message, missingTable: isMissingTableError(error) };
+  }
+  return { ok: true };
+}

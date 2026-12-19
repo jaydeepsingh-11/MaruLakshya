@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Check, ExternalLink, Plus, Send, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Check, Edit3, ExternalLink, Plus, Send, Trash2, X } from 'lucide-react';
 import {
   BannerItem,
   CampaignItem,
@@ -10,7 +10,9 @@ import {
   ExamCode,
   ExamItem,
   MockTestItem,
+  MockTestSection,
   OrderRecord,
+  PaperLanguageMode,
   PricingPlan,
   QualityAuditItem,
   QuestionItem,
@@ -111,25 +113,86 @@ export const AdminQuestionBankModule: React.FC<{
   exams: ExamItem[];
   questions: QuestionItem[];
   onAddQuestion: (q: QuestionItem) => void;
-}> = ({ exams, questions, onAddQuestion }) => {
+  onUpdateQuestion: (q: QuestionItem) => void;
+  onDeleteQuestion: (id: string) => void;
+}> = ({ exams, questions, onAddQuestion, onUpdateQuestion, onDeleteQuestion }) => {
   const [search, setSearch] = useState('');
   const [examFilter, setExamFilter] = useState<'ALL' | ExamCode>('ALL');
-  const [showAdd, setShowAdd] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [examCode, setExamCode] = useState<ExamCode>(exams[0]?.code || 'RAS');
   const [subject, setSubject] = useState('Rajasthan History');
+  const [sectionId, setSectionId] = useState('');
+  const [languageMode, setLanguageMode] = useState<PaperLanguageMode>('bilingual');
+  const [difficulty, setDifficulty] = useState<'Easy' | 'Moderate' | 'Hard'>('Moderate');
   const [questionEn, setQuestionEn] = useState('');
   const [questionHi, setQuestionHi] = useState('');
-  const [optA, setOptA] = useState('');
-  const [optB, setOptB] = useState('');
-  const [optC, setOptC] = useState('');
-  const [optD, setOptD] = useState('');
+  const [optAEn, setOptAEn] = useState('');
+  const [optBEn, setOptBEn] = useState('');
+  const [optCEn, setOptCEn] = useState('');
+  const [optDEn, setOptDEn] = useState('');
+  const [optAHi, setOptAHi] = useState('');
+  const [optBHi, setOptBHi] = useState('');
+  const [optCHi, setOptCHi] = useState('');
+  const [optDHi, setOptDHi] = useState('');
+  const [correctIndex, setCorrectIndex] = useState<0 | 1 | 2 | 3>(0);
+  const [explanationEn, setExplanationEn] = useState('');
+  const [explanationHi, setExplanationHi] = useState('');
   const [yearTag, setYearTag] = useState('');
+
+  const resetForm = () => {
+    setEditingId(null);
+    setExamCode(exams[0]?.code || 'RAS');
+    setSubject('Rajasthan History');
+    setSectionId('');
+    setLanguageMode('bilingual');
+    setDifficulty('Moderate');
+    setQuestionEn('');
+    setQuestionHi('');
+    setOptAEn('');
+    setOptBEn('');
+    setOptCEn('');
+    setOptDEn('');
+    setOptAHi('');
+    setOptBHi('');
+    setOptCHi('');
+    setOptDHi('');
+    setCorrectIndex(0);
+    setExplanationEn('');
+    setExplanationHi('');
+    setYearTag('');
+  };
+
+  const startEdit = (q: QuestionItem) => {
+    setEditingId(q.id);
+    setExamCode(q.examCode);
+    setSubject(q.subject);
+    setSectionId(q.sectionId || '');
+    setLanguageMode(q.languageMode || 'bilingual');
+    setDifficulty(q.difficulty);
+    setQuestionEn(q.questionEn);
+    setQuestionHi(q.questionHi);
+    setOptAEn(q.optionsEn[0]);
+    setOptBEn(q.optionsEn[1]);
+    setOptCEn(q.optionsEn[2]);
+    setOptDEn(q.optionsEn[3]);
+    setOptAHi(q.optionsHi[0]);
+    setOptBHi(q.optionsHi[1]);
+    setOptCHi(q.optionsHi[2]);
+    setOptDHi(q.optionsHi[3]);
+    setCorrectIndex(q.correctIndex);
+    setExplanationEn(q.explanationEn);
+    setExplanationHi(q.explanationHi);
+    setYearTag(q.yearTag || '');
+    setShowForm(true);
+  };
 
   const filtered = questions.filter((q) => {
     if (examFilter !== 'ALL' && q.examCode !== examFilter) return false;
     if (
       search.trim() &&
       !q.questionEn.toLowerCase().includes(search.toLowerCase()) &&
+      !q.questionHi.toLowerCase().includes(search.toLowerCase()) &&
       !q.subject.toLowerCase().includes(search.toLowerCase())
     ) {
       return false;
@@ -137,31 +200,44 @@ export const AdminQuestionBankModule: React.FC<{
     return true;
   });
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!questionEn.trim() || !optA.trim() || !optB.trim()) return;
-    onAddQuestion({
-      id: `q-${Date.now()}`,
+    const stemEn = questionEn.trim() || questionHi.trim();
+    const stemHi = questionHi.trim() || questionEn.trim();
+    if (!stemEn && !stemHi) return;
+    const payload: QuestionItem = {
+      id: editingId || `q-${Date.now()}`,
       examCode,
-      subject,
-      difficulty: 'Moderate',
-      questionEn: questionEn.trim(),
-      questionHi: questionHi.trim() || questionEn.trim(),
-      optionsEn: [optA, optB, optC || 'Option C', optD || 'Option D'],
-      optionsHi: [optA, optB, optC || 'विकल्प C', optD || 'विकल्प D'],
-      correctIndex: 0,
-      explanationEn: 'Added by Platform Admin.',
-      explanationHi: 'एडमिन पैनल द्वारा जोड़ा गया।',
+      subject: subject.trim() || 'General',
+      sectionId: sectionId.trim() || undefined,
+      languageMode,
+      difficulty,
+      questionEn: stemEn,
+      questionHi: stemHi,
+      optionsEn: [
+        optAEn || optAHi || 'Option A',
+        optBEn || optBHi || 'Option B',
+        optCEn || optCHi || 'Option C',
+        optDEn || optDHi || 'Option D',
+      ],
+      optionsHi: [
+        optAHi || optAEn || 'विकल्प A',
+        optBHi || optBEn || 'विकल्प B',
+        optCHi || optCEn || 'विकल्प C',
+        optDHi || optDEn || 'विकल्प D',
+      ],
+      correctIndex,
+      explanationEn: explanationEn.trim() || 'Verified by Admin.',
+      explanationHi: explanationHi.trim() || explanationEn.trim() || 'एडमिन द्वारा सत्यापित।',
       yearTag: yearTag.trim() || 'Admin Entry',
-    });
-    setQuestionEn('');
-    setQuestionHi('');
-    setOptA('');
-    setOptB('');
-    setOptC('');
-    setOptD('');
-    setYearTag('');
-    setShowAdd(false);
+    };
+    if (editingId) {
+      onUpdateQuestion(payload);
+    } else {
+      onAddQuestion(payload);
+    }
+    resetForm();
+    setShowForm(false);
   };
 
   return (
@@ -169,7 +245,9 @@ export const AdminQuestionBankModule: React.FC<{
       <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-[#29150B]">Question Bank ({questions.length})</h2>
-          <p className="text-xs text-[#7C2D12]/80">Manage bilingual RPSC &amp; RSSB questions</p>
+          <p className="text-xs text-[#7C2D12]/80">
+            Manage bilingual, Hindi-only, or English-only RPSC &amp; RSSB questions
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <input
@@ -191,18 +269,41 @@ export const AdminQuestionBankModule: React.FC<{
           </select>
           <button
             type="button"
-            onClick={() => setShowAdd((v) => !v)}
+            onClick={() => {
+              if (showForm && editingId) {
+                resetForm();
+              } else {
+                setShowForm((v) => !v);
+              }
+            }}
             className="px-3.5 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-xl hover:bg-[#9A3412] flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add Question</span>
+            <span>{showForm ? 'Close Form' : 'Add Question'}</span>
           </button>
         </div>
       </div>
 
-      {showAdd && (
-        <form onSubmit={handleCreate} className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {showForm && (
+        <form onSubmit={handleSave} className="bg-white border border-[#FED7AA] rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-[#29150B]">
+              {editingId ? 'Edit Question' : 'Add New Question'}
+            </h3>
+            {editingId && (
+              <button
+                type="button"
+                onClick={() => {
+                  resetForm();
+                  setShowForm(false);
+                }}
+                className="text-xs font-semibold text-[#7C2D12] underline cursor-pointer"
+              >
+                Cancel Edit
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <select
               value={examCode}
               onChange={(e) => setExamCode(e.target.value as ExamCode)}
@@ -219,36 +320,83 @@ export const AdminQuestionBankModule: React.FC<{
               placeholder="Subject"
               className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg"
             />
+            <select
+              value={languageMode}
+              onChange={(e) => setLanguageMode(e.target.value as PaperLanguageMode)}
+              className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg bg-[#FFFBEB]"
+            >
+              <option value="bilingual">Bilingual (HI + EN)</option>
+              <option value="hindi_only">Hindi Only</option>
+              <option value="english_only">English Only</option>
+            </select>
+            <select
+              value={difficulty}
+              onChange={(e) => setDifficulty(e.target.value as 'Easy' | 'Moderate' | 'Hard')}
+              className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg bg-[#FFFBEB]"
+            >
+              <option value="Easy">Easy</option>
+              <option value="Moderate">Moderate</option>
+              <option value="Hard">Hard</option>
+            </select>
             <input
               type="text"
               value={yearTag}
               onChange={(e) => setYearTag(e.target.value)}
-              placeholder="Source / PYQ Year (optional)"
+              placeholder="PYQ Year / Tag"
               className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg"
             />
           </div>
-          <input
-            type="text"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="text"
+              value={sectionId}
+              onChange={(e) => setSectionId(e.target.value)}
+              placeholder="Optional Section ID (e.g., sec-gk, sec-hindi)"
+              className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg"
+            />
+            <select
+              value={correctIndex}
+              onChange={(e) => setCorrectIndex(Number(e.target.value) as 0 | 1 | 2 | 3)}
+              className="px-3 py-2 text-xs font-bold border border-[#86EFAC] bg-[#F0FDF4] text-[#14532D] rounded-lg"
+            >
+              <option value={0}>Correct Answer: Option A</option>
+              <option value={1}>Correct Answer: Option B</option>
+              <option value={2}>Correct Answer: Option C</option>
+              <option value={3}>Correct Answer: Option D</option>
+            </select>
+          </div>
+          <textarea
+            rows={2}
             value={questionEn}
             onChange={(e) => setQuestionEn(e.target.value)}
             placeholder="Question Stem (English)"
             className="w-full px-3 py-2 text-xs border border-[#FED7AA] rounded-lg"
           />
-          <input
-            type="text"
+          <textarea
+            rows={2}
             value={questionHi}
             onChange={(e) => setQuestionHi(e.target.value)}
             placeholder="प्रश्न (हिंदी देवनागरी)"
             className="w-full px-3 py-2 text-xs border border-[#FED7AA] rounded-lg"
           />
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <input type="text" value={optA} onChange={(e) => setOptA(e.target.value)} placeholder="Option A (Correct)" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
-            <input type="text" value={optB} onChange={(e) => setOptB(e.target.value)} placeholder="Option B" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
-            <input type="text" value={optC} onChange={(e) => setOptC(e.target.value)} placeholder="Option C" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
-            <input type="text" value={optD} onChange={(e) => setOptD(e.target.value)} placeholder="Option D" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <input type="text" value={optAEn} onChange={(e) => setOptAEn(e.target.value)} placeholder="Option A (EN)" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
+            <input type="text" value={optBEn} onChange={(e) => setOptBEn(e.target.value)} placeholder="Option B (EN)" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
+            <input type="text" value={optCEn} onChange={(e) => setOptCEn(e.target.value)} placeholder="Option C (EN)" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
+            <input type="text" value={optDEn} onChange={(e) => setOptDEn(e.target.value)} placeholder="Option D (EN)" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <input type="text" value={optAHi} onChange={(e) => setOptAHi(e.target.value)} placeholder="विकल्प A (HI)" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg bg-[#FFFBEB]" />
+            <input type="text" value={optBHi} onChange={(e) => setOptBHi(e.target.value)} placeholder="विकल्प B (HI)" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg bg-[#FFFBEB]" />
+            <input type="text" value={optCHi} onChange={(e) => setOptCHi(e.target.value)} placeholder="विकल्प C (HI)" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg bg-[#FFFBEB]" />
+            <input type="text" value={optDHi} onChange={(e) => setOptDHi(e.target.value)} placeholder="विकल्प D (HI)" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg bg-[#FFFBEB]" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" value={explanationEn} onChange={(e) => setExplanationEn(e.target.value)} placeholder="Detailed Explanation (English)" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
+            <input type="text" value={explanationHi} onChange={(e) => setExplanationHi(e.target.value)} placeholder="विस्तृत व्याख्या (हिंदी)" className="px-3 py-2 text-xs border border-[#FED7AA] rounded-lg" />
           </div>
           <button type="submit" className="px-4 py-2 text-xs font-semibold bg-[#7C2D12] text-white rounded-lg cursor-pointer">
-            Save to Bank
+            {editingId ? 'Update Question' : 'Save to Bank'}
           </button>
         </form>
       )}
@@ -256,9 +404,39 @@ export const AdminQuestionBankModule: React.FC<{
       <div className="space-y-3">
         {filtered.map((q) => (
           <div key={q.id} className="bg-white border border-[#FED7AA] rounded-xl p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs text-[#7C2D12]/80">
-              <span className="font-semibold text-[#C2410C]">{q.examCode} · {q.subject}</span>
-              <span>{q.difficulty} · {q.yearTag || 'Curated'}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#7C2D12]/80">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-[#C2410C]">{q.examCode} · {q.subject}</span>
+                <span className="px-1.5 py-0.5 rounded bg-[#FFFBEB] border border-[#FED7AA] text-[10px] font-semibold">
+                  {q.languageMode === 'hindi_only'
+                    ? 'Hindi Only'
+                    : q.languageMode === 'english_only'
+                      ? 'English Only'
+                      : 'Bilingual'}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] text-[10px] font-bold">
+                  Ans: {String.fromCharCode(65 + q.correctIndex)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span>{q.difficulty} · {q.yearTag || 'Curated'}</span>
+                <button
+                  type="button"
+                  onClick={() => startEdit(q)}
+                  className="p-1.5 rounded-lg border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] hover:bg-[#FEF3C7] cursor-pointer"
+                  aria-label="Edit question"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteQuestion(q.id)}
+                  className="p-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2] cursor-pointer"
+                  aria-label="Delete question"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
             <p className="text-sm font-semibold text-[#29150B]">{q.questionEn}</p>
             <p className="text-xs text-[#7C2D12]">{q.questionHi}</p>
@@ -269,112 +447,638 @@ export const AdminQuestionBankModule: React.FC<{
   );
 };
 
+const NEGATIVE_MARK_PRESETS = [
+  { label: 'No Negative (0)', value: 0 },
+  { label: '-1/3 (0.333)', value: Number((1 / 3).toFixed(4)) },
+  { label: '-0.5 (1/2)', value: 0.5 },
+  { label: '-2/3 (0.667)', value: Number((2 / 3).toFixed(4)) },
+  { label: '-1.0 (Full)', value: 1 },
+];
+
 export const AdminMockTestsModule: React.FC<{
   exams: ExamItem[];
   tests: MockTestItem[];
+  questions: QuestionItem[];
   onTogglePublish: (id: string) => void;
   onAddTest: (test: MockTestItem) => void;
-}> = ({ exams, tests, onTogglePublish, onAddTest }) => {
+  onUpdateTest: (test: MockTestItem) => void;
+  onDeleteTest: (id: string) => void;
+}> = ({ exams, tests, questions, onTogglePublish, onAddTest, onUpdateTest, onDeleteTest }) => {
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
+  const [titleHi, setTitleHi] = useState('');
   const [examCode, setExamCode] = useState<ExamCode>(exams[0]?.code || 'RAS');
-  const [type, setType] = useState<'mock' | 'pyq'>('mock');
+  const [type, setType] = useState<'mock' | 'pyq' | 'sectional'>('mock');
   const [yearInput, setYearInput] = useState('');
+  const [durationMinutes, setDurationMinutes] = useState(180);
+  const [questionsCount, setQuestionsCount] = useState(150);
+  const [marksPerCorrect, setMarksPerCorrect] = useState(2);
+  const [negativeMarking, setNegativeMarking] = useState(0);
+  const [hasFifthOptionE, setHasFifthOptionE] = useState(true);
+  const [blankPenaltyEnabled, setBlankPenaltyEnabled] = useState(true);
+  const [languageMode, setLanguageMode] = useState<PaperLanguageMode>('bilingual');
+  const [difficulty, setDifficulty] = useState<'Easy' | 'Moderate' | 'Hard'>('Moderate');
+  const [isFree, setIsFree] = useState(true);
+  const [status, setStatus] = useState<'Published' | 'Draft'>('Published');
+  const [description, setDescription] = useState('');
+  const [sections, setSections] = useState<MockTestSection[]>([
+    { id: 'sec-1', title: 'Part A — Rajasthan GK & History', titleHi: 'भाग अ — राजस्थान सामान्य ज्ञान', questionCount: 100, languageMode: 'bilingual' },
+    { id: 'sec-2', title: 'Part B — General Science & Reasoning', titleHi: 'भाग ब — सामान्य विज्ञान व तर्कशक्ति', questionCount: 50, languageMode: 'bilingual' },
+  ]);
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>(() =>
+    questions.slice(0, 6).map((q) => q.id)
+  );
+  const [showEditor, setShowEditor] = useState(false);
 
-  const handleCreate = (e: React.FormEvent) => {
+  const computedTotalMarks = useMemo(
+    () => Number((Math.max(1, questionsCount) * Math.max(0.25, marksPerCorrect)).toFixed(2)),
+    [questionsCount, marksPerCorrect]
+  );
+
+  const resetForm = () => {
+    setEditingId(null);
+    setTitle('');
+    setTitleHi('');
+    setExamCode(exams[0]?.code || 'RAS');
+    setType('mock');
+    setYearInput('');
+    setDurationMinutes(180);
+    setQuestionsCount(150);
+    setMarksPerCorrect(2);
+    setNegativeMarking(0);
+    setHasFifthOptionE(true);
+    setBlankPenaltyEnabled(true);
+    setLanguageMode('bilingual');
+    setDifficulty('Moderate');
+    setIsFree(true);
+    setStatus('Published');
+    setDescription('');
+    setSections([
+      { id: 'sec-1', title: 'Part A — Rajasthan GK & History', titleHi: 'भाग अ — राजस्थान सामान्य ज्ञान', questionCount: 100, languageMode: 'bilingual' },
+      { id: 'sec-2', title: 'Part B — General Science & Reasoning', titleHi: 'भाग ब — सामान्य विज्ञान व तर्कशक्ति', questionCount: 50, languageMode: 'bilingual' },
+    ]);
+    setSelectedQuestionIds(questions.slice(0, 6).map((q) => q.id));
+  };
+
+  const handleEdit = (t: MockTestItem) => {
+    setEditingId(t.id);
+    setTitle(t.title);
+    setTitleHi(t.titleHi || t.title);
+    setExamCode(t.examCode);
+    setType(t.type === 'pyq' || t.type === 'sectional' ? t.type : 'mock');
+    setYearInput(t.year ? String(t.year) : '');
+    setDurationMinutes(t.durationMinutes);
+    setQuestionsCount(t.questionsCount);
+    setMarksPerCorrect(
+      typeof t.marksPerCorrect === 'number'
+        ? t.marksPerCorrect
+        : Number((t.totalMarks / Math.max(1, t.questionIds.length || t.questionsCount)).toFixed(2))
+    );
+    setNegativeMarking(typeof t.negativeMarking === 'number' ? t.negativeMarking : 0);
+    setHasFifthOptionE(t.hasFifthOptionE !== false);
+    setBlankPenaltyEnabled(t.blankPenaltyEnabled !== false);
+    setLanguageMode(t.languageMode || 'bilingual');
+    setDifficulty(t.difficulty);
+    setIsFree(t.isFree);
+    setStatus(t.status);
+    setDescription(t.description || '');
+    setSections(
+      t.sections && t.sections.length > 0
+        ? t.sections
+        : [{ id: 'sec-1', title: 'General Paper', titleHi: 'सामान्य प्रश्न पत्र', questionCount: t.questionsCount, languageMode: t.languageMode || 'bilingual' }]
+    );
+    setSelectedQuestionIds(t.questionIds);
+    setShowEditor(true);
+  };
+
+  const handleToggleQuestionId = (qId: string) => {
+    setSelectedQuestionIds((prev) =>
+      prev.includes(qId) ? prev.filter((id) => id !== qId) : [...prev, qId]
+    );
+  };
+
+  const handleAddSection = () => {
+    setSections((prev) => [
+      ...prev,
+      {
+        id: `sec-${Date.now()}`,
+        title: `Part ${String.fromCharCode(65 + prev.length)}`,
+        titleHi: `भाग ${prev.length + 1}`,
+        questionCount: 25,
+        languageMode,
+      },
+    ]);
+  };
+
+  const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    onAddTest({
-      id: `test-${Date.now()}`,
+    const matchedExam = exams.find((ex) => ex.code === examCode);
+    const resolvedQIds =
+      selectedQuestionIds.length > 0
+        ? selectedQuestionIds
+        : questions.filter((q) => q.examCode === examCode).map((q) => q.id).slice(0, 10);
+    const finalQIds =
+      resolvedQIds.length > 0 ? resolvedQIds : questions.slice(0, 6).map((q) => q.id);
+
+    const payload: MockTestItem = {
+      id: editingId || `test-${Date.now()}`,
+      examId: matchedExam?.id,
       title: title.trim(),
-      titleHi: title.trim(),
+      titleHi: titleHi.trim() || title.trim(),
       examCode,
       type,
       year: type === 'pyq' && yearInput ? Number(yearInput) : undefined,
-      questionsCount: 5,
-      durationMinutes: 15,
-      totalMarks: 10,
-      isFree: true,
-      attemptsCount: 0,
-      difficulty: 'Moderate',
-      status: 'Published',
-      questionIds: ['q-1', 'q-2', 'q-4', 'q-5', 'q-7'],
-    });
-    setTitle('');
-    setYearInput('');
+      questionsCount: Math.max(finalQIds.length, Number(questionsCount) || finalQIds.length),
+      durationMinutes: Math.max(5, Number(durationMinutes) || 60),
+      totalMarks: computedTotalMarks,
+      marksPerCorrect: Number(marksPerCorrect) || 1,
+      negativeMarking: Math.max(0, Number(negativeMarking) || 0),
+      hasFifthOptionE,
+      blankPenaltyEnabled: hasFifthOptionE ? blankPenaltyEnabled : false,
+      languageMode,
+      sections: sections.filter((s) => s.title.trim().length > 0),
+      isFree,
+      attemptsCount: editingId ? tests.find((t) => t.id === editingId)?.attemptsCount || 0 : 0,
+      difficulty,
+      status,
+      questionIds: finalQIds,
+      description: description.trim() || undefined,
+    };
+
+    if (editingId) {
+      onUpdateTest(payload);
+    } else {
+      onAddTest(payload);
+    }
+    resetForm();
+    setShowEditor(false);
   };
 
   return (
     <div className="space-y-5">
-      <form onSubmit={handleCreate} className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center gap-3">
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="New Mock Test or PYQ title..."
-          className="flex-1 min-w-[220px] px-3.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
-        />
-        <select
-          value={examCode}
-          onChange={(e) => setExamCode(e.target.value as ExamCode)}
-          className="px-3 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+      <div className="bg-white border border-[#FED7AA] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-bold text-[#29150B]">
+            Real Exam-Pattern Mock Tests ({tests.length})
+          </h2>
+          <p className="text-xs text-[#7C2D12]/80">
+            Configure exact blueprints: questions count, duration, sections, marking scheme, 5th Option (E), and language mode.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (showEditor && editingId) {
+              resetForm();
+            } else {
+              setShowEditor((v) => !v);
+            }
+          }}
+          className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-xl hover:bg-[#9A3412] flex items-center gap-1.5 cursor-pointer"
         >
-          {exams.map((ex) => (
-            <option key={ex.id} value={ex.code}>{ex.code} — {ex.title}</option>
-          ))}
-        </select>
-        <select
-          value={type}
-          onChange={(e) => setType(e.target.value as 'mock' | 'pyq')}
-          className="px-3 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
-        >
-          <option value="mock">Practice Mock</option>
-          <option value="pyq">Official PYQ</option>
-        </select>
-        {type === 'pyq' && (
-          <input
-            type="number"
-            value={yearInput}
-            onChange={(e) => setYearInput(e.target.value)}
-            placeholder="PYQ Year"
-            className="w-24 px-3 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
-          />
-        )}
-        <button type="submit" className="px-4 py-2 text-xs font-semibold bg-[#C2410C] text-white rounded-xl cursor-pointer">
-          Publish Test
+          <Plus className="w-3.5 h-3.5" />
+          <span>{showEditor ? 'Close Blueprint Editor' : 'Create Mock Test'}</span>
         </button>
-      </form>
+      </div>
 
-      <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-hidden">
-        <table className="w-full text-left border-collapse text-xs">
+      {showEditor && (
+        <form onSubmit={handleSave} className="bg-white border-2 border-[#FED7AA] rounded-2xl p-5 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#FDE68A]">
+            <h3 className="text-sm font-bold text-[#29150B]">
+              {editingId ? 'Edit Mock Test Blueprint' : 'New Mock Test Blueprint'}
+            </h3>
+            <span className="text-xs font-bold text-[#C2410C]">
+              Total Marks: {computedTotalMarks} ({questionsCount} Q × +{marksPerCorrect})
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="sm:col-span-2 lg:col-span-1">
+              <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">Test Title (EN)</label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g., RSSB CET Graduate Full Mock #01"
+                className="w-full px-3 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">शीर्षक (HI)</label>
+              <input
+                type="text"
+                value={titleHi}
+                onChange={(e) => setTitleHi(e.target.value)}
+                placeholder="हिंदी शीर्षक"
+                className="w-full px-3 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">Target Exam</label>
+              <select
+                value={examCode}
+                onChange={(e) => setExamCode(e.target.value as ExamCode)}
+                className="w-full px-3 py-2 text-xs font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+              >
+                {exams.map((ex) => (
+                  <option key={ex.id} value={ex.code}>{ex.code} — {ex.title}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div>
+              <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">Type</label>
+              <select
+                value={type}
+                onChange={(e) => setType(e.target.value as 'mock' | 'pyq' | 'sectional')}
+                className="w-full px-2.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+              >
+                <option value="mock">Full Mock</option>
+                <option value="pyq">Official PYQ</option>
+                <option value="sectional">Sectional</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">Total Qs</label>
+              <input
+                type="number"
+                min={1}
+                max={300}
+                value={questionsCount}
+                onChange={(e) => setQuestionsCount(Math.max(1, Number(e.target.value)))}
+                className="w-full px-2.5 py-2 text-xs bg-white border border-[#FED7AA] rounded-xl font-mono-num"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">Duration (min)</label>
+              <input
+                type="number"
+                min={5}
+                max={360}
+                value={durationMinutes}
+                onChange={(e) => setDurationMinutes(Math.max(5, Number(e.target.value)))}
+                className="w-full px-2.5 py-2 text-xs bg-white border border-[#FED7AA] rounded-xl font-mono-num"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">+Marks / Right</label>
+              <input
+                type="number"
+                step="0.25"
+                min={0.25}
+                value={marksPerCorrect}
+                onChange={(e) => setMarksPerCorrect(Math.max(0.25, Number(e.target.value)))}
+                className="w-full px-2.5 py-2 text-xs bg-white border border-[#FED7AA] rounded-xl font-mono-num"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">Negative Mark</label>
+              <select
+                value={
+                  NEGATIVE_MARK_PRESETS.some((p) => Math.abs(p.value - negativeMarking) < 0.005)
+                    ? NEGATIVE_MARK_PRESETS.find((p) => Math.abs(p.value - negativeMarking) < 0.005)?.value
+                    : negativeMarking
+                }
+                onChange={(e) => setNegativeMarking(Number(e.target.value))}
+                className="w-full px-2.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+              >
+                {NEGATIVE_MARK_PRESETS.map((p) => (
+                  <option key={p.label} value={p.value}>{p.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-[#7C2D12] block mb-1">Language Mode</label>
+              <select
+                value={languageMode}
+                onChange={(e) => setLanguageMode(e.target.value as PaperLanguageMode)}
+                className="w-full px-2.5 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+              >
+                <option value="bilingual">Bilingual</option>
+                <option value="hindi_only">Hindi Only</option>
+                <option value="english_only">English Only</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 text-xs bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3.5">
+            <label className="inline-flex items-center gap-2 font-semibold text-[#29150B] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={hasFifthOptionE}
+                onChange={(e) => setHasFifthOptionE(e.target.checked)}
+                className="accent-[#C2410C]"
+              />
+              <span>Rajasthan 5th Option (E — Unattempted)</span>
+            </label>
+            {hasFifthOptionE && (
+              <label className="inline-flex items-center gap-2 font-semibold text-[#7C2D12] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={blankPenaltyEnabled}
+                  onChange={(e) => setBlankPenaltyEnabled(e.target.checked)}
+                  className="accent-[#C2410C]"
+                />
+                <span>Penalize completely blank rows (not A–E)</span>
+              </label>
+            )}
+            <label className="inline-flex items-center gap-2 font-semibold text-[#29150B] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isFree}
+                onChange={(e) => setIsFree(e.target.checked)}
+                className="accent-[#15803D]"
+              />
+              <span>Free Access</span>
+            </label>
+            <select
+              value={difficulty}
+              onChange={(e) => setDifficulty(e.target.value as 'Easy' | 'Moderate' | 'Hard')}
+              className="px-2.5 py-1 text-xs bg-white border border-[#FED7AA] rounded-lg"
+            >
+              <option value="Easy">Easy</option>
+              <option value="Moderate">Moderate</option>
+              <option value="Hard">Hard</option>
+            </select>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as 'Published' | 'Draft')}
+              className="px-2.5 py-1 text-xs bg-white border border-[#FED7AA] rounded-lg"
+            >
+              <option value="Published">Published</option>
+              <option value="Draft">Draft</option>
+            </select>
+            {type === 'pyq' && (
+              <input
+                type="number"
+                value={yearInput}
+                onChange={(e) => setYearInput(e.target.value)}
+                placeholder="Year"
+                className="w-20 px-2.5 py-1 text-xs bg-white border border-[#FED7AA] rounded-lg"
+              />
+            )}
+          </div>
+
+          {/* Sections Builder */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-[#29150B]">
+                Paper Sections Blueprint ({sections.length})
+              </label>
+              <button
+                type="button"
+                onClick={handleAddSection}
+                className="px-2.5 py-1 text-[11px] font-semibold bg-[#FFFBEB] border border-[#FED7AA] rounded-lg text-[#7C2D12] cursor-pointer"
+              >
+                + Add Section
+              </button>
+            </div>
+            <div className="space-y-2">
+              {sections.map((sec, idx) => (
+                <div
+                  key={sec.id}
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-[#FAF3E8]/60 border border-[#FED7AA] rounded-xl p-2.5"
+                >
+                  <input
+                    type="text"
+                    value={sec.title}
+                    onChange={(e) =>
+                      setSections((prev) =>
+                        prev.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s))
+                      )
+                    }
+                    placeholder="Section title (EN)"
+                    className="sm:col-span-4 px-2.5 py-1.5 text-xs bg-white border border-[#FED7AA] rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    value={sec.titleHi || ''}
+                    onChange={(e) =>
+                      setSections((prev) =>
+                        prev.map((s, i) => (i === idx ? { ...s, titleHi: e.target.value } : s))
+                      )
+                    }
+                    placeholder="खंड (हिंदी)"
+                    className="sm:col-span-3 px-2.5 py-1.5 text-xs bg-white border border-[#FED7AA] rounded-lg"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    value={sec.questionCount}
+                    onChange={(e) =>
+                      setSections((prev) =>
+                        prev.map((s, i) =>
+                          i === idx ? { ...s, questionCount: Math.max(1, Number(e.target.value)) } : s
+                        )
+                      )
+                    }
+                    className="sm:col-span-2 px-2.5 py-1.5 text-xs bg-white border border-[#FED7AA] rounded-lg font-mono-num"
+                    placeholder="Qs"
+                  />
+                  <select
+                    value={sec.languageMode || languageMode}
+                    onChange={(e) =>
+                      setSections((prev) =>
+                        prev.map((s, i) =>
+                          i === idx ? { ...s, languageMode: e.target.value as PaperLanguageMode } : s
+                        )
+                      )
+                    }
+                    className="sm:col-span-2 px-2 py-1.5 text-xs bg-white border border-[#FED7AA] rounded-lg"
+                  >
+                    <option value="bilingual">Bilingual</option>
+                    <option value="hindi_only">Hindi Only</option>
+                    <option value="english_only">English Only</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setSections((prev) => prev.filter((_, i) => i !== idx))}
+                    className="sm:col-span-1 p-1.5 rounded-lg text-[#B91C1C] hover:bg-[#FEE2E2] flex items-center justify-center cursor-pointer"
+                    aria-label="Remove section"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Question Picker */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold text-[#29150B]">
+                Linked Questions ({selectedQuestionIds.length} selected from {questions.length} in bank)
+              </label>
+              <div className="flex items-center gap-2 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedQuestionIds(
+                      questions.filter((q) => q.examCode === examCode).map((q) => q.id)
+                    )
+                  }
+                  className="text-[#C2410C] font-semibold underline cursor-pointer"
+                >
+                  Select all {examCode}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedQuestionIds(questions.map((q) => q.id))}
+                  className="text-[#7C2D12] font-semibold underline cursor-pointer"
+                >
+                  Select all bank
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedQuestionIds([])}
+                  className="text-[#7C2D12]/70 underline cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+            <div className="max-h-48 overflow-y-auto border border-[#FED7AA] rounded-xl bg-[#FFFBEB] divide-y divide-[#FDE68A]">
+              {questions.map((q) => {
+                const checked = selectedQuestionIds.includes(q.id);
+                return (
+                  <label
+                    key={q.id}
+                    className="flex items-start gap-2.5 px-3 py-2 text-xs hover:bg-[#FEF3C7]/60 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => handleToggleQuestionId(q.id)}
+                      className="mt-0.5 accent-[#C2410C]"
+                    />
+                    <span className="flex-1 min-w-0">
+                      <span className="font-bold text-[#C2410C] mr-1.5">[{q.examCode}]</span>
+                      <span className="text-[#29150B]">{q.questionEn}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <input
+            type="text"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Optional description or instructions note..."
+            className="w-full px-3 py-2 text-xs bg-[#FFFBEB] border border-[#FED7AA] rounded-xl"
+          />
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="submit"
+              className="px-5 py-2.5 text-xs font-bold bg-[#C2410C] hover:bg-[#9A3412] text-white rounded-xl cursor-pointer"
+            >
+              {editingId ? 'Save Changes to Mock Test' : 'Save & Publish Mock Test'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetForm();
+                setShowEditor(false);
+              }}
+              className="px-4 py-2.5 text-xs font-semibold border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] rounded-xl cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="bg-white border border-[#FED7AA] rounded-2xl overflow-x-auto">
+        <table className="w-full min-w-[720px] text-left border-collapse text-xs">
           <thead>
             <tr className="bg-[#FFFBEB] border-b border-[#FED7AA] text-[#7C2D12]">
               <th className="py-3 px-4">Test Title</th>
-              <th className="py-3 px-4">Exam</th>
-              <th className="py-3 px-4">Type</th>
-              <th className="py-3 px-4 text-right">Attempts</th>
-              <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4 text-right">Action</th>
+              <th className="py-3 px-3">Exam</th>
+              <th className="py-3 px-3">Pattern</th>
+              <th className="py-3 px-3">Marking</th>
+              <th className="py-3 px-3">Mode</th>
+              <th className="py-3 px-3">Status</th>
+              <th className="py-3 px-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#FDE68A]">
-            {tests.map((t) => (
-              <tr key={t.id}>
-                <td className="py-3 px-4 font-semibold text-[#29150B]">{t.title}</td>
-                <td className="py-3 px-4 text-[#7C2D12]">{t.examCode}</td>
-                <td className="py-3 px-4 uppercase">{t.type}</td>
-                <td className="py-3 px-4 text-right font-mono-num">{t.attemptsCount.toLocaleString()}</td>
-                <td className="py-3 px-4 font-semibold">{t.status}</td>
-                <td className="py-3 px-4 text-right">
-                  <button
-                    type="button"
-                    onClick={() => onTogglePublish(t.id)}
-                    className="px-3 py-1 rounded-lg border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] font-semibold cursor-pointer"
-                  >
-                    {t.status === 'Published' ? 'Unpublish' : 'Publish'}
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {tests.map((t) => {
+              const plus =
+                typeof t.marksPerCorrect === 'number'
+                  ? t.marksPerCorrect
+                  : Number((t.totalMarks / Math.max(1, t.questionsCount)).toFixed(2));
+              const neg = typeof t.negativeMarking === 'number' ? t.negativeMarking : 0;
+              return (
+                <tr key={t.id}>
+                  <td className="py-3 px-4">
+                    <p className="font-semibold text-[#29150B]">{t.title}</p>
+                    <p className="text-[11px] text-[#7C2D12]/70 uppercase">
+                      {t.type} · {t.questionIds.length} linked Qs {t.isFree ? '· FREE' : '· PAID'}
+                    </p>
+                  </td>
+                  <td className="py-3 px-3 font-semibold text-[#7C2D12]">{t.examCode}</td>
+                  <td className="py-3 px-3 font-mono-num">
+                    {t.questionsCount} Q · {t.durationMinutes}m · {t.totalMarks}M
+                  </td>
+                  <td className="py-3 px-3 font-mono-num">
+                    <span className="text-[#15803D] font-bold">+{plus}</span> /{' '}
+                    <span className="text-[#B91C1C] font-bold">-{neg}</span>
+                  </td>
+                  <td className="py-3 px-3 text-[11px]">
+                    {t.hasFifthOptionE !== false ? '5-Opt E' : '4-Opt'} ·{' '}
+                    {t.languageMode === 'hindi_only'
+                      ? 'HI'
+                      : t.languageMode === 'english_only'
+                        ? 'EN'
+                        : 'HI+EN'}
+                  </td>
+                  <td className="py-3 px-3">
+                    <span
+                      className={`px-2 py-0.5 rounded font-bold text-[11px] ${
+                        t.status === 'Published'
+                          ? 'bg-[#DCFCE7] text-[#15803D]'
+                          : 'bg-[#FEF3C7] text-[#B45309]'
+                      }`}
+                    >
+                      {t.status}
+                    </span>
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(t)}
+                        className="px-2.5 py-1 rounded-lg border border-[#FED7AA] bg-[#FFFBEB] text-[#7C2D12] font-semibold cursor-pointer inline-flex items-center gap-1"
+                      >
+                        <Edit3 className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onTogglePublish(t.id)}
+                        className="px-2.5 py-1 rounded-lg border border-[#FED7AA] bg-white text-[#7C2D12] font-semibold cursor-pointer"
+                      >
+                        {t.status === 'Published' ? 'Unpublish' : 'Publish'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteTest(t.id)}
+                        className="p-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] cursor-pointer"
+                        aria-label="Delete mock test"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
